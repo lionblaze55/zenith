@@ -1,0 +1,45 @@
+# Layers and settings
+
+## Layers
+
+Tap **Layers** to choose what's drawn. Changes show straight away behind the panel.
+
+| Tile | What it shows |
+|---|---|
+| Lines | Constellation stick figures |
+| Artwork | The traditional constellation drawings |
+| Names | Constellation names |
+| Star names | Proper names of bright stars, more as you zoom |
+| Planets | Sun, Moon and planets' labels (and the planets themselves) |
+| Deep sky | Galaxies, clusters and nebulae |
+| Milky Way | The photographic panorama |
+| Ground | The landscape at the bottom of the sky |
+| Compass | N, NE, E and so on along the horizon |
+| Atmosphere | Daylight, twilight colours, haze near the horizon and fading of stars in a bright sky. Turn it off to see the stars in daytime. |
+| Boundaries | The official constellation borders |
+| RA/Dec grid | Right ascension and declination lines |
+| Alt/Az grid | Altitude and azimuth lines |
+| Ecliptic | The Sun's yearly path, near which the planets and Moon move |
+| Refraction | The atmosphere lifting objects near the horizon by about half a degree |
+
+Sliders under the tiles:
+
+- **Star brightness**: bigger, brighter stars or smaller, subtler ones.
+- **Milky Way**: from off to twice as strong.
+- **Artwork**: how visible the constellation drawings are.
+- **Ground**: solid, or see-through so you can look "through the Earth" at the sky below the horizon.
+- **Light pollution**: from a dark site to a city centre. Brightens the sky near the horizon,
+  hides faint stars and the Milky Way, like the sky you actually have.
+- **Twinkling stars**: a gentle shimmer, strongest near the horizon. It redraws the sky every
+  frame, so it uses a little more battery.
+
+## Settings
+
+- **Location**: your phone's location, or a place you choose.
+- **Night vision**: turns the sky and every control red. Red light keeps your eyes adapted to the
+  dark, so turn it on before you go outside. Also in the Layers panel.
+- **Start by pointing**: open in pointing mode.
+- **Keep the screen on**: while Zenith is open.
+- **Battery saver**: draws half as often. Handy on long sessions or older phones.
+- **Label size**: bigger or smaller names on the sky. Takes effect the next time Zenith opens.
+- **App updates**: see [Releasing](Releasing.md#the-built-in-updater).

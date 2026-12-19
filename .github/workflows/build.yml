@@ -1,0 +1,41 @@
+# Builds the app and runs the unit tests (app and sky engine) on every push and pull request, and
+# keeps the debug APK as a downloadable artifact. Failure logs go to the ci-logs branch.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["site/**", "docs/**", "*.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug testDebugUnitTest :sky:test 2>&1 | tee /tmp/build.log
+      - name: Publish the log to the ci-logs branch
+        if: failure() && github.event_name != 'pull_request'
+        run: |
+          mkdir -p /tmp/logs && cp /tmp/build.log /tmp/logs/ && cp -r app/build/test-results /tmp/logs/app-test-results 2>/dev/null || true
+          cp -r sky/build/test-results /tmp/logs/sky-test-results 2>/dev/null || true
+          cd /tmp/logs && git init -q -b ci-logs && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Build log"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zenith-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
