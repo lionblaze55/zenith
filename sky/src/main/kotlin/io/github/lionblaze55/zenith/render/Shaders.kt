@@ -172,11 +172,13 @@ uniform float uExtinction;  // dim towards the horizon (0/1)
 uniform float uTwinkle;
 uniform float uTime;
 uniform float uMaxPoint;    // the GPU's largest point sprite, pixels
+uniform float uSpikes;
 out vec3 vColor;
 out float vCore;
 out float vHaloR;
 out float vHalo;
 out float vRadius;
+out float vSpike;
 void main() {
     vec3 h = refractEnu(uWorld * aPos);
     gl_Position = projectCam(uView * h);
@@ -200,11 +202,15 @@ void main() {
     float core = clamp(0.5 * pow(lum, 0.205), 0.45, 3.6) * uDensity;
     float halo = smoothstep(2.0, 7.0, d) * min(0.11 * pow(lum, 0.14), 0.5) * uBright;
     float haloR = core * (3.0 + 5.0 * smoothstep(3.0, 9.0, d));
-    vColor = aColor * clamp(d / 1.4, 0.0, 1.0) * min(uBright, 1.4);
+    // Bright stars keep more of their colour (faint ones look white to the eye).
+    vec3 tint = mix(vec3(dot(aColor, vec3(0.3, 0.59, 0.11))), aColor, 0.75 + 0.5 * smoothstep(3.0, 8.0, d));
+    vColor = tint * clamp(d / 1.4, 0.0, 1.0) * min(uBright, 1.4);
     vCore = core;
     vHaloR = haloR;
     vHalo = halo;
-    vRadius = (halo > 0.001 ? haloR * 2.2 : core * 2.2) + 1.0;
+    vSpike = uSpikes * smoothstep(6.0, 9.0, d) * 0.55;
+    float spikeLen = vSpike > 0.0 ? haloR * 3.4 : 0.0;
+    vRadius = max(halo > 0.001 ? haloR * 2.2 : core * 2.2, spikeLen) + 1.0;
     // Some GPUs cap sprite size; shrink the halo to fit rather than have it cut off square.
     float cap = uMaxPoint * 0.5;
     if (vRadius > cap) { float k = cap / vRadius; vHaloR *= k; vRadius = cap; }
@@ -218,12 +224,23 @@ in float vCore;
 in float vHaloR;
 in float vHalo;
 in float vRadius;
+in float vSpike;
 out vec4 fragColor;
 void main() {
-    float r = length(gl_PointCoord - 0.5) * 2.0 * vRadius;
+    vec2 p = (gl_PointCoord - 0.5) * 2.0 * vRadius;
+    float r = length(p);
+    // Point spread: a sharp core, a soft inner glow and a faint wide halo.
     float core = exp(-(r * r) / (vCore * vCore) * 1.4);
-    float halo = vHalo * exp(-r / vHaloR * 2.2);
-    vec3 c = vColor * (core + halo) + vec3(core * core * 0.35) * length(vColor);   // white-hot centre
+    float glow = exp(-(r * r) / (vCore * vCore * 9.0)) * 0.22;
+    float halo = vHalo * (exp(-r / vHaloR * 2.2) + 0.35 * exp(-r / vHaloR * 0.9));
+    float spikes = 0.0;
+    if (vSpike > 0.0) {
+        // Diffraction spikes: thin, tapering, at 45 degrees like a reflector's vanes.
+        vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;
+        float w = max(vCore * 0.22, 0.6);
+        spikes = (exp(-abs(q.x) / w) * exp(-abs(q.y) / (vHaloR * 1.1)) + exp(-abs(q.y) / w) * exp(-abs(q.x) / (vHaloR * 1.1))) * vSpike;
+    }
+    vec3 c = vColor * (core + glow + halo + spikes) + vec3(core * core * 0.35) * length(vColor);   // white-hot centre
     fragColor = vec4(applyMode(c), 1.0);
 }
 """
@@ -389,7 +406,7 @@ void main() {
 }
 """
 
-    const val BODY_FS = HEADER + MODE + """
+    const val BODY_FS = HEADER + MODE + BodyLighting.GLSL + """
 in vec2 vLocal;
 out vec4 fragColor;
 uniform vec3 uRight;      // screen right, in J2000, at the body
@@ -455,10 +472,9 @@ void main() {
         } else {
             vec3 albedo = surface(n);
             float l = dot(n, uLight);
-            float lit = smoothstep(-0.02, 0.12, l) * (0.15 + 0.85 * clamp(l, 0.0, 1.0)) ;
-            float limb = kind == 1 ? 1.0 : 0.75 + 0.25 * sqrt(1.0 - r2);
-            c = albedo * lit * limb * (kind == 1 ? 2.1 : 1.15);
-            earth = albedo * uEarthshine;
+            bool moon = kind == 1;
+            c = albedo * bodyDiffuse(l, moon) * bodyLimb(sqrt(1.0 - r2), moon) * bodyGain(moon);
+            earth = albedo * EARTHSHINE * uEarthshine * (1.0 - smoothstep(-0.05, 0.25, l));
             if (kind == 3) {
                 // Shadow of the rings on the planet.
                 vec3 sp = n;
@@ -480,7 +496,7 @@ void main() {
         // The night side lets the sky show through (it's only as bright as the sky behind it),
         // while the lit side covers the stars.
         float cover = kind == 2 ? 1.0 : clamp(dot(c, vec3(0.33)) * 5.0, 0.0, 1.0);
-        col = vec4(c + earth, cover) * edge;
+        col = vec4(kind == 2 ? c : bodyTone(c + earth), cover) * edge;
         if (ringT < tSurf) col = mix(col, vec4(ringCol.rgb, 1.0), ringCol.a);
         else if (ringCol.a > 0.0 && edge < 1.0) col = mix(vec4(ringCol.rgb * ringCol.a, ringCol.a), col, edge);
     } else if (ringCol.a > 0.0) {

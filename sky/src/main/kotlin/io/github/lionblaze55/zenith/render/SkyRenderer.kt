@@ -16,6 +16,8 @@
  */
 package io.github.lionblaze55.zenith.render
 
+import io.github.lionblaze55.zenith.closeup.StarPhysics
+
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.BodyState
 import io.github.lionblaze55.zenith.astro.DEG
@@ -102,6 +104,18 @@ class SkyRenderer(
     private val labelVerts = FloatList(8192)
     private val tmp = FloatList(1024)
 
+    // Large planet maps (textures/hd/), decoded in the background when you zoom in on a body,
+    // uploaded on the GL thread, and freed again a while after you zoom back out.
+    private val hdTex = HashMap<Body, Int>()
+    private val hdLastUse = HashMap<Body, Long>()
+    private val hdLoading = HashSet<Body>()
+    private val hdReady = java.util.concurrent.ConcurrentLinkedQueue<Pair<Body, DecodedImage>>()
+    private val hdLoader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "zenith-hd").apply { isDaemon = true } }
+    private var maxTexture = 2048
+
+    /** True while a large map is still being loaded (the screenshot tests wait for it). */
+    val loadingDetail: Boolean get() = hdLoading.isNotEmpty() || hdReady.isNotEmpty() || nextArtPage < catalog.artPages
+
     // Cached ephemeris, recomputed when the time or place changes.
     private var cacheKey = ""
     private var cacheWorld = Mat3.IDENTITY
@@ -139,6 +153,9 @@ class SkyRenderer(
         artTex.fill(0)
         nextArtPage = 0
         cacheKey = ""
+        // A new context has none of the old textures.
+        hdTex.clear(); hdLastUse.clear(); hdReady.clear(); hdLoading.clear()
+        maxTexture = gl.getInteger(Gl.MAX_TEXTURE_SIZE).takeIf { it > 0 } ?: 2048
     }
 
     fun resize(w: Int, h: Int) { width = max(w, 1); height = max(h, 1) }
@@ -309,6 +326,7 @@ class SkyRenderer(
 
     fun draw(input: FrameInput) {
         if (nextArtPage < catalog.artPages && lastFrame != null) loadNextArtPage()
+        uploadDetail()
         val jd = Time.jdUt(input.epochMs)
         val key = "${input.epochMs}/${input.observer}"
         if (key != cacheKey) {
@@ -498,6 +516,7 @@ class SkyRenderer(
         starProg.set("uTwinkle", if (input.look.twinkle && atmosphere) 1f else 0f)
         starProg.set("uTime", (input.animSeconds % 1000.0).toFloat())
         starProg.set("uNight", if (input.look.nightMode) 1f else 0f)
+        starProg.set("uSpikes", if (input.look.spikes) 1f else 0f)
     }
 
     private fun bindTexture(unit: Int, tex: Int) {
@@ -553,13 +572,55 @@ class SkyRenderer(
         // Small discs get relatively more glow, so a planet or a thin Moon stays easy to spot.
         val glowScale = if (b.body == Body.SUN) 1f else (8f * density / rPx.toFloat()).coerceIn(0.08f, 1f)
         bodyProg.set("uGlow", glow.toFloat() * glowScale)
-        val gc = when (b.body) { Body.SUN -> Rgba(1f, 0.85f, 0.6f); Body.MOON -> Rgba(0.75f, 0.82f, 0.95f); else -> Rgba(1f, 0.95f, 0.85f) }
+        val gc = when (b.body) { Body.SUN -> StarColour.of(StarPhysics.SUN_TEMPERATURE).let { Rgba(it[0], it[1], it[2]) }; Body.MOON -> Rgba(0.75f, 0.82f, 0.95f); else -> Rgba(1f, 0.95f, 0.85f) }
         bodyProg.set("uGlowColor", gc.r, gc.g, gc.b)
         bodyProg.set("uFade", if (b.body.isPlanet) (1 - 0.6 * day).toFloat() else 1f)
-        bodyProg.set("uEarthshine", if (b.body == Body.MOON) (0.10 * (1 - b.illuminated)).toFloat() else 0f)
+        bodyProg.set("uEarthshine", if (b.body == Body.MOON) BodyLighting.earthshine(1 - b.illuminated) else 0f)
         bindTexture(1, ringTex)
-        bindTexture(0, bodyTex.getValue(b.body))
+        bindTexture(0, detailTexture(b.body, rPx) ?: bodyTex.getValue(b.body))
         bodyQuad.draw(Gl.TRIANGLE_STRIP)
+    }
+
+    /**
+     * The large map for [body] if it's loaded. Asks for it once the disc is more than about
+     * 100 dp across, so zooming in on the Moon or Jupiter sharpens it after a moment.
+     */
+    private fun detailTexture(body: Body, radiusPx: Double): Int? {
+        if (body.texture !in io.github.lionblaze55.zenith.closeup.CloseUpRenderer.HD || maxTexture < 4096) return null
+        val now = System.nanoTime()
+        if (radiusPx > 50 * density) {
+            hdLastUse[body] = now
+            if (hdTex[body] == null && body !in hdLoading) {
+                hdLoading += body
+                hdLoader.execute {
+                    runCatching { platform.decodeImage("textures/hd/${body.texture}.jpg") }
+                        .onSuccess { hdReady.add(body to it) }
+                        .onFailure { hdLoading.remove(body) }
+                }
+            }
+        }
+        return hdTex[body]
+    }
+
+    /** Uploads maps that finished decoding, and frees ones not needed for 20 seconds. */
+    private fun uploadDetail() {
+        while (true) {
+            val (body, img) = hdReady.poll() ?: break
+            val t = gl.genTexture()
+            gl.bindTexture(Gl.TEXTURE_2D, t)
+            gl.pixelStorei(Gl.UNPACK_ALIGNMENT, 1)
+            gl.texImage2D(Gl.TEXTURE_2D, 0, Gl.RGBA8, img.width, img.height, Gl.RGBA, Gl.UNSIGNED_BYTE, img.rgba)
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.LINEAR_MIPMAP_LINEAR)
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR)
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.REPEAT)
+            gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE)
+            gl.generateMipmap(Gl.TEXTURE_2D)
+            hdTex[body] = t
+            hdLoading.remove(body)
+        }
+        val now = System.nanoTime()
+        val stale = hdTex.keys.filter { now - (hdLastUse[it] ?: 0L) > 20_000_000_000L }
+        for (b in stale) { gl.deleteTexture(hdTex.remove(b)!!); hdLastUse.remove(b) }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -766,32 +827,8 @@ class SkyRenderer(
             Body.PLUTO to floatArrayOf(0.9f, 0.85f, 0.8f),
         )
 
-        /**
-         * Colour of a star from its B-V index: temperature (Ballesteros' formula), then an
-         * approximate black-body colour, softened towards white the way eyes see stars.
-         */
-        fun starColor(bv: Float): FloatArray {
-            val b = bv.coerceIn(-0.4f, 2.0f).toDouble()
-            val t = 4600.0 * (1 / (0.92 * b + 1.7) + 1 / (0.92 * b + 0.62))
-            val k = t / 100
-            var r: Double; var g: Double; var bl: Double
-            if (k <= 66) {
-                r = 255.0
-                g = 99.4708025861 * ln(k) - 161.1195681661
-                bl = if (k <= 19) 0.0 else 138.5177312231 * ln(k - 10) - 305.0447927307
-            } else {
-                r = 329.698727446 * (k - 60).pow(-0.1332047592)
-                g = 288.1221695283 * (k - 60).pow(-0.0755148492)
-                bl = 255.0
-            }
-            r = r.coerceIn(0.0, 255.0) / 255; g = g.coerceIn(0.0, 255.0) / 255; bl = bl.coerceIn(0.0, 255.0) / 255
-            val mx = max(r, max(g, bl))
-            r /= mx; g /= mx; bl /= mx
-            val keep = 0.82   // how much of the colour survives
-            return floatArrayOf(
-                (1 - keep + keep * r).toFloat(), (1 - keep + keep * g).toFloat(), (1 - keep + keep * bl).toFloat(),
-            )
-        }
+        /** Colour of a star's point of light from its B-V index (the same scale as its close-up). */
+        fun starColor(bv: Float): FloatArray = StarColour.point(StarColour.kelvinFromBv(bv))
 
         fun dsoSymbol(type: String): Float = when (type) {
             "galaxy" -> 0f

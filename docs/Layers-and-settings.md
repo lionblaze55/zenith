@@ -30,6 +30,8 @@ Sliders under the tiles:
 - **Ground**: solid, or see-through so you can look "through the Earth" at the sky below the horizon.
 - **Light pollution**: from a dark site to a city centre. Brightens the sky near the horizon,
   hides faint stars and the Milky Way, like the sky you actually have.
+- **Star spikes**: faint four-pointed rays on the brightest stars, like a telescope photo. On by
+  default.
 - **Twinkling stars**: a gentle shimmer, strongest near the horizon. It redraws the sky every
   frame, so it uses a little more battery.
 

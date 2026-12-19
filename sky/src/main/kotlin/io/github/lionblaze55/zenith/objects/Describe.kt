@@ -28,6 +28,8 @@ data class ObjectInfo(
     val dir: Vec3?,
     /** For the Moon: lit fraction and elongation, to draw its phase. */
     val moonPhase: Pair<Double, Double>? = null,
+    /** For stars (and the Sun): surface temperature, so the card's picture matches the close-up. */
+    val kelvin: Double? = null,
 )
 
 class Describer(private val objects: SkyObjects) {
@@ -75,7 +77,8 @@ class Describer(private val objects: SkyObjects) {
         if (b.body == Body.SATURN) facts += "Ring tilt" to "${fmt(kotlin.math.abs(b.ringTilt), 1)}°"
         facts += "Position" to "RA ${SkyObjects.raText(b.dir)} · Dec ${SkyObjects.decText(b.dir)}"
         val rs = Events.riseSet(b.body, window, obs)
-        return ObjectInfo(obj, b.body.label, subtitle, facts, BODY_ABOUT.getValue(b.body), rs, b.dir, phase)
+        return ObjectInfo(obj, b.body.label, subtitle, facts, BODY_ABOUT.getValue(b.body), rs, b.dir, phase,
+            kelvin = if (b.body == Body.SUN) io.github.lionblaze55.zenith.closeup.StarPhysics.SUN_TEMPERATURE else null)
     }
 
     private fun isEast(b: BodyState, jd: Double, obs: Observer): Boolean {
@@ -90,11 +93,15 @@ class Describer(private val objects: SkyObjects) {
         val s = catalog.starInfo[i]
         val dir = catalog.stars.dir(i)
         val con = catalog.constellation(s.constellation)
-        val kind = starKind(s.spectral)
+        // The same estimate the close-up is drawn from, so both say the same thing.
+        val phys = objects.starPhysics(i)
+        val kind = phys.description
         val subtitle = if (con != null) "$kind in ${con.name}" else kind
         val facts = ArrayList<Pair<String, String>>()
         facts += "Brightness" to "mag ${fmt(catalog.stars.mag[i].toDouble(), 2)}"
         s.distancePc?.let { pc -> facts += "Distance" to "${group(Math.round(pc * 3.26156))} light years" }
+        facts += "Temperature" to "${group(Math.round(phys.temperature / 10.0) * 10)} K"
+        facts += "Size" to "${io.github.lionblaze55.zenith.closeup.CloseUpFactsBuilder.times(phys.radius)} the Sun"
         if (s.spectral.isNotEmpty()) facts += "Spectral type" to s.spectral
         if (s.name.isNotEmpty() && s.designation.isNotEmpty()) facts += "Designation" to s.designation
         if (s.hip > 0) facts += "Catalog" to "HIP ${s.hip}"
@@ -104,7 +111,7 @@ class Describer(private val objects: SkyObjects) {
             val ly = pc * 3.26156
             "The light you see left this star about ${group(Math.round(ly))} years ago."
         } ?: ""
-        return ObjectInfo(obj, objects.starName(i), subtitle, facts, about, rs, dir)
+        return ObjectInfo(obj, objects.starName(i), subtitle, facts, about, rs, dir, kelvin = phys.temperature)
     }
 
     private fun describeDeepSky(obj: SkyObject.DeepSkyObj, obs: Observer, window: Double): ObjectInfo {

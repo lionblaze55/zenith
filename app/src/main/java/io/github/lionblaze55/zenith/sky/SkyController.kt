@@ -73,6 +73,15 @@ class SkyController(
         private set
     var selection by mutableStateOf<SkyObject?>(null)
         private set
+    /** True while the view keeps the selection centred as the sky turns (and through time travel). */
+    var following by mutableStateOf(false)
+        private set
+    /**
+     * How far above the screen's centre (pixels) a followed object sits, so it's in the middle of
+     * the sky that the object card leaves visible. Set by the screen.
+     */
+    var focusOffsetPx = 0f
+    private var focusNow = 0.0
     var info by mutableStateOf<ObjectInfo?>(null)
         private set
     var place by mutableStateOf(Place(0.0, 0.0, ""))
@@ -103,8 +112,13 @@ class SkyController(
     private var readoutAt = 0L
     private val startNanos = System.nanoTime()
 
+    /**
+     * An animated turn to [target] (or to a fixed az/alt if it's null). The target's position is
+     * looked up every frame, so a moving object (or time running fast) is still met exactly.
+     */
     private class Goto(val fromAz: Double, val fromAlt: Double, val toAz: Double, val toAlt: Double,
-                       val fromFov: Double, val toFov: Double, var t: Double = 0.0, val duration: Double)
+                       val fromFov: Double, val toFov: Double, var t: Double = 0.0, val duration: Double,
+                       val target: SkyObject? = null, val thenFollow: Boolean = false)
 
     // ---- Time ------------------------------------------------------------------------------
 
@@ -150,6 +164,7 @@ class SkyController(
         if (on == pointing) return
         if (on && !orientation.available) return
         pointing = on
+        if (on) following = false
         if (on) { orientation.start(); goto = null; vAz = 0.0; vAlt = 0.0 } else orientation.stop()
     }
 
@@ -172,6 +187,7 @@ class SkyController(
     fun drag(dx: Float, dy: Float) {
         if (pointing) switchPointing(false)
         goto = null
+        following = false
         val k = RAD / pxPerRadian()
         az = (az - dx * k / max(cos(alt * DEG), 0.25) + 360) % 360
         alt = (alt + dy * k).coerceIn(-89.9, 89.9)
@@ -194,10 +210,28 @@ class SkyController(
         view = Camera.lookAt(az, alt)
     }
 
-    /** Pinch: [factor] > 1 zooms in. */
-    fun zoomBy(factor: Float) {
+    /**
+     * Pinch: [factor] > 1 zooms in. Zooms about the fingers at ([fx], [fy]) pixels, so what's under
+     * them stays put, unless the view is following something (then it stays centred on that).
+     */
+    fun zoomBy(factor: Float, fx: Float = Float.NaN, fy: Float = Float.NaN) {
         zoomAnim = null
+        val old = fov
         fov = (fov / factor).coerceIn(MIN_FOV, MAX_FOV)
+        val p = lastFrame?.projector
+        if (p == null || pointing || following || fx.isNaN() || goto != null) return
+        // Direction under the fingers, and how far from the centre it should be at the new zoom.
+        val d = p.horizonAt(fx.toDouble(), fy.toDouble())
+        val r = kotlin.math.hypot(fx - p.width / 2.0, fy - p.height / 2.0)
+        if (r < 2) return
+        val newScale = 1.0 / (2.0 * kotlin.math.tan(Math.toRadians(fov) / 4))
+        val alpha = 2 * kotlin.math.atan(r / (2 * newScale * p.short / 2))
+        val f = Camera.forward(view)
+        val u = (f - d * (d dot f))
+        if (u.length() < 1e-9 || old == fov) return
+        val nf = d * kotlin.math.cos(alpha) + u.normalized() * kotlin.math.sin(alpha)
+        val (naz, nalt) = Camera.azAlt(nf)
+        az = naz; alt = nalt.coerceIn(-89.9, 89.9)
     }
 
     /** Smoothly zooms to [target] degrees. */
@@ -213,48 +247,92 @@ class SkyController(
         select(if (hit == selection) null else hit)
     }
 
+    /**
+     * Double tap: on an object, follow it and zoom in on it; on empty sky, zoom in there.
+     */
+    fun doubleTap(x: Float, y: Float, density: Float) {
+        val f = lastFrame ?: return
+        val hit = objects.pick(f, x.toDouble(), y.toDouble(), density, settings.value.layers.deepSky)
+        if (hit != null && hit !is SkyObject.ConstellationObj) {
+            if (selection != hit) select(hit)
+            follow(hit, zoom = true)
+        } else {
+            following = false
+            val h = f.projector.horizonAt(x.toDouble(), y.toDouble())
+            val (taz, talt) = Camera.azAlt(h)
+            goto = Goto(az, alt, taz, talt, fov, (fov / 2.5).coerceAtLeast(MIN_FOV), duration = 0.5)
+        }
+    }
+
     fun select(obj: SkyObject?) {
+        if (obj != selection) following = false
         selection = obj
         info = null
         refreshInfo()
     }
 
-    /** Selects [obj] and turns the view to it (or, while pointing, shows the way with an arrow). */
-    fun findAndShow(obj: SkyObject) {
-        select(obj)
+    /** Stops following (the selection stays). */
+    fun unfollow() { following = false }
+
+    /**
+     * Turns to [obj] and keeps it centred from then on. With [zoom], also zooms to frame it:
+     * a planet or the Moon fills part of the screen, a constellation fits, a star or deep-sky
+     * object gets a close view. While pointing, this just selects it and the arrow shows the way.
+     */
+    fun follow(obj: SkyObject, zoom: Boolean) {
+        if (selection != obj) select(obj)
         if (pointing) return
         val bodies = lastFrame?.bodies ?: Ephemeris.all(Time.jdUt(skyTime()), observer())
         val dir = objects.directionOf(obj, bodies) ?: return
-        val h = apparent(dir)
-        val (taz, talt) = Camera.azAlt(h)
-        val toFov = when (obj) {
-            is SkyObject.ConstellationObj -> 70.0
+        val (taz, talt) = aimFor(apparent(dir))
+        val toFov = if (zoom) frameFov(obj, bodies) else when (obj) {
+            is SkyObject.ConstellationObj -> frameFov(obj, bodies)
             else -> if (fov > 100) 70.0 else fov
         }
-        val dist = angleBetween(Camera.forward(view), h) * RAD
-        goto = Goto(az, alt, taz, talt, fov, toFov, duration = (0.55 + dist / 180.0 * 0.6))
+        val dist = angleBetween(Camera.forward(view), Camera.lookAt(taz, talt).let { Camera.forward(it) }) * RAD
+        goto = Goto(az, alt, taz, talt, fov, toFov, duration = (0.6 + dist / 180.0 * 0.6 + if (zoom) 0.35 else 0.0),
+            target = obj, thenFollow = true)
         vAz = 0.0; vAlt = 0.0
     }
 
-    /** Fills the screen with a planet or the Moon, or zooms to a deep-sky object's size. */
-    fun zoomOnSelection() {
-        val obj = selection ?: return
-        val target = when (obj) {
-            is SkyObject.Planet -> {
-                val b = lastFrame?.bodies?.firstOrNull { it.body == obj.body } ?: return
-                (b.radiusDeg * 2 * 4).coerceAtLeast(MIN_FOV)
-            }
-            is SkyObject.DeepSkyObj -> (catalog.deepSky[obj.index].sizeArcmin / 60 * 4).coerceIn(0.5, 20.0)
-            is SkyObject.Star -> 2.0
-            is SkyObject.ConstellationObj -> 60.0
+    /** A field of view that frames [obj] nicely. */
+    private fun frameFov(obj: SkyObject, bodies: List<BodyState>): Double = when (obj) {
+        is SkyObject.Planet -> {
+            val b = bodies.firstOrNull { it.body == obj.body }
+            if (b == null) 1.0 else (b.radiusDeg * 2 / 0.42).coerceIn(MIN_FOV, 30.0)
         }
-        if (!pointing) {
-            val bodies = lastFrame?.bodies ?: return
-            val dir = objects.directionOf(obj, bodies) ?: return
-            val (taz, talt) = Camera.azAlt(apparent(dir))
-            goto = Goto(az, alt, taz, talt, fov, target, duration = 1.1)
-        } else zoomTo(target)
+        is SkyObject.DeepSkyObj -> (catalog.deepSky[obj.index].sizeArcmin / 60 * 3.2).coerceIn(0.4, 30.0)
+        is SkyObject.Star -> 2.5
+        is SkyObject.ConstellationObj -> {
+            val c = catalog.constellation(obj.abbr)
+            var maxAng = 5.0
+            if (c != null) for (chain in c.lines) for (i in 0 until chain.size / 3) {
+                val v = Vec3(chain[i * 3].toDouble(), chain[i * 3 + 1].toDouble(), chain[i * 3 + 2].toDouble())
+                maxAng = maxOf(maxAng, angleBetween(v, c.label) * RAD)
+            }
+            (maxAng * 2.6).coerceIn(18.0, 120.0)
+        }
     }
+
+    /**
+     * Where to aim the camera so a horizon-frame direction [h] appears [focusOffsetPx] above the
+     * centre of the screen. With a level horizon, that's the same azimuth and a slightly lower
+     * altitude.
+     */
+    private fun aimFor(h: Vec3, offsetPx: Double = focusNow): Pair<Double, Double> {
+        val (taz, talt) = Camera.azAlt(h)
+        val p = lastFrame?.projector
+        if (p == null || offsetPx == 0.0) return taz to talt
+        val scale = 1.0 / (2.0 * kotlin.math.tan(Math.toRadians(fov) / 4))
+        val theta = 2 * kotlin.math.atan(offsetPx / (2 * scale * p.short / 2)) * RAD
+        return taz to (talt - theta).coerceIn(-89.9, 89.9)
+    }
+
+    /** Selects [obj] and turns the view to it, then follows it (while pointing, an arrow shows the way). */
+    fun findAndShow(obj: SkyObject) = follow(obj, zoom = false)
+
+    /** Zooms in on the selection and follows it. */
+    fun zoomOnSelection() { selection?.let { follow(it, zoom = true) } }
 
     // ---- Per frame -------------------------------------------------------------------------
 
@@ -275,13 +353,25 @@ class SkyController(
                 az = Camera.azimuth(v); alt = Camera.altitude(v)
             }
         } else {
+            // Ease the card offset so the followed object glides when the card grows or shrinks.
+            focusNow += (focusOffsetPx - focusNow) * (1 - exp(-dt * 8))
             goto?.let { g ->
                 g.t = (g.t + dt / g.duration).coerceAtMost(1.0)
                 val e = ease(g.t)
-                az = (g.fromAz + norm180(g.toAz - g.fromAz) * e + 360) % 360
-                alt = g.fromAlt + (g.toAlt - g.fromAlt) * e
+                // A moving target is re-aimed every frame.
+                val (toAz, toAlt) = g.target?.let { targetAim(it) } ?: (g.toAz to g.toAlt)
                 fov = exp(ln(g.fromFov) + (ln(g.toFov) - ln(g.fromFov)) * e)
-                if (g.t >= 1.0) goto = null
+                az = (g.fromAz + norm180(toAz - g.fromAz) * e + 360) % 360
+                alt = g.fromAlt + (toAlt - g.fromAlt) * e
+                if (g.t >= 1.0) {
+                    goto = null
+                    if (g.thenFollow && selection == g.target) following = true
+                }
+            }
+            if (following && goto == null) {
+                val sel = selection
+                val aim = sel?.let { targetAim(it) }
+                if (aim == null) following = false else { az = aim.first; alt = aim.second }
             }
             if (abs(vAz) > 0.01 || abs(vAlt) > 0.01) {
                 az = (az + vAz * dt + 360) % 360
@@ -301,9 +391,20 @@ class SkyController(
         )
     }
 
+    /** Camera az/alt that puts [obj] where it should be on screen right now. */
+    private fun targetAim(obj: SkyObject): Pair<Double, Double>? {
+        val jd = Time.jdUt(skyTime())
+        val bodies = if (obj is SkyObject.Planet) {
+            // Planets move: use this moment's position (the last frame's is a frame old).
+            listOf(Ephemeris.of(obj.body, jd, observer()))
+        } else lastFrame?.bodies ?: emptyList()
+        val dir = objects.directionOf(obj, bodies) ?: return null
+        return aimFor(apparent(dir))
+    }
+
     /** True while something is moving and the sky must be redrawn every frame. */
     val animating: Boolean
-        get() = pointing || goto != null || zoomAnim != null || abs(vAz) > 0 || abs(vAlt) > 0 ||
+        get() = pointing || goto != null || zoomAnim != null || abs(vAz) > 0 || abs(vAlt) > 0 || following ||
             timeRate != 1.0 || selection != null || settings.value.look.twinkle
 
     private fun ease(t: Double) = if (t < 0.5) 4 * t * t * t else 1 - Math.pow(-2 * t + 2, 3.0) / 2

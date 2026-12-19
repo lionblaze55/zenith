@@ -76,6 +76,7 @@ fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
             SliderRow("Artwork", k.artOpacity, 0f..1f, "${(k.artOpacity * 100).toInt()}%") { v -> store.updateLook { it.copy(artOpacity = v) } }
             SliderRow("Ground", k.groundOpacity, 0f..1f, if (k.groundOpacity < 0.05f) "See-through" else "${(k.groundOpacity * 100).toInt()}%") { v -> store.updateLook { it.copy(groundOpacity = v) } }
             SliderRow("Light pollution", k.lightPollution, 0f..1f, pollutionLabel(k.lightPollution)) { v -> store.updateLook { it.copy(lightPollution = v) } }
+            SwitchRow("Star spikes", "Faint four-pointed rays on the brightest stars, like a telescope photo", k.spikes) { v -> store.updateLook { it.copy(spikes = v) } }
             SwitchRow("Twinkling stars", "A gentle shimmer, strongest near the horizon. Uses a little more battery", k.twinkle) { v -> store.updateLook { it.copy(twinkle = v) } }
         }
     }

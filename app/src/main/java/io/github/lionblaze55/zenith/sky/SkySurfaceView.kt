@@ -41,6 +41,8 @@ class SkySurfaceView(context: Context, catalog: SkyCatalog, labelScale: Float = 
                 val i = input ?: return
                 sky.draw(i)
                 sky.lastFrame?.let { onFrame?.invoke(it) }
+                // Keep drawing while a large planet map or constellation art is still loading.
+                if (sky.loadingDetail) requestRender()
             }
         })
         renderMode = RENDERMODE_WHEN_DIRTY

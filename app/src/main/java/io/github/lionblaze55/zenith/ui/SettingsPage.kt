@@ -230,7 +230,7 @@ private val CREDITS = listOf(
     "Boundaries and deep-sky catalog" to "d3-celestial by Olaf Frohn, BSD 3-Clause.",
     "Milky Way panorama" to "Axel Mellinger, University of Potsdam, used with credit as permitted.",
     "Moon and Sun maps" to "Ruslan Kabatsayev from LROC WAC and SDO HMI data, CC BY-SA 4.0 (via Stellarium).",
-    "Planet maps" to "Jupiter by James Hastings-Trew; Mars courtesy NASA/JPL-Caltech; Mercury, Venus, Saturn, Uranus, Neptune and Pluto by Oleg Pluton, CC BY 4.0 (via Stellarium).",
+    "Planet maps" to "Jupiter and Saturn by Askaniy Anpilogov and Björn Jónsson from NASA/JPL data, CC BY 3.0; Neptune by ItzImcool, CC BY 4.0 (via Celestia). Mars courtesy NASA/JPL-Caltech; Mercury, Venus, Uranus and Pluto by Oleg Pluton and Kexitt, CC BY 4.0 (via Stellarium).",
     "Astronomy" to "Jean Meeus, \"Astronomical Algorithms\"; E. M. Standish (JPL), \"Keplerian Elements for Approximate Positions of the Major Planets\".",
     "Inter typeface" to "Rasmus Andersson and the Inter project authors, SIL Open Font License 1.1.",
 )

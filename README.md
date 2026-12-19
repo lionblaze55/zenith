@@ -25,14 +25,17 @@ Needs Android 8.0 or newer. No Google Play Services.
 - **Stars:** 99,049 stars to magnitude 9.5, coloured by temperature, with more appearing as you
   zoom in. They dim near the horizon and fade in twilight, moonlight and light pollution.
 - **The Milky Way:** Axel Mellinger's photographic all-sky panorama.
-- **Sun, Moon and planets:** lit globes with real surface maps. The Moon shows its phase and
-  earthshine, and Saturn its rings, with shadows, at their current tilt.
+- **Sun, Moon and planets:** lit globes with real surface maps, sharper 4K maps for the Moon,
+  Jupiter and Saturn when you zoom in. The Moon shows its phase and earthshine, and Saturn its
+  rings, with shadows, at their current tilt.
+- **Close-ups:** fly to a planet, the Moon or any star. Planets use their real maps; star
+  surfaces are generated from their temperature, size and type, and match their colour in the sky.
 - **Constellations:** stick figures, names, IAU boundaries, Johan Meuris' drawings and the
   stories behind them.
 - **Deep sky:** every Messier object and 1,400 more galaxies, clusters and nebulae.
 - **Atmosphere:** daylight, twilight colours, moonlit sky, light pollution, refraction.
 - **Object cards:** rise, transit and set times, where it is now, brightness, distance, size,
-  position and more.
+  temperature, position and more. Follow an object to keep it in view as the sky turns.
 - **Search** by name, Bayer or Flamsteed designation or catalog number, with an arrow to guide
   you in pointing mode.
 - **Time travel:** drag through minutes to years, or play the sky as a time-lapse.

@@ -32,7 +32,9 @@ import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
@@ -74,7 +76,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
+fun ObjectCard(sky: SkyController, onClose: () -> Unit, onCloseUp: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val obj = sky.selection ?: return
@@ -135,26 +137,36 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
 
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                CardButton(Icons.Rounded.CenterFocusStrong, if (sky.pointing) "Show me" else "Centre") { sky.findAndShow(obj) }
-                if (obj !is SkyObject.ConstellationObj) CardButton(Icons.Rounded.ZoomIn, "Zoom in") { sky.zoomOnSelection() }
+                if (sky.pointing) {
+                    CardButton(Icons.Rounded.CenterFocusStrong, "Show me") { sky.findAndShow(obj) }
+                } else {
+                    // Follow keeps it centred as the sky turns; tap again to let go.
+                    CardButton(Icons.Rounded.GpsFixed, if (sky.following) "Following" else "Follow", active = sky.following) {
+                        if (sky.following) sky.unfollow() else sky.follow(obj, zoom = false)
+                    }
+                    CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") { sky.zoomOnSelection() }
+                }
+                if (obj is SkyObject.Star || obj is SkyObject.Planet) CardButton(Icons.Rounded.Public, "Close-up", onClick = onCloseUp)
                 Spacer(Modifier.weight(1f))
-                CardButton(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (expanded) "Less" else "Details", quiet = true) { expanded = !expanded }
+                RoundButton(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (expanded) "Fewer details" else "More details", size = 38.dp) { expanded = !expanded }
             }
         }
     }
 }
 
 @Composable
-private fun CardButton(icon: ImageVector, label: String, quiet: Boolean = false, onClick: () -> Unit) {
+private fun CardButton(icon: ImageVector, label: String, quiet: Boolean = false, active: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        Modifier.clip(CircleShape).background(if (quiet) Color.Transparent else p.chip).border(1.dp, if (quiet) Color.Transparent else p.stroke, CircleShape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp),
+        Modifier.clip(CircleShape)
+            .background(when { active -> p.accent; quiet -> Color.Transparent; else -> p.chip })
+            .border(1.dp, when { active -> p.accent; quiet -> Color.Transparent; else -> p.stroke }, CircleShape)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (quiet) p.textDim else p.accent, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = when { active -> p.onAccent; quiet -> p.textDim; else -> p.accent }, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (quiet) p.textDim else p.text)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = when { active -> p.onAccent; quiet -> p.textDim; else -> p.text })
     }
 }
 
@@ -167,6 +179,7 @@ fun ObjectIcon(obj: SkyObject, info: ObjectInfo?, size: Dp) {
             val phase = info?.moonPhase
             BodyPicture(obj.body, size, phase?.first ?: 1.0, phase?.second ?: 180.0)
         }
+        is SkyObject.Star -> StarPicture(info?.kelvin ?: 5800.0, size)
         else -> {
             val icon = when (obj) {
                 is SkyObject.Star -> Icons.Rounded.AutoAwesome
@@ -198,7 +211,8 @@ private fun texture(name: String): ImageBitmap? {
  */
 @Composable
 fun BodyPicture(body: Body, size: Dp, lit: Double = 1.0, elongation: Double = 180.0) {
-    val tex = if (body == Body.SUN) null else texture(body.texture)
+    if (body == Body.SUN) { StarPicture(io.github.lionblaze55.zenith.closeup.StarPhysics.SUN_TEMPERATURE, size); return }
+    val tex = texture(body.texture)
     val night = LocalPalette.current === NightPalette
     Canvas(Modifier.size(size)) {
         val r = this.size.minDimension / 2 * (if (body == Body.SATURN) 0.62f else 0.92f)
@@ -219,6 +233,26 @@ fun BodyPicture(body: Body, size: Dp, lit: Double = 1.0, elongation: Double = 18
         }
         if (body == Body.SATURN) ring(c, r, front = true)
         if (night) drawCircle(Color(0x99FF2200), r * 1.6f, c, blendMode = androidx.compose.ui.graphics.BlendMode.Multiply)
+    }
+}
+
+/**
+ * A star as a small glowing disc, in the same colour scale as its dot in the sky and its
+ * close-up: a hot white centre fading to the star's colour, a darker rim and a soft glow.
+ */
+@Composable
+fun StarPicture(kelvin: Double, size: Dp) {
+    val night = LocalPalette.current === NightPalette
+    val c = io.github.lionblaze55.zenith.render.StarColour.of(kelvin)
+    val col = Color(c[0], c[1], c[2])
+    val core = Color(0.5f + 0.5f * c[0], 0.5f + 0.5f * c[1], 0.5f + 0.5f * c[2])
+    val rim = Color(c[0] * 0.62f, c[1] * 0.5f, c[2] * 0.45f)
+    Canvas(Modifier.size(size)) {
+        val r = this.size.minDimension / 2 * 0.56f
+        val ctr = center
+        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), col.copy(alpha = 0.16f), Color.Transparent), ctr, r * 1.78f), r * 1.78f, ctr)
+        drawCircle(Brush.radialGradient(0f to core, 0.55f to col, 1f to rim, center = ctr, radius = r), r, ctr)
+        if (night) drawCircle(Color(0x99FF2200), r * 1.8f, ctr, blendMode = androidx.compose.ui.graphics.BlendMode.Multiply)
     }
 }
 

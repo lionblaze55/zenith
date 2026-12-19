@@ -50,6 +50,8 @@ data class Look(
     /** Drawings' strength, 0..1. */
     val artOpacity: Float = 0.5f,
     val twinkle: Boolean = false,
+    /** Faint four-pointed spikes on the brightest stars, like in telescope photos. */
+    val spikes: Boolean = true,
     val nightMode: Boolean = false,
     /** Label size multiplier. */
     val labelScale: Float = 1f,
