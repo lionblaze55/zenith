@@ -1,0 +1,164 @@
+package io.github.lionblaze55.zenith
+
+import io.github.lionblaze55.zenith.astro.Body
+import io.github.lionblaze55.zenith.astro.Ephemeris
+import io.github.lionblaze55.zenith.astro.Frames
+import io.github.lionblaze55.zenith.astro.Observer
+import io.github.lionblaze55.zenith.astro.Time
+import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.render.Camera
+import io.github.lionblaze55.zenith.render.FrameInput
+import io.github.lionblaze55.zenith.render.Layers
+import io.github.lionblaze55.zenith.render.Look
+import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.render.SkyRenderer
+import org.junit.Test
+import java.io.File
+import java.time.Instant
+import javax.imageio.ImageIO
+
+/**
+ * Renders the sky with the real renderer into sky/build/screens/sky-*.png, for checking the
+ * look and for the website. Run with: ./gradlew :sky:test -Psky --tests "*SkyShotTest*"
+ */
+class SkyShotTest {
+    private val w = 1080
+    private val h = 2340
+    private val density = 2.75f
+
+    private val newYork = Observer(40.71, -74.01, 10.0)
+    private val arizona = Observer(34.0, -111.5, 1500.0)
+
+    @Test fun renderScenes() {
+        val ctx = DesktopContext(w, h)
+        val platform = DesktopPlatform()
+        val catalog = SkyCatalog.load { platform.open(it) }
+        catalog.starInfo.size
+        val r = SkyRenderer(DesktopGl(), platform, catalog, density)
+        r.init()
+        r.resize(w, h)
+        val out = File(System.getProperty("zenith.screens") ?: "build/screens").apply { mkdirs() }
+        fun shot(name: String, input: FrameInput, frames: Int = 6) {
+            repeat(frames) { r.draw(input) }   // the first frames load the drawings
+            ImageIO.write(ctx.read(), "png", File(out, "sky-$name.png"))
+            println("rendered $name")
+        }
+        val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
+        shot("orion", FrameInput(Camera.lookAt(165.0, 38.0), 85.0, orion, newYork, Layers(), Look()))
+        shot("orion-selected", FrameInput(Camera.lookAt(165.0, 38.0), 60.0, orion, newYork, Layers(), Look(),
+            SkyObject.ConstellationObj("Ori")))
+        val summer = Instant.parse("2026-07-18T05:00:00Z").toEpochMilli()
+        shot("milkyway", FrameInput(Camera.lookAt(185.0, 28.0), 110.0, summer, arizona, Layers(constellationArt = false), Look(lightPollution = 0f)))
+        shot("milkyway-zenith", FrameInput(Camera.lookAt(180.0, 89.0), 140.0, summer, arizona, Layers(), Look(lightPollution = 0f)))
+
+        // An evening with a young Moon low in the west.
+        val crescent = findCrescentEvening(newYork)
+        shot("twilight", FrameInput(Camera.lookAt(250.0, 12.0), 75.0, crescent, newYork, Layers(), Look()))
+        val moonDir = Ephemeris.of(Body.MOON, Time.jdUt(crescent), newYork).dir
+        val (maz, malt) = Camera.azAlt(Frames.worldMatrix(Time.jdUt(crescent), newYork.lat, newYork.lon) * moonDir)
+        shot("moon-zoom", FrameInput(Camera.lookAt(maz, malt), 1.6, crescent, newYork, Layers(), Look(), SkyObject.Planet(Body.MOON)))
+
+        for (b in listOf(Body.SATURN, Body.JUPITER, Body.MARS)) {
+            val t = Instant.parse("2026-10-05T04:00:00Z").toEpochMilli()
+            val d = Ephemeris.of(b, Time.jdUt(t), newYork).dir
+            val (az, alt) = Camera.azAlt(Frames.refract(Frames.worldMatrix(Time.jdUt(t), newYork.lat, newYork.lon) * d))
+            shot("${b.name.lowercase()}-zoom", FrameInput(Camera.lookAt(az, alt), if (b == Body.MARS) 0.012 else 0.03, t, newYork,
+                Layers(ground = false), Look()))
+        }
+        val day = Instant.parse("2026-06-10T17:00:00Z").toEpochMilli()
+        shot("day", FrameInput(Camera.lookAt(200.0, 20.0), 90.0, day, newYork, Layers(), Look()))
+        shot("night-mode", FrameInput(Camera.lookAt(165.0, 38.0), 85.0, orion, newYork, Layers(), Look(nightMode = true)))
+    }
+
+    /**
+     * Stills of the sky at the size of the screenshot tests' phone (400 x 860 dp at 2x), saved with
+     * the view that made them into app/src/screens/resources/, so the app's screens can be drawn
+     * over them on a computer (see app/src/screens/).
+     */
+    @Test fun renderBackdrops() {
+        val bw = 800; val bh = 1720
+        val ctx = DesktopContext(bw, bh)
+        val platform = DesktopPlatform()
+        val catalog = SkyCatalog.load { platform.open(it) }
+        val r = SkyRenderer(DesktopGl(), platform, catalog, 2f)
+        r.init(); r.resize(bw, bh)
+        val out = File(System.getProperty("zenith.assets")!!).resolve("../../screens/resources").canonicalFile.apply { mkdirs() }
+        fun scene(name: String, t: Long, az: Double, alt: Double, fov: Double, selection: String = "", night: Boolean = false, obs: Observer = newYork) {
+            val sel = when {
+                selection.startsWith("con:") -> SkyObject.ConstellationObj(selection.drop(4))
+                selection.startsWith("planet:") -> SkyObject.Planet(Body.valueOf(selection.drop(7)))
+                else -> null
+            }
+            val input = FrameInput(Camera.lookAt(az, alt), fov, t, obs, Layers(), Look(nightMode = night), sel, 0.6)
+            repeat(6) { r.draw(input) }
+            ImageIO.write(ctx.read(), "png", File(out, "scene-$name.png"))
+            File(out, "scene-$name.json").writeText(
+                "{\"epochMs\":$t,\"lat\":${obs.lat},\"lon\":${obs.lon},\"az\":$az,\"alt\":$alt,\"fov\":$fov,\"selection\":\"$selection\",\"night\":$night}")
+            println("backdrop $name")
+        }
+        val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
+        scene("home", orion, 168.0, 40.0, 82.0)
+        scene("night", orion, 168.0, 40.0, 82.0, night = true)
+        scene("orion", orion, 165.0, 36.0, 58.0, "con:Ori")
+        for (b in listOf(Body.JUPITER, Body.MOON)) {
+            val t = if (b == Body.MOON) findMoonNight(newYork) else orion
+            val d = Ephemeris.of(b, Time.jdUt(t), newYork).dir
+            val (az, alt) = Camera.azAlt(Frames.refract(Frames.worldMatrix(Time.jdUt(t), newYork.lat, newYork.lon) * d))
+            scene(b.name.lowercase(), t, az, alt, if (b == Body.MOON) 1.4 else 0.022, "planet:${b.name}")
+        }
+        val summer = Instant.parse("2026-07-18T05:00:00Z").toEpochMilli()
+        scene("milkyway", summer, 185.0, 30.0, 100.0, obs = arizona)
+    }
+
+    /** The wide pictures on the website: the Milky Way rising, and the winter constellations. */
+    @Test fun renderSitePictures() {
+        val site = File(System.getProperty("zenith.assets")!!).resolve("../../../../site/assets").canonicalFile
+        fun wide(name: String, w: Int, h: Int, input: FrameInput) {
+            val ctx = DesktopContext(w, h)
+            val platform = DesktopPlatform()
+            val catalog = SkyCatalog.load { platform.open(it) }
+            catalog.starInfo.size
+            val r = SkyRenderer(DesktopGl(), platform, catalog, 2f)
+            r.init(); r.resize(w, h)
+            repeat(6) { r.draw(input) }
+            val img = ctx.read()
+            val writer = ImageIO.getImageWritersByFormatName("jpg").next()
+            val params = writer.defaultWriteParam.apply { compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT; compressionQuality = 0.86f }
+            javax.imageio.stream.FileImageOutputStream(File(site, name)).use { out ->
+                writer.output = out; writer.write(null, javax.imageio.IIOImage(img, null, null), params)
+            }
+            println("site picture $name")
+        }
+        val bare = Layers(constellationLines = false, constellationArt = false, constellationNames = false, starNames = false, deepSky = false, planets = false, compass = false)
+        val summer = Instant.parse("2026-07-18T05:00:00Z").toEpochMilli()
+        wide("hero.jpg", 2400, 1200, FrameInput(Camera.lookAt(170.0, 24.0), 62.0, summer, arizona, bare, Look(lightPollution = 0f, milkyWay = 1.15f, groundOpacity = 1f)))
+        val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
+        wide("band.jpg", 2400, 1000, FrameInput(Camera.lookAt(150.0, 38.0), 56.0, orion, newYork, Layers(deepSky = false), Look(artOpacity = 0.65f)))
+    }
+
+    /** A night in early 2026 with a bright gibbous Moon high in the sky. */
+    private fun findMoonNight(obs: Observer): Long {
+        var t = Instant.parse("2026-01-20T02:00:00Z").toEpochMilli()
+        while (true) {
+            val jd = Time.jdUt(t)
+            val world = Frames.worldMatrix(jd, obs.lat, obs.lon)
+            val moon = Ephemeris.of(Body.MOON, jd, obs)
+            val sun = world * Ephemeris.of(Body.SUN, jd, obs).dir
+            if (moon.illuminated in 0.62..0.8 && (world * moon.dir).lat() * 57.3 > 40 && sun.lat() * 57.3 < -18) return t
+            t += 30 * 60_000L
+        }
+    }
+
+    private fun findCrescentEvening(obs: Observer): Long {
+        var t = Instant.parse("2027-01-01T00:00:00Z").toEpochMilli()
+        while (true) {
+            val jd = Time.jdUt(t)
+            val world = Frames.worldMatrix(jd, obs.lat, obs.lon)
+            val sun = world * Ephemeris.of(Body.SUN, jd, obs).dir
+            val moon = Ephemeris.of(Body.MOON, jd, obs)
+            val moonAlt = (world * moon.dir).lat() * 57.2958
+            if (sun.lat() * 57.2958 in -9.0..-7.0 && moon.elongation in 30.0..50.0 && moonAlt > 8 && sun.x < 0) return t
+            t += 10 * 60_000L
+        }
+    }
+}

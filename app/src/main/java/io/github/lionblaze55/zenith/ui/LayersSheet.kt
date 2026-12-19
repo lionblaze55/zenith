@@ -1,0 +1,90 @@
+/*
+ * What's drawn on the sky, and how strongly. Changes show immediately behind the sheet.
+ */
+package io.github.lionblaze55.zenith.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.BubbleChart
+import androidx.compose.material.icons.rounded.CropFree
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Grain
+import androidx.compose.material.icons.rounded.GridOn
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.RemoveRedEye
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import io.github.lionblaze55.zenith.data.SettingsStore
+import io.github.lionblaze55.zenith.render.Layers
+
+@Composable
+fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
+    val s = store.value
+    val l = s.layers
+    val k = s.look
+    BottomSheet(visible, onDismiss) {
+        Text("Sky layers", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+            val tiles: List<Triple<String, ImageVector, Pair<Boolean, (Layers) -> Layers>>> = listOf(
+                Triple("Lines", Icons.Rounded.Hub, l.constellationLines to { x: Layers -> x.copy(constellationLines = !x.constellationLines) }),
+                Triple("Artwork", Icons.Rounded.Brush, l.constellationArt to { x: Layers -> x.copy(constellationArt = !x.constellationArt) }),
+                Triple("Names", Icons.Rounded.Title, l.constellationNames to { x: Layers -> x.copy(constellationNames = !x.constellationNames) }),
+                Triple("Star names", Icons.Rounded.AutoAwesome, l.starNames to { x: Layers -> x.copy(starNames = !x.starNames) }),
+                Triple("Planets", Icons.Rounded.Public, l.planets to { x: Layers -> x.copy(planets = !x.planets) }),
+                Triple("Deep sky", Icons.Rounded.Grain, l.deepSky to { x: Layers -> x.copy(deepSky = !x.deepSky) }),
+                Triple("Milky Way", Icons.Rounded.BubbleChart, l.milkyWay to { x: Layers -> x.copy(milkyWay = !x.milkyWay) }),
+                Triple("Ground", Icons.Rounded.Landscape, l.ground to { x: Layers -> x.copy(ground = !x.ground) }),
+                Triple("Compass", Icons.Rounded.Explore, l.compass to { x: Layers -> x.copy(compass = !x.compass) }),
+                Triple("Atmosphere", Icons.Rounded.Air, l.atmosphere to { x: Layers -> x.copy(atmosphere = !x.atmosphere) }),
+                Triple("Boundaries", Icons.Rounded.CropFree, l.boundaries to { x: Layers -> x.copy(boundaries = !x.boundaries) }),
+                Triple("RA/Dec grid", Icons.Rounded.Language, l.equatorialGrid to { x: Layers -> x.copy(equatorialGrid = !x.equatorialGrid) }),
+                Triple("Alt/Az grid", Icons.Rounded.GridOn, l.horizonGrid to { x: Layers -> x.copy(horizonGrid = !x.horizonGrid) }),
+                Triple("Ecliptic", Icons.Rounded.Timeline, l.ecliptic to { x: Layers -> x.copy(ecliptic = !x.ecliptic) }),
+                Triple("Refraction", Icons.Rounded.Waves, l.refraction to { x: Layers -> x.copy(refraction = !x.refraction) }),
+            )
+            tiles.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (label, icon, state) -> ToggleTile(label, icon, state.first, Modifier.weight(1f)) { store.updateLayers(state.second) } }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            SectionLabel("Look")
+            SwitchRow("Night vision", "Turns everything red to keep your eyes dark-adapted", k.nightMode, Icons.Rounded.RemoveRedEye) { v -> store.updateLook { it.copy(nightMode = v) } }
+            SliderRow("Star brightness", k.starBrightness, 0.5f..1.6f, "${(k.starBrightness * 100).toInt()}%") { v -> store.updateLook { it.copy(starBrightness = v) } }
+            SliderRow("Milky Way", k.milkyWay, 0f..2f, "${(k.milkyWay * 100).toInt()}%") { v -> store.updateLook { it.copy(milkyWay = v) } }
+            SliderRow("Artwork", k.artOpacity, 0f..1f, "${(k.artOpacity * 100).toInt()}%") { v -> store.updateLook { it.copy(artOpacity = v) } }
+            SliderRow("Ground", k.groundOpacity, 0f..1f, if (k.groundOpacity < 0.05f) "See-through" else "${(k.groundOpacity * 100).toInt()}%") { v -> store.updateLook { it.copy(groundOpacity = v) } }
+            SliderRow("Light pollution", k.lightPollution, 0f..1f, pollutionLabel(k.lightPollution)) { v -> store.updateLook { it.copy(lightPollution = v) } }
+            SwitchRow("Twinkling stars", "A gentle shimmer, strongest near the horizon. Uses a little more battery", k.twinkle) { v -> store.updateLook { it.copy(twinkle = v) } }
+        }
+    }
+}
+
+fun pollutionLabel(x: Float) = when {
+    x < 0.1f -> "Dark site"
+    x < 0.3f -> "Rural"
+    x < 0.55f -> "Suburban"
+    x < 0.8f -> "Town"
+    else -> "City"
+}

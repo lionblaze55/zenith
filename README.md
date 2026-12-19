@@ -1,0 +1,82 @@
+# Zenith
+
+Zenith is a free and open-source night sky app for Android. Hold your phone up and it shows what
+you're looking at: about 99,000 stars, a photographic Milky Way, the Sun, Moon and planets, the 88
+constellations with their traditional drawings, and 1,500 galaxies, clusters and nebulae. It's
+all calculated on your phone, so it works offline, with no account, ads or tracking.
+
+**[Website](https://lionblaze55.github.io/zenith/)** ·
+**[Download the latest APK](https://github.com/lionblaze55/zenith/releases/latest)** ·
+**[Wiki](https://lionblaze55.github.io/zenith/wiki/)** ·
+[Changelog](CHANGELOG.md)
+
+<p>
+  <img src="site/assets/shots/constellation.webp" width="220" alt="Orion selected on the winter sky">
+  <img src="site/assets/shots/jupiter.webp" width="220" alt="Zoomed in on Jupiter">
+  <img src="site/assets/shots/milkyway.webp" width="220" alt="The summer Milky Way">
+</p>
+
+Needs Android 8.0 or newer. No Google Play Services.
+
+## Features
+
+- **Point at the sky:** the phone's sensors aim the view, with true north from your location's
+  magnetic declination. Or drag and pinch, from the whole sky down to 0.01°.
+- **Stars:** 99,049 stars to magnitude 9.5, coloured by temperature, with more appearing as you
+  zoom in. They dim near the horizon and fade in twilight, moonlight and light pollution.
+- **The Milky Way:** Axel Mellinger's photographic all-sky panorama.
+- **Sun, Moon and planets:** lit globes with real surface maps. The Moon shows its phase and
+  earthshine, and Saturn its rings, with shadows, at their current tilt.
+- **Constellations:** stick figures, names, IAU boundaries, Johan Meuris' drawings and the
+  stories behind them.
+- **Deep sky:** every Messier object and 1,400 more galaxies, clusters and nebulae.
+- **Atmosphere:** daylight, twilight colours, moonlit sky, light pollution, refraction.
+- **Object cards:** rise, transit and set times, where it is now, brightness, distance, size,
+  position and more.
+- **Search** by name, Bayer or Flamsteed designation or catalog number, with an arrow to guide
+  you in pointing mode.
+- **Time travel:** drag through minutes to years, or play the sky as a time-lapse.
+- **Tonight:** darkness and twilight, the Moon, visible planets and upcoming meteor showers.
+- **Night vision:** everything turns red.
+- **Updates:** checks GitHub for new versions and installs them in a tap. You can turn it off.
+
+## Install
+
+1. Download the APK from [releases](https://github.com/lionblaze55/zenith/releases/latest) on
+   your phone and open it.
+2. Let Zenith use your approximate location, or choose a place by hand.
+3. Hold the phone up to the sky.
+
+See [Getting started](docs/Getting-started.md) for more.
+
+## Documentation
+
+The [wiki](https://lionblaze55.github.io/zenith/wiki/) (the files in [docs/](docs/)) covers using
+the app, how accurate it is, how the code and renderer work, where the data comes from, building,
+testing and releasing.
+
+## Building
+
+```
+./gradlew assembleDebug
+./gradlew :sky:test             # astronomy, catalog and search tests
+./gradlew :sky:test -Psky       # also draws the sky with the real renderer (needs Mesa)
+```
+
+The project is two modules: `sky/` is the astronomy, catalogs and OpenGL ES renderer in plain
+Kotlin, and `app/` is the Android app. See [Architecture](docs/Architecture.md) and
+[Building and testing](docs/Building-and-testing.md).
+
+## Credits
+
+Zenith stands on the work of the HYG database, Stellarium, d3-celestial, Axel Mellinger,
+Johan Meuris, NASA and many map makers. Jean Meeus' *Astronomical Algorithms* is behind most
+of the maths. Full list with licenses: [Credits](docs/Credits.md).
+
+## Support
+
+Zenith is free. If it's useful to you, you can [support it on Ko-fi](https://ko-fi.com/lionblaze55).
+
+## License
+
+GPL-3.0 for the code. Data, pictures and fonts keep their own licenses (see [Credits](docs/Credits.md)).

@@ -1,0 +1,58 @@
+# Renders the sky with the real renderer on Mesa's software OpenGL (sky/build/screens/), then
+# every screen of the app over those skies with Robolectric (app/src/screens/), and publishes the
+# PNGs to the "screenshots" branch, replacing what was there. The website and README use copies
+# of them from site/assets/shots/ (see docs/Releasing.md for refreshing those).
+name: Screenshots
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/src/**", "sky/src/**", "app/build.gradle.kts", ".github/workflows/screenshots.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Mesa (OpenGL ES without a display)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri
+      - name: Render the sky
+        continue-on-error: true   # the committed stills are used if this can't run
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :sky:test -Psky --tests '*SkyShotTest*' 2>&1 | tee /tmp/sky.log
+      - name: Render screens
+        run: |
+          set -o pipefail
+          # Robolectric downloads Android jars on first use; try twice in case Maven Central hiccups.
+          ./gradlew --no-daemon testDebugUnitTest -Pscreens --tests '*ScreenshotTest*' 2>&1 | tee /tmp/render.log ||
+            ./gradlew --no-daemon testDebugUnitTest -Pscreens --tests '*ScreenshotTest*' 2>&1 | tee /tmp/render.log
+      - name: Publish to the screenshots branch
+        if: always()
+        run: |
+          # The log and test reports go along with the pictures, so failures can be read without
+          # signing in to GitHub.
+          commit=$(git rev-parse --short HEAD)
+          mkdir -p /tmp/shots && cp app/build/screens/*.png /tmp/shots/ 2>/dev/null || true
+          cp sky/build/screens/*.png /tmp/shots/ 2>/dev/null || true
+          cp /tmp/render.log /tmp/sky.log /tmp/shots/ 2>/dev/null || true
+          cp -r app/build/test-results /tmp/shots/ 2>/dev/null || true
+          cd /tmp/shots
+          git init -q -b screenshots
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Screenshots of $commit"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
