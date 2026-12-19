@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- Removed the to-scale Sun and Earth that appeared beside an object after Zoom. Objects still
+  land bigger the bigger they really are.
+- At deep zoom, the Milky Way behind a planet no longer shows soft blobs.
+
 ## 1.3.0
 
 - Zoom shows how big things are: stars and planets land at a size that grows with how big they

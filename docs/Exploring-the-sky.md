@@ -61,10 +61,7 @@ points the way.
 pulls back while turning towards it, then dives in, with the stars streaming past, and settles
 with the whole object in view: a planet with room around it, Saturn with its rings, a star as
 a glowing sphere. How big it lands depends on how big it really is, so Betelgeuse fills far
-more of the screen than Sirius, and Jupiter more than Mercury. Then the Sun (beside a star) or
-the Earth (beside a planet, the Moon or the Sun) grows in next to it, drawn to the same scale:
-beside Betelgeuse the Sun is a speck, beside the Moon the Earth is nearly four times wider. It
-fades as you zoom away. From there the view follows it. Pinch to go closer still. Search results and
+more of the screen than Sirius, and Jupiter more than Mercury. From there the view follows it. Pinch to go closer still. Search results and
 **Follow** fly the same way, without the zoom.
 
 ## Zooming into a star
