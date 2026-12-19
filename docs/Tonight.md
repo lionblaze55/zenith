@@ -1,7 +1,7 @@
 # Tonight
 
 Tap **Tonight** for a summary of the coming night where you are. Before noon it shows the night
-that just ended.
+that just ended. Times are in your phone's time zone, even when you've chosen a place elsewhere.
 
 ## Darkness
 

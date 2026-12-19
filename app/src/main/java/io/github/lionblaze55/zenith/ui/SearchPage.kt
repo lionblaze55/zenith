@@ -76,7 +76,7 @@ fun SearchPage(sky: SkyController, onClose: () -> Unit, onPick: (SkyObject) -> U
                     Icon(Icons.Rounded.Search, null, tint = p.textDim, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text("Stars, planets, constellations, M42…", style = MaterialTheme.typography.bodyLarge, color = p.textFaint)
+                        if (query.isEmpty()) Text("Search the sky", style = MaterialTheme.typography.bodyLarge, color = p.textFaint)
                         BasicTextField(
                             query, { query = it }, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = p.text),
@@ -132,10 +132,11 @@ private fun ResultRow(sky: SkyController, hit: SkyObjects.Hit, onClick: () -> Un
 /** What's worth looking at right now: the Moon and planets above the horizon, then bright stars and constellations. */
 private fun suggestions(sky: SkyController): List<SkyObjects.Hit> {
     val out = ArrayList<SkyObjects.Hit>()
-    val f = sky.lastFrame ?: return out
-    val world = Frames.worldMatrix(Time.jdUt(sky.skyTime()), sky.place.lat, sky.place.lon)
+    val jd = Time.jdUt(sky.skyTime())
+    val bodies = sky.lastFrame?.bodies ?: io.github.lionblaze55.zenith.astro.Ephemeris.all(jd, sky.observer())
+    val world = Frames.worldMatrix(jd, sky.place.lat, sky.place.lon)
     fun up(d: io.github.lionblaze55.zenith.astro.Vec3) = (world * d).z > 0.02
-    for (b in f.bodies.sortedBy { it.magnitude }) {
+    for (b in bodies.sortedBy { it.magnitude }) {
         if (b.body == Body.SUN || b.body == Body.PLUTO || !up(b.dir) || b.magnitude > 6.5) continue
         out += SkyObjects.Hit(SkyObject.Planet(b.body), b.body.label, if (b.body == Body.MOON) "Moon" else "Planet · mag ${"%.1f".format(b.magnitude)}", 0)
     }

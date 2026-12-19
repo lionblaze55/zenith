@@ -90,8 +90,11 @@ object Events {
      */
     fun twilight(noonJd: Double, obs: Observer): Twilight {
         fun sun(jd: Double) = Ephemeris.of(Body.SUN, jd, obs).dir
+        // Settings are the first after noon; risings the first after the evening, so dawn always
+        // follows dusk even if "noon" is a few hours off.
+        val evening = riseSet(noonJd, obs, -0.8333) { sun(it) }.set ?: (noonJd + 0.25)
         fun crossing(h: Double, falling: Boolean): Double? {
-            val r = riseSet(noonJd, obs, h) { sun(it) }
+            val r = riseSet(if (falling) noonJd else evening, obs, h) { sun(it) }
             return if (falling) r.set else r.rise
         }
         return Twilight(
