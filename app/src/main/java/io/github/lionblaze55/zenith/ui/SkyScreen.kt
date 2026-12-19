@@ -113,14 +113,14 @@ import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.sky.SkySurfaceView
 import kotlinx.coroutines.launch
 
-enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, CLOSEUP }
+enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT }
 enum class Panel { NONE, TIME, LAYERS }
 
 /**
  * Screenshot tests draw the screen over a still picture of the sky (rendered by the same
  * renderer on a computer) instead of the live OpenGL view; see app/src/screens/.
  */
-class Backdrop(val image: ImageBitmap, val refraction: Boolean = true, val closeUp: ImageBitmap? = null)
+class Backdrop(val image: ImageBitmap, val refraction: Boolean = true)
 
 @Composable
 fun SkyScreen(
@@ -233,12 +233,16 @@ fun SkyScreen(
                     tracker.addPosition(down.uptimeMillis, down.position)
                     var moved = false
                     var multi = false
+                    var pinching = false
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Main)
                         val pressed = event.changes.filter { it.pressed }
+                        // Fingers came apart: let the zoom coast to a stop.
+                        if (pinching && pressed.size < 2) { sky.endPinch(); pinching = false }
                         if (pressed.isEmpty()) break
                         if (pressed.size >= 2) {
                             multi = true
+                            pinching = true
                             val zoom = event.calculateZoom()
                             val centroid = event.calculateCentroid()
                             if (zoom != 1f) sky.zoomBy(zoom, centroid.x, centroid.y)
@@ -322,7 +326,7 @@ fun SkyScreen(
                 transitionSpec = {
                 (slideInVertically(tween(300)) { it / 2 } + fadeIn(tween(220))) togetherWith (slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160)))
             }) { selected ->
-                if (selected) ObjectCard(sky, onClose = { sky.select(null); touched++ }, onCloseUp = { page = Page.CLOSEUP }) else BottomBar(
+                if (selected) ObjectCard(sky, onClose = { sky.select(null); touched++ }) else BottomBar(
                     onSearch = { page = Page.SEARCH }, onTonight = { page = Page.TONIGHT },
                     onTime = { panel = Panel.TIME }, onLayers = { panel = Panel.LAYERS }, onSettings = { page = Page.SETTINGS },
                     timeActive = !sky.isLive,
@@ -346,10 +350,6 @@ fun SkyScreen(
             })
         }
         FullPage(page == Page.ABOUT) { AboutPage(onClose = { page = Page.SETTINGS }) }
-        if (page == Page.CLOSEUP) {
-            val subject = remember(sky.selection) { closeUpSubject(sky) }
-            if (subject != null) CloseUpScreen(subject, sky, settings.look.nightMode, onClose = { page = Page.NONE }, still = backdrop?.closeUp) else page = Page.NONE
-        }
 
         if (!settings.seenWelcome) {
             Welcome(canPoint = sky.canPoint, onLocation = {
@@ -367,7 +367,6 @@ fun SkyScreen(
         BackHandler(page != Page.NONE || panel != Panel.NONE || sky.selection != null) {
             when {
                 page == Page.ABOUT -> page = Page.SETTINGS
-                page == Page.CLOSEUP -> page = Page.NONE
                 page != Page.NONE -> page = Page.NONE
                 panel != Panel.NONE -> panel = Panel.NONE
                 else -> sky.select(null)

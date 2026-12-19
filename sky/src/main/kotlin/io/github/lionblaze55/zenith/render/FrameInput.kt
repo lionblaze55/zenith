@@ -69,4 +69,8 @@ data class FrameInput(
     val selection: SkyObject? = null,
     /** Seconds since start, for animations (selection ring, twinkling). */
     val animSeconds: Double = 0.0,
+    /** 0..1: how fast the view is diving in on something (stars stream past). */
+    val warp: Float = 0f,
+    /** 0..1: how far the selection ring has locked on (it closes in when something is picked). */
+    val lock: Float = 1f,
 )

@@ -416,6 +416,8 @@ uniform vec3 uLight;      // from the body towards the Sun
 uniform vec3 uPole;
 uniform vec3 uMeridian;   // prime meridian direction
 uniform sampler2D uTex;
+uniform sampler2D uTexHd;   // the large map, once loaded
+uniform float uHdMix;       // 0..1, fades the large map in
 uniform sampler2D uRings;
 uniform float uKind;      // 0 planet, 1 Moon, 2 Sun, 3 Saturn
 uniform float uGlow;      // glow strength around the disc
@@ -431,7 +433,9 @@ const float RING_OUT = 2.33;
 vec3 surface(vec3 n) {
     float lon = atan(dot(n, cross(uPole, uMeridian)), dot(n, uMeridian));
     float lat = asin(clamp(dot(n, uPole), -1.0, 1.0));
-    return texture(uTex, vec2(0.5 + lon / (2.0 * PI), 0.5 - lat / PI)).rgb;
+    vec2 uv = vec2(0.5 + lon / (2.0 * PI), 0.5 - lat / PI);
+    vec3 c = texture(uTex, uv).rgb;
+    return uHdMix > 0.0 ? mix(c, texture(uTexHd, uv).rgb, uHdMix) : c;
 }
 
 void main() {
@@ -577,5 +581,191 @@ void main() {
     float a = inside * mix(uOpacity, 1.0, rim * 0.6);
     fragColor = vec4(applyMode(col) * a, a);
 }
+"""
+
+    /**
+     * A star seen up close, drawn when you zoom deep into one: a sphere in a screen-space quad,
+     * its surface generated from what the catalog says about it (see StarPhysics): convection
+     * cells sized by the kind of star, starspots on cool stars, limb darkening and reddening, a
+     * corona and prominences. Colours come from StarColour, the same scale as its dot.
+     */
+    const val STAR_DISC_VS = HEADER + """
+layout(location = 0) in vec2 aCorner;   // -1..1
+uniform vec2 uCentre;    // pixels, y up
+uniform float uQuad;     // half size of the quad, pixels
+uniform float uRadius;   // the star's radius, pixels
+uniform vec2 uViewport;
+out vec2 vLocal;         // in star radii
+void main() {
+    vLocal = aCorner * uQuad / uRadius;
+    vec2 px = uCentre + aCorner * uQuad;
+    gl_Position = vec4(px / uViewport * 2.0 - 1.0, 0.0, 1.0);
+}
+"""
+
+    const val STAR_DISC_FS = HEADER + MODE + """
+in vec2 vLocal;
+out vec4 fragColor;
+uniform float uTime;
+uniform float uRadius;
+uniform float uQuadR;       // quad half size in star radii
+uniform float uAlpha;
+uniform vec3 uPole;         // star's rotation axis, in the view frame (x right, y up, z towards us)
+uniform vec3 uMeridian;
+uniform float uSpin;
+uniform vec3 uStarColor;
+uniform vec3 uLimbColor;
+uniform float uCellScale;
+uniform float uSpots;
+uniform float uLimbDark;
+uniform float uCorona;
+uniform float uSeed;
+uniform float uHot;
+const float PI = 3.14159265;
+// ---- Noise ------------------------------------------------------------------------------
+
+float hash13(vec3 p) {
+    p = fract(p * 0.1031 + uSeed * 0.0131);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+}
+vec3 hash33(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973) + uSeed * 0.0171);
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yxx) * p.zyx);
+}
+
+float valueNoise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float n000 = hash13(i), n100 = hash13(i + vec3(1, 0, 0)), n010 = hash13(i + vec3(0, 1, 0)), n110 = hash13(i + vec3(1, 1, 0));
+    float n001 = hash13(i + vec3(0, 0, 1)), n101 = hash13(i + vec3(1, 0, 1)), n011 = hash13(i + vec3(0, 1, 1)), n111 = hash13(i + vec3(1, 1, 1));
+    return mix(mix(mix(n000, n100, u.x), mix(n010, n110, u.x), u.y), mix(mix(n001, n101, u.x), mix(n011, n111, u.x), u.y), u.z);
+}
+
+float fbm(vec3 p, int octaves) {
+    float a = 0.5, s = 0.0;
+    for (int i = 0; i < 6; i++) {
+        if (i >= octaves) break;
+        s += a * valueNoise(p);
+        p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+        a *= 0.5;
+    }
+    return s;
+}
+
+// Cellular noise: distance to the nearest and second-nearest moving cell centre.
+// Convection looks like this: bright rising cells, dark sinking lanes between them.
+vec2 cells(vec3 p, float t) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    float d1 = 8.0, d2 = 8.0;
+    for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec3 g = vec3(float(x), float(y), float(z));
+        vec3 o = hash33(i + g);
+        o = 0.5 + 0.38 * sin(t * (0.6 + o) + 6.2831 * o);
+        float d = length(g + o - f);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+    return vec2(d1, d2);
+}
+
+// Turns a point on the unit sphere into the star's rotating frame.
+vec3 spun(vec3 n) {
+    vec3 e = normalize(cross(uPole, uMeridian));
+    float x = dot(n, uMeridian), y = dot(n, e), z = dot(n, uPole);
+    float c = cos(uSpin), s = sin(uSpin);
+    return vec3(c * x - s * y, s * x + c * y, z);
+}
+
+vec3 starSurface(vec3 n, float mu) {
+    vec3 q = spun(n);
+    float t = uTime;
+    // Granulation: cellular noise, distorted by a slow flow so cells aren't too regular.
+    vec3 warp = vec3(fbm(q * 3.0 + t * 0.02, 3), fbm(q * 3.0 + 11.0 - t * 0.02, 3), fbm(q * 3.0 + 23.0, 3)) - 0.5;
+    vec2 c = cells(q * uCellScale + warp * 2.6, t * 0.35);
+    float lanes = smoothstep(0.0, 0.55, c.y - c.x);           // darker between cells
+    float centre = 1.0 - smoothstep(0.0, 1.0, c.x);           // brighter cell middles
+    float gran = mix(0.78, 1.0, lanes) * (0.92 + 0.12 * centre);
+    // Supergranulation: a bigger, softer pattern.
+    gran *= 0.9 + 0.2 * fbm(q * uCellScale * 0.18 + t * 0.01, 3);
+    gran = mix(gran, 1.0, uHot * 0.75);                       // hot stars: little visible convection
+
+    // Starspots: dark umbra in a lighter penumbra, with bright faculae around them, near the limb.
+    float spotField = fbm(q * 2.6 + vec3(uSeed), 5);
+    float spot = smoothstep(0.62 - 0.22 * uSpots, 0.70 - 0.22 * uSpots, spotField) * uSpots;
+    float umbra = smoothstep(0.69 - 0.22 * uSpots, 0.74 - 0.22 * uSpots, spotField) * uSpots;
+    float faculae = smoothstep(0.52 - 0.2 * uSpots, 0.62 - 0.2 * uSpots, spotField) * (1.0 - spot) * pow(1.0 - mu, 1.5) * uSpots;
+
+    // Limb darkening and limb reddening: we see cooler, higher layers towards the edge.
+    float limb = 1.0 - uLimbDark * (1.0 - pow(mu, 0.9)) - 0.12 * (1.0 - mu) * (1.0 - mu);
+    vec3 col = mix(uLimbColor, uStarColor, pow(mu, 0.45));
+    float b = limb * gran * (1.0 - 0.55 * spot - 0.35 * umbra) * (1.0 + 0.6 * faculae);
+    return col * b * 2.0;
+}
+
+// Light around the star: a corona with streamers, and prominences at the limb.
+vec3 starGlow(vec3 closest, float r) {
+    vec3 n = normalize(closest);
+    vec3 q = spun(n);
+    float h = r - 1.0;
+    float streamers = 0.45 + 1.1 * fbm(vec3(q.xy * 3.5, q.z * 1.2) + uTime * 0.01, 4);
+    float corona = exp(-h * 9.0) * 1.1 + exp(-h * (2.6 - 1.2 * uHot)) * 0.45 * streamers + exp(-h * 0.55) * 0.12;
+    vec3 col = uStarColor * corona * uCorona;
+    // Prominences: thin glowing arcs just above the surface on cooler stars.
+    float prom = smoothstep(0.66, 0.8, fbm(q * 9.0 + vec3(0.0, 0.0, uTime * 0.03), 4)) * exp(-h * 24.0);
+    col += vec3(1.0, 0.32, 0.22) * prom * (1.0 - uHot) * 1.6;
+    return col;
+}
+
+// Stars: keep the hue and compress only the brightness, so a star stays richly coloured and
+// only its very brightest parts run towards white.
+vec3 glowTone(vec3 c) {
+    c = max(c, 0.0);
+    float m = max(c.r, max(c.g, c.b));
+    if (m <= 1e-5) return c;
+    vec3 hue = c / m;
+    float v = 1.0 - exp(-m * 1.5);
+    return hue * v + (1.0 - hue) * pow(v, 8.0) * 0.3;
+}
+void main() {
+    float r = length(vLocal);
+    vec3 col;
+    float a = 0.0;
+    vec3 glow = starGlow(vec3(vLocal, 0.0) + vec3(1e-4, 0.0, 0.0), max(r, 1.0));
+    if (r < 1.0) {
+        vec3 n = vec3(vLocal, sqrt(1.0 - r * r));
+        float edge = clamp((1.0 - r) * uRadius * 1.5, 0.0, 1.0);   // smooth rim
+        col = mix(glow, starSurface(n, n.z), edge);
+        a = edge;
+    } else {
+        col = glow;
+    }
+    col *= 1.0 - smoothstep(uQuadR * 0.6, uQuadR, r);   // fade out before the quad's edge
+    col = glowTone(col);
+    fragColor = vec4(applyMode(col) * uAlpha, a * uAlpha);
+}
+"""
+
+    /**
+     * Streaks of starlight while diving in on an object: thin quads in pixels, bright at the
+     * star's end and fading towards the centre of the screen.
+     */
+    const val STREAK_VS = HEADER + """
+layout(location = 0) in vec2 aPos;      // pixels, y up
+layout(location = 1) in vec4 aColor;    // premultiplied
+uniform vec2 uViewport;
+out vec4 vColor;
+void main() {
+    vColor = aColor;
+    gl_Position = vec4(aPos / uViewport * 2.0 - 1.0, 0.0, 1.0);
+}
+"""
+
+    const val STREAK_FS = HEADER + MODE + """
+in vec4 vColor;
+out vec4 fragColor;
+void main() { fragColor = vec4(applyMode(vColor.rgb), 0.0); }
 """
 }

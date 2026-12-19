@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+- Zoom into a star: keep zooming on a selected star and the rest of the sky fades away, leaving
+  the star as a glowing sphere generated from its temperature, size and type. It replaces the
+  separate close-up screen; it's all one zoom now.
+- Zoom flies there: the view pulls back while turning to a faraway object, then dives in with
+  the stars streaming past, and settles with the whole thing in view (Saturn with its rings, a
+  star with its glow). Search results and Follow fly the same way.
+- Pinch zooms much deeper (to 0.002°), into the detail of the large planet maps.
+- A quick pinch keeps gliding for a moment, like a flick does.
+- The selection ring locks on, closing in as you pick something.
+- Switching pointing mode on or off glides to the new view instead of jumping.
+- The large planet maps fade in instead of popping in.
+
 ## 1.1.1
 
 - The size comparison under a giant star's close-up stays inside its card, and shows the giant

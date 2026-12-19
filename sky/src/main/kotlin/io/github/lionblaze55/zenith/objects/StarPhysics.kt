@@ -1,7 +1,7 @@
 /*
  * What a star is physically like, worked out from what the catalog tells us: its apparent
- * brightness, distance, colour (B-V) and spectral type. This is what the procedural close-up
- * is built from, the way SpaceEngine builds stars nobody has photographed up close.
+ * brightness, distance, colour (B-V) and spectral type. The object card's description,
+ * temperature and size come from here, and so does the star's colour in the sky.
  *
  *   temperature   from B-V (Ballesteros 2012), or the spectral class if there's no colour
  *   luminosity    absolute magnitude from brightness and distance, plus the bolometric
@@ -11,7 +11,7 @@
  *
  * Without a distance, the luminosity class's typical values are used instead.
  */
-package io.github.lionblaze55.zenith.closeup
+package io.github.lionblaze55.zenith.objects
 
 import kotlin.math.log10
 import kotlin.math.pow

@@ -106,13 +106,13 @@ class SkyObjects(val catalog: SkyCatalog) {
         is SkyObject.ConstellationObj -> catalog.constellation(obj.abbr)?.name ?: obj.abbr
     }
 
-    private val physicsCache = HashMap<Int, io.github.lionblaze55.zenith.closeup.StarPhysics>()
+    private val physicsCache = HashMap<Int, StarPhysics>()
 
-    /** What we can work out about star [i] from its catalogue entry (shared by the card and close-up). */
-    fun starPhysics(i: Int): io.github.lionblaze55.zenith.closeup.StarPhysics = synchronized(physicsCache) {
+    /** What we can work out about star [i] from its catalogue entry (its card and its colour). */
+    fun starPhysics(i: Int): StarPhysics = synchronized(physicsCache) {
         physicsCache.getOrPut(i) {
             val s = catalog.starInfo[i]
-            io.github.lionblaze55.zenith.closeup.StarPhysics.fromCatalog(
+            StarPhysics.fromCatalog(
                 catalog.stars.mag[i].toDouble(), catalog.stars.bv[i].toDouble(), s.distancePc, s.spectral,
                 if (s.hip > 0) s.hip else i + 1)
         }

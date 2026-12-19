@@ -1,7 +1,6 @@
 /*
- * How planets and the Moon are lit, shared by the sky's shader and the close-up's, so a
- * planet has the same brightness, contrast and night side whether it's a disc in the sky or
- * fills the screen.
+ * How planets and the Moon are lit: sunlight, limb darkening, earthshine on the Moon's night
+ * side, and a soft roll-off so bright cloud tops keep their detail at high zoom.
  */
 package io.github.lionblaze55.zenith.render
 

@@ -47,7 +47,7 @@ class SkyShotTest {
         }
         val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
         shot("orion", FrameInput(Camera.lookAt(165.0, 38.0), 85.0, orion, newYork, Layers(), Look()))
-        // For comparing with the close-ups: the same stars and planets, in the sky.
+        // Star colours, and Jupiter's large map at high zoom.
         shot("orion-stars", FrameInput(Camera.lookAt(170.0, 35.0), 32.0, orion, newYork, Layers(constellationArt = false, constellationLines = false), Look()))
         run {
             val jup = Ephemeris.of(Body.JUPITER, Time.jdUt(orion), newYork)
@@ -96,6 +96,7 @@ class SkyShotTest {
             val sel = when {
                 selection.startsWith("con:") -> SkyObject.ConstellationObj(selection.drop(4))
                 selection.startsWith("planet:") -> SkyObject.Planet(Body.valueOf(selection.drop(7)))
+                selection.startsWith("star:") -> SkyObject.Star(catalog.starInfo.indexOfFirst { it.name == selection.drop(5) })
                 else -> null
             }
             val input = FrameInput(Camera.lookAt(az, alt), fov, t, obs, Layers(), Look(nightMode = night), sel, 0.6)
@@ -118,22 +119,17 @@ class SkyShotTest {
         val summer = Instant.parse("2026-07-18T05:00:00Z").toEpochMilli()
         scene("milkyway", summer, 185.0, 30.0, 100.0, obs = arizona)
 
-        // Close-ups, for the close-up screen's screenshots.
-        val objects = io.github.lionblaze55.zenith.objects.SkyObjects(catalog)
-        fun closeUp(name: String, subject: io.github.lionblaze55.zenith.closeup.CloseUpSubject) {
-            val cr = io.github.lionblaze55.zenith.closeup.CloseUpRenderer(DesktopGl(), platform, subject)
-            cr.init(); cr.resize(bw, bh); cr.skipIntro()
-            cr.draw(12.0, 0.0)
-            ImageIO.write(ctx.read(), "png", File(out, "closeup-$name.png"))
-            println("close-up backdrop $name")
+        // Zoomed into Betelgeuse, framed the way the Zoom button frames it, sitting above the card.
+        run {
+            val i = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
+            val objs = io.github.lionblaze55.zenith.objects.SkyObjects(catalog)
+            val fov = SkyRenderer.starFrameFov(objs.starPhysics(i).radius, 0.2)
+            val (az, alt) = Camera.azAlt(Frames.refract(Frames.worldMatrix(Time.jdUt(orion), newYork.lat, newYork.lon) * catalog.stars.dir(i)))
+            // Aim a little below the star so it sits in the clear sky above the card.
+            val offsetDeg = fov * 0.24
+            scene("star", orion, az, alt - offsetDeg, fov, "star:Betelgeuse")
         }
-        val bi = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
-        closeUp("betelgeuse", io.github.lionblaze55.zenith.closeup.CloseUpSubject.Star("Betelgeuse", objects.starPhysics(bi), -catalog.stars.dir(bi)))
-        val jd = Time.jdUt(orion)
-        val jup = Ephemeris.of(Body.JUPITER, jd, newYork)
-        val sun = Ephemeris.of(Body.SUN, jd, newYork)
-        closeUp("jupiter", io.github.lionblaze55.zenith.closeup.CloseUpSubject.Planet(Body.JUPITER, -jup.dir,
-            (sun.dir * sun.distance - jup.dir * jup.distance).normalized(), jup.primeMeridian))
+
     }
 
     /** The wide pictures on the website: the Milky Way rising, and the winter constellations. */
@@ -162,40 +158,37 @@ class SkyShotTest {
         wide("band.jpg", 2400, 1000, FrameInput(Camera.lookAt(150.0, 38.0), 56.0, orion, newYork, Layers(deepSky = false), Look(artOpacity = 0.65f)))
     }
 
-    /** Close-ups of stars (generated from their catalog numbers) and of planets (real maps). */
-    @Test fun renderCloseUps() {
-        val w = 1080; val h = 1600
+    /** Zooming into a star until its surface fills the view, a dive in progress, and Saturn framed. */
+    @Test fun renderZoomIn() {
         val ctx = DesktopContext(w, h)
         val platform = DesktopPlatform()
         val catalog = SkyCatalog.load { platform.open(it) }
-        val out = File(System.getProperty("zenith.screens") ?: "build/screens").apply { mkdirs() }
-        fun shot(name: String, subject: io.github.lionblaze55.zenith.closeup.CloseUpSubject, distance: Double? = null, opening: Boolean = false) {
-            val r = io.github.lionblaze55.zenith.closeup.CloseUpRenderer(DesktopGl(), platform, subject)
-            r.init(); r.resize(w, h)
-            if (!opening) r.skipIntro()
-            if (distance != null) r.distance = distance
-            r.draw(12.0, 0.0)
-            ImageIO.write(ctx.read(), "png", File(out, "closeup-$name.png"))
-            println("closeup $name")
-        }
         val objects = io.github.lionblaze55.zenith.objects.SkyObjects(catalog)
-        fun star(name: String) {
-            val i = catalog.starInfo.indexOfFirst { it.name == name }
-            val phys = objects.starPhysics(i)
-            println("$name: ${phys.description} ${phys.temperature.toInt()} K, L ${"%.3g".format(phys.luminosity)}, R ${"%.3g".format(phys.radius)}")
-            shot(name.lowercase().replace(' ', '-'), io.github.lionblaze55.zenith.closeup.CloseUpSubject.Star(name, phys, -catalog.stars.dir(i)))
-        }
-        listOf("Betelgeuse", "Rigel", "Arcturus", "Sirius", "Proxima Centauri", "Vega", "Antares").forEach { n -> runCatching { star(n) }.onFailure { e -> println("$n: $e") } }
+        val r = SkyRenderer(DesktopGl(), platform, catalog, density)
+        r.init(); r.resize(w, h)
+        val out = File(System.getProperty("zenith.screens") ?: "build/screens").apply { mkdirs() }
         val t = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
-        for (b in listOf(Body.SUN, Body.JUPITER, Body.SATURN, Body.MOON, Body.MARS, Body.VENUS)) {
-            val st = Ephemeris.of(b, Time.jdUt(t), newYork)
-            val sun = Ephemeris.of(Body.SUN, Time.jdUt(t), newYork)
-            val toSun = (sun.dir * sun.distance - st.dir * st.distance).normalized()
-            val subject = io.github.lionblaze55.zenith.closeup.CloseUpSubject.Planet(b, -st.dir, toSun, st.primeMeridian)
-            shot(b.name.lowercase(), subject)
-            // The first frame, as seen from Earth (should match the sky).
-            if (b == Body.MOON || b == Body.SATURN) shot(b.name.lowercase() + "-opening", subject, opening = true)
+        val world = Frames.worldMatrix(Time.jdUt(t), newYork.lat, newYork.lon)
+        fun shot(name: String, input: FrameInput) {
+            repeat(4) { r.draw(input) }
+            var n = 0
+            while (r.loadingDetail && n++ < 300) { Thread.sleep(20); r.draw(input) }
+            ImageIO.write(ctx.read(), "png", File(out, "zoom-$name.png"))
+            println("zoom $name")
         }
+        for (name in listOf("Betelgeuse", "Rigel", "Capella", "Sirius")) {
+            val i = catalog.starInfo.indexOfFirst { it.name == name }
+            val (az, alt) = Camera.azAlt(Frames.refract(world * catalog.stars.dir(i)))
+            val frame = SkyRenderer.starFrameFov(objects.starPhysics(i).radius, 0.2)
+            val fovs = if (name == "Betelgeuse") listOf(3.0, 0.3, 0.1, frame, frame / 5) else listOf(frame)
+            for (f in fovs) shot("${name.lowercase()}-${"%.4f".format(f)}", FrameInput(Camera.lookAt(az, alt), f, t, newYork, Layers(), Look(), SkyObject.Star(i), 0.6))
+        }
+        val bi = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
+        val (baz, balt) = Camera.azAlt(Frames.refract(world * catalog.stars.dir(bi)))
+        shot("dive", FrameInput(Camera.lookAt(baz, balt), 8.0, t, newYork, Layers(), Look(), SkyObject.Star(bi), 0.6, warp = 0.9f))
+        val sat = Ephemeris.of(Body.SATURN, Time.jdUt(t), newYork)
+        val (saz, salt) = Camera.azAlt(Frames.refract(world * sat.dir))
+        shot("saturn", FrameInput(Camera.lookAt(saz, salt), sat.radiusDeg * 2.4 * 2 / 0.8, t, newYork, Layers(), Look(), SkyObject.Planet(Body.SATURN), 0.6))
     }
 
     /** A night in early 2026 with a bright gibbous Moon high in the sky. */

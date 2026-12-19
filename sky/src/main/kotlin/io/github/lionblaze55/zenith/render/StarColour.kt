@@ -1,11 +1,11 @@
 /*
  * One colour scale for stars, used everywhere a star is drawn: the dots in the sky, the Sun's
- * disc, the little picture on the object card and the close-up. So Betelgeuse is the same
- * orange in all of them.
+ * disc and the little picture on the object card. So Betelgeuse is the same orange in all of
+ * them.
  */
 package io.github.lionblaze55.zenith.render
 
-import io.github.lionblaze55.zenith.closeup.StarPhysics
+import io.github.lionblaze55.zenith.objects.StarPhysics
 
 object StarColour {
     // By temperature. Richer than true black-body colours (which look nearly white for anything

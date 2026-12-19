@@ -386,7 +386,7 @@ def dso_entry(id_, alt_id, name, kind, mag, dim, ra, dec):
 # ---------------------------------------------------------------------------------------------
 # Textures
 
-# Large maps loaded only when you zoom in on a body or open its close-up (textures/hd/).
+# Large maps loaded only when you zoom in close on a body (textures/hd/).
 HD_TEXTURES = {
     "moon": ("moon_4k.jpg", (4096, 2048)),
     "jupiter": ("celestia:hires/jupiter.jpg", (4096, 2048)),
