@@ -16,7 +16,11 @@
  */
 package io.github.lionblaze55.zenith.render
 
-import io.github.lionblaze55.zenith.closeup.StarPhysics
+import io.github.lionblaze55.zenith.objects.StarPhysics
+import kotlin.math.PI
+import kotlin.math.hypot
+import io.github.lionblaze55.zenith.objects.SkyObjects
+import io.github.lionblaze55.zenith.objects.StarClass
 
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.BodyState
@@ -65,6 +69,18 @@ class SkyRenderer(
     private var height = 1
 
     private lateinit var skyProg: Program
+    private lateinit var discProg: Program
+    private lateinit var streakProg: Program
+    private lateinit var streakMesh: Mesh
+    private val streakVerts = FloatList(6 * 6 * 1024)
+
+    /** 0..1: how far we've zoomed into a single star (the rest of the sky fades away). */
+    private var focus = 0.0
+    /** The star being looked at up close, its screen position (y down) and disc radius in pixels. */
+    private var focusStar = -1
+    private var focusPt = Pt(0.0, 0.0)
+    private var focusR = 0.0
+    private val objects = SkyObjects(catalog)
     private lateinit var groundProg: Program
     private lateinit var starProg: Program
     private lateinit var lineProg: Program
@@ -109,12 +125,14 @@ class SkyRenderer(
     private val hdTex = HashMap<Body, Int>()
     private val hdLastUse = HashMap<Body, Long>()
     private val hdLoading = HashSet<Body>()
+    private val hdReadyAt = HashMap<Body, Long>()
     private val hdReady = java.util.concurrent.ConcurrentLinkedQueue<Pair<Body, DecodedImage>>()
     private val hdLoader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "zenith-hd").apply { isDaemon = true } }
     private var maxTexture = 2048
 
     /** True while a large map is still being loaded (the screenshot tests wait for it). */
-    val loadingDetail: Boolean get() = hdLoading.isNotEmpty() || hdReady.isNotEmpty() || nextArtPage < catalog.artPages
+    val loadingDetail: Boolean get() = hdLoading.isNotEmpty() || hdReady.isNotEmpty() || nextArtPage < catalog.artPages ||
+        hdReadyAt.values.any { System.nanoTime() - it < 600_000_000L }
 
     // Cached ephemeris, recomputed when the time or place changes.
     private var cacheKey = ""
@@ -127,6 +145,9 @@ class SkyRenderer(
     /** Builds everything. Call on the GL thread once a context exists (and again after it's lost). */
     fun init() {
         skyProg = Program(gl, Shaders.FULLSCREEN_VS, Shaders.SKY_FS)
+        discProg = Program(gl, Shaders.STAR_DISC_VS, Shaders.STAR_DISC_FS)
+        streakProg = Program(gl, Shaders.STREAK_VS, Shaders.STREAK_FS)
+        streakMesh = Mesh(gl, intArrayOf(2, 4), null, 6 * 6 * 1024, dynamic = true)
         groundProg = Program(gl, Shaders.FULLSCREEN_VS, Shaders.GROUND_FS)
         starProg = Program(gl, Shaders.STAR_VS, Shaders.STAR_FS)
         lineProg = Program(gl, Shaders.LINE_VS, Shaders.LINE_FS)
@@ -154,7 +175,7 @@ class SkyRenderer(
         nextArtPage = 0
         cacheKey = ""
         // A new context has none of the old textures.
-        hdTex.clear(); hdLastUse.clear(); hdReady.clear(); hdLoading.clear()
+        hdTex.clear(); hdLastUse.clear(); hdReady.clear(); hdLoading.clear(); hdReadyAt.clear()
         maxTexture = gl.getInteger(Gl.MAX_TEXTURE_SIZE).takeIf { it > 0 } ?: 2048
     }
 
@@ -351,6 +372,8 @@ class SkyRenderer(
         val moonGlow = if (atmosphere) moon.illuminated * Projector.smoothstep(-4.0, 12.0, moonAlt) else 0.0
         val day = Projector.smoothstep(-6.0, 6.0, skySunAlt)
         val limit = limitingMagnitude(input.fovDeg, skySunAlt, moonGlow, if (atmosphere) look.lightPollution.toDouble() else 0.0)
+        updateFocus(input, proj)
+        val keep = (1 - focus).toFloat()   // how much of the rest of the sky stays
 
         gl.viewport(0, 0, width, height)
         gl.disable(Gl.DEPTH_TEST)
@@ -366,15 +389,15 @@ class SkyRenderer(
         skyProg.set("uSun", sunH); skyProg.set("uSunAlt", skySunAlt.toFloat())
         skyProg.set("uMoon", moonH); skyProg.set("uMoonGlow", moonGlow.toFloat())
         skyProg.set("uPollution", if (atmosphere) look.lightPollution else 0f)
-        skyProg.set("uMilkyWay", if (layers.milkyWay) look.milkyWay else 0f)
-        skyProg.set("uExposure", (0.85 + 0.35 * Projector.smoothstep(40.0, 120.0, input.fovDeg)).toFloat())
+        skyProg.set("uMilkyWay", (if (layers.milkyWay) look.milkyWay else 0f) * keep)
+        skyProg.set("uExposure", ((0.85 + 0.35 * Projector.smoothstep(40.0, 120.0, input.fovDeg)) * (1 - 0.96 * focus)).toFloat())
         skyProg.set("uNight", nightMode)
         bindTexture(0, mwTex); skyProg.setInt("uMwTex", 0)
         fullscreen.draw(Gl.TRIANGLES)
 
         gl.enable(Gl.BLEND)
         gl.blendFunc(Gl.ONE, Gl.ONE_MINUS_SRC_ALPHA)
-        val lineFade = (1 - 0.65 * day).toFloat()
+        val lineFade = (1 - 0.65 * day).toFloat() * keep * keep
 
         // 2. Constellation drawings: strongest near the middle of the view and for the selection.
         val selectedCon = (input.selection as? SkyObject.ConstellationObj)?.abbr
@@ -438,7 +461,11 @@ class SkyRenderer(
         starProg.use()
         setProjection(starProg, proj, world)
         setStarUniforms(input, limit, atmosphere)
+        starProg.set("uBright", input.look.starBrightness * (1 - 0.88f * focus.toFloat()))
         starMesh.draw(Gl.POINTS, 0, catalog.stars.countBrighterThan((limit + 0.2).toFloat()))
+        if (input.warp > 0.01f) drawStreaks(input, proj)
+        if (focus > 0.001) drawStarDisc(input)
+        gl.blendFunc(Gl.ONE, Gl.ONE)
 
         // 5. Sun, Moon and planets, furthest first so nearer ones cover them.
         val discs = ArrayList<Pair<BodyState, Pt>>()
@@ -467,7 +494,7 @@ class SkyRenderer(
             bodyProg.use()
             bodyProg.set("uViewport", width.toFloat(), height.toFloat())
             bodyProg.set("uNight", nightMode)
-            bodyProg.setInt("uTex", 0); bodyProg.setInt("uRings", 1)
+            bodyProg.setInt("uTex", 0); bodyProg.setInt("uRings", 1); bodyProg.setInt("uTexHd", 2)
             val sunGeo = sun.dir * sun.distance
             for ((b, p) in discs) drawBody(b, p, proj, sunGeo, day)
         }
@@ -577,7 +604,11 @@ class SkyRenderer(
         bodyProg.set("uFade", if (b.body.isPlanet) (1 - 0.6 * day).toFloat() else 1f)
         bodyProg.set("uEarthshine", if (b.body == Body.MOON) BodyLighting.earthshine(1 - b.illuminated) else 0f)
         bindTexture(1, ringTex)
-        bindTexture(0, detailTexture(b.body, rPx) ?: bodyTex.getValue(b.body))
+        bindTexture(0, bodyTex.getValue(b.body))
+        val hd = detailTexture(b.body, rPx)
+        bindTexture(2, hd ?: bodyTex.getValue(b.body))
+        // Fade the large map in over half a second once it's ready.
+        bodyProg.set("uHdMix", if (hd == null) 0f else ((System.nanoTime() - (hdReadyAt[b.body] ?: 0L)) / 0.5e9).coerceIn(0.0, 1.0).toFloat())
         bodyQuad.draw(Gl.TRIANGLE_STRIP)
     }
 
@@ -586,7 +617,7 @@ class SkyRenderer(
      * 100 dp across, so zooming in on the Moon or Jupiter sharpens it after a moment.
      */
     private fun detailTexture(body: Body, radiusPx: Double): Int? {
-        if (body.texture !in io.github.lionblaze55.zenith.closeup.CloseUpRenderer.HD || maxTexture < 4096) return null
+        if (body.texture !in HD_MAPS || maxTexture < 4096) return null
         val now = System.nanoTime()
         if (radiusPx > 50 * density) {
             hdLastUse[body] = now
@@ -616,11 +647,12 @@ class SkyRenderer(
             gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE)
             gl.generateMipmap(Gl.TEXTURE_2D)
             hdTex[body] = t
+            hdReadyAt[body] = System.nanoTime()
             hdLoading.remove(body)
         }
         val now = System.nanoTime()
         val stale = hdTex.keys.filter { now - (hdLastUse[it] ?: 0L) > 20_000_000_000L }
-        for (b in stale) { gl.deleteTexture(hdTex.remove(b)!!); hdLastUse.remove(b) }
+        for (b in stale) { gl.deleteTexture(hdTex.remove(b)!!); hdLastUse.remove(b); hdReadyAt.remove(b) }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -632,6 +664,116 @@ class SkyRenderer(
         is SkyObject.Planet -> bodies.firstOrNull { it.body == obj.body }?.dir
         is SkyObject.DeepSkyObj -> catalog.deepSky.getOrNull(obj.index)?.dir
         is SkyObject.ConstellationObj -> catalog.constellation(obj.abbr)?.label
+    }
+
+    /** Works out whether we're zoomed in on one star, and how far. */
+    private fun updateFocus(input: FrameInput, proj: Projector) {
+        focus = 0.0; focusStar = -1
+        val sel = input.selection as? SkyObject.Star ?: return
+        val c = proj.camera(catalog.stars.dir(sel.index))
+        val p = proj.screenOfCamera(c) ?: return
+        val off = hypot(p.x - width / 2.0, p.y - height / 2.0)
+        val short = min(width, height).toDouble()
+        // Starts at 0.4 degrees and is complete by 0.02, for a star near the middle of the screen.
+        val z = Projector.smoothstep(0.0, 1.0, (ln(0.4) - ln(input.fovDeg)) / (ln(0.4) - ln(0.02)))
+        val near = 1 - Projector.smoothstep(short * 0.45, short * 0.7, off)   // allows for sitting above the card
+        focus = z * near
+        if (focus <= 0.0) return
+        focusStar = sel.index
+        focusPt = p
+        focusR = max(short * starDiscFraction(objects.starPhysics(sel.index).radius, input.fovDeg), 4.0 * density)
+    }
+
+    /** The star we've zoomed in on, as a generated sphere (see Shaders.STAR_DISC_FS). */
+    private fun drawStarDisc(input: FrameInput) {
+        if (focusStar < 0) return
+        val phys = objects.starPhysics(focusStar)
+        val t = phys.temperature
+        val quadR = 3.0
+        gl.blendFunc(Gl.ONE, Gl.ONE_MINUS_SRC_ALPHA)
+        discProg.use()
+        discProg.set("uViewport", width.toFloat(), height.toFloat())
+        discProg.set("uCentre", focusPt.x.toFloat(), (height - focusPt.y).toFloat())
+        discProg.set("uRadius", focusR.toFloat())
+        discProg.set("uQuad", (focusR * quadR).toFloat())
+        discProg.set("uQuadR", quadR.toFloat())
+        discProg.set("uAlpha", Projector.smoothstep(0.0, 0.5, focus).toFloat())
+        discProg.set("uTime", (input.animSeconds % 3600.0).toFloat())
+        discProg.set("uNight", if (input.look.nightMode) 1f else 0f)
+        // A rotation axis tilted towards us by an amount that depends on the star.
+        val seed = phys.seed
+        val a = (seed * 2654435761L % 1000) / 1000.0 * 2 * PI
+        val tilt = 0.6 + ((seed * 40503L) % 1000) / 1000.0 * 0.7
+        val pole = Vec3(sin(tilt) * cos(a), cos(tilt), sin(tilt) * sin(a)).normalized()
+        val meridian = (Vec3(0.0, 0.0, 1.0) - pole * pole.z).normalized()
+        discProg.set("uPole", pole); discProg.set("uMeridian", meridian)
+        discProg.set("uSpin", (input.animSeconds * 2 * PI / 300 % (2 * PI)).toFloat())
+        val c = StarColour.of(t)
+        discProg.set("uStarColor", c[0], c[1], c[2])
+        val l = StarColour.of(t * 0.7)
+        discProg.set("uLimbColor", l[0] * 0.75f, l[1] * 0.75f, l[2] * 0.75f)
+        val hot = Projector.smoothstep(7000.0, 12000.0, t)
+        discProg.set("uHot", hot.toFloat())
+        discProg.set("uCellScale", when (phys.starClass) {
+            StarClass.SUPERGIANT -> 4.5f
+            StarClass.BRIGHT_GIANT -> 7f
+            StarClass.GIANT -> 11f
+            StarClass.SUBGIANT -> 26f
+            StarClass.MAIN_SEQUENCE -> 70f
+            StarClass.WHITE_DWARF -> 90f
+        })
+        discProg.set("uSpots", when {
+            t > 7000 -> 0.0
+            phys.starClass == StarClass.MAIN_SEQUENCE -> 0.12 + 0.6 * Projector.smoothstep(5800.0, 3200.0, t)
+            phys.starClass == StarClass.SUPERGIANT -> 0.25
+            else -> 0.2
+        }.toFloat())
+        discProg.set("uLimbDark", (0.78 - 0.4 * hot).toFloat())
+        discProg.set("uCorona", (if (phys.starClass == StarClass.SUPERGIANT || phys.starClass == StarClass.GIANT) 0.75 else 1.0 - 0.15 * hot).toFloat())
+        discProg.set("uSeed", (seed % 997).toFloat())
+        bodyQuad.draw(Gl.TRIANGLE_STRIP)
+    }
+
+    /**
+     * While diving in on something, the brightest stars stream outwards from the middle of the
+     * screen: each gets a streak back towards the centre, longer the faster we go.
+     */
+    private fun drawStreaks(input: FrameInput, proj: Projector) {
+        val warp = input.warp.toDouble()
+        val cx = width / 2.0; val cy = height / 2.0
+        val stars = catalog.stars
+        val n = min(stars.countBrighterThan(7.5f), 6000)
+        streakVerts.clear()
+        var count = 0
+        for (i in 0 until n) {
+            if (count >= 1024) break
+            val p = proj.screen(stars.dir(i)) ?: continue
+            if (!proj.onScreen(p, 0.0)) continue
+            val dx = p.x - cx; val dy = p.y - cy
+            val d = hypot(dx, dy)
+            if (d < 8 * density) continue
+            val bright = ((7.5 - stars.mag[i]) / 6.0).coerceIn(0.05, 1.0)
+            val len = d * 0.5 * warp
+            val ux = dx / d; val uy = dy / d
+            val w = (0.5 + 1.1 * bright) * density
+            val col = starColor(stars.bv[i])
+            val a = (warp * (0.25 + 0.75 * bright)).toFloat()
+            // Head at the star, tail towards the centre; y flipped to GL's up.
+            val hx = p.x; val hy = height - p.y
+            val tx = p.x - ux * len; val ty = height - (p.y - uy * len)
+            val nx = -(-uy) * w; val ny = ux * w   // perpendicular (in GL's y-up frame)
+            fun v(x: Double, y: Double, alpha: Float) = streakVerts.add(x.toFloat(), y.toFloat(), col[0] * alpha, col[1] * alpha, col[2] * alpha, alpha)
+            v(hx + nx, hy + ny, a); v(hx - nx, hy - ny, a); v(tx + nx, ty + ny, 0f)
+            v(hx - nx, hy - ny, a); v(tx - nx, ty - ny, 0f); v(tx + nx, ty + ny, 0f)
+            count++
+        }
+        if (count == 0) return
+        streakMesh.update(streakVerts.data, streakVerts.size)
+        gl.blendFunc(Gl.ONE, Gl.ONE)
+        streakProg.use()
+        streakProg.set("uViewport", width.toFloat(), height.toFloat())
+        streakProg.set("uNight", if (input.look.nightMode) 1f else 0f)
+        streakMesh.draw(Gl.TRIANGLES)
     }
 
     private fun drawSelection(input: FrameInput, proj: Projector, bodies: List<BodyState>) {
@@ -649,9 +791,14 @@ class SkyRenderer(
                         max(b.radiusDeg * DEG * proj.pxPerRadianAt(c) * 1.25 + 6 * density, 15.0 * density)
                     }
                     is SkyObject.DeepSkyObj -> max(catalog.deepSky[sel.index].sizeArcmin / 60 * DEG * proj.pxPerRadianAt(c) * 0.6, 15.0 * density)
+                    is SkyObject.Star -> if (sel.index == focusStar) max(focusR * 1.18 + 6 * density, 15.0 * density) else 15.0 * density
                     else -> 15.0 * density
                 }
-                addScreenMarker(p.x, height - p.y, 9f, (r / density).toFloat(), 1f, 0f)
+                // Lock-on: the ring closes in from wider and fades up when something is picked.
+                val e = 1 - (1 - input.lock.toDouble()).pow(3)
+                // Zoomed right in on a star, the star itself is the marker: the ring fades away.
+                val ringAlpha = e * (1 - Projector.smoothstep(0.25, 0.7, if (sel is SkyObject.Star && sel.index == focusStar) focus else 0.0))
+                if (ringAlpha > 0.01) addScreenMarker(p.x, height - p.y, 9f, (r * (1 + 0.9 * (1 - e)) / density).toFloat(), ringAlpha.toFloat(), 0f)
             }
         } else {
             // Off screen or behind: an arrow on an ellipse inside the edges, pointing the way.
@@ -705,6 +852,8 @@ class SkyRenderer(
             if (left > width || top > height || left + w < 0 || top + h < 0) return false
             val box = Placed(left - 3, top - 1, left + w + 3, top + h + 1)
             if (!force && placed.any { it.x0 < box.x1 && box.x0 < it.x1 && it.y0 < box.y1 && box.y0 < it.y1 }) return false
+            val color = if (force || focus <= 0.0) color else color.withAlpha(color.a * (1 - focus).toFloat())
+            if (color.a < 0.02f) return false
             placed += box
             val x0 = left.roundToInt().toFloat(); val y0 = (height - top).roundToInt().toFloat()
             val x1 = x0 + r.w; val y1 = y0 - r.h
@@ -716,7 +865,11 @@ class SkyRenderer(
 
         // The selection first, so it always gets its label.
         when (sel) {
-            is SkyObject.Star -> proj.screen(catalog.stars.dir(sel.index))?.let { p -> place("star:${sel.index}", p.x + 18 * density, p.y, 0, SELECT_TEXT, force = true) }
+            is SkyObject.Star -> proj.screen(catalog.stars.dir(sel.index))?.let { p ->
+                // Zoomed in on it: the name goes under the star instead of beside it.
+                if (sel.index == focusStar && focus > 0.3) place("star:${sel.index}", p.x, p.y + focusR * 1.18 + 26 * density, 1, SELECT_TEXT, force = true)
+                else place("star:${sel.index}", p.x + 18 * density, p.y, 0, SELECT_TEXT, force = true)
+            }
             is SkyObject.DeepSkyObj -> proj.screen(catalog.deepSky[sel.index].dir)?.let { p -> place("dso:${sel.index}", p.x + 18 * density, p.y, 0, SELECT_TEXT, force = true) }
             else -> {}
         }
@@ -762,6 +915,7 @@ class SkyRenderer(
             for ((i, _) in catalog.namedStars) {
                 val m = catalog.stars.mag[i]
                 if (m > nameLimit) break
+                if (sel is SkyObject.Star && sel.index == i) continue   // already labelled
                 val p = proj.screen(catalog.stars.dir(i)) ?: continue
                 if (!proj.onScreen(p) || belowHorizon(catalog.stars.dir(i))) continue
                 val dot = (2.0 + 1.6 * (nameLimit - m).coerceIn(0.0, 3.0)) * density
@@ -815,6 +969,24 @@ class SkyRenderer(
         val CARDINAL = Rgba.hex(0xE9EEF7, 0.92f)
         val NORTH = Rgba.hex(0xFF7A66, 1f)
 
+        /**
+         * Radius of a star's close-up disc as a fraction of the screen's shorter side, at a field
+         * of view of [fovDeg]. It grows as you zoom in, and giants come out bigger than dwarfs.
+         * (Real stars are far too small to see as discs; this is a picture of the star, scaled
+         * so you can look at it.)
+         */
+        fun starDiscFraction(radiusSun: Double, fovDeg: Double): Double =
+            0.28 * (0.02 / fovDeg).pow(0.8) * starSize(radiusSun)
+
+        /** The field of view at which a star's disc is [fraction] of the shorter side in radius. */
+        fun starFrameFov(radiusSun: Double, fraction: Double): Double =
+            0.02 / (fraction / (0.28 * starSize(radiusSun))).pow(1.25)
+
+        private fun starSize(radiusSun: Double) = (0.55 + 0.22 * log10(max(radiusSun, 0.01))).coerceIn(0.35, 1.25)
+
+        /** Bodies with a large map in textures/hd/, loaded when you zoom in close. */
+        val HD_MAPS = setOf("moon", "jupiter", "saturn", "neptune")
+
         /** Colour of a point-like planet. */
         val PLANET_TINT: Map<Body, FloatArray> = mapOf(
             Body.MERCURY to floatArrayOf(0.95f, 0.9f, 0.85f),
@@ -827,7 +999,7 @@ class SkyRenderer(
             Body.PLUTO to floatArrayOf(0.9f, 0.85f, 0.8f),
         )
 
-        /** Colour of a star's point of light from its B-V index (the same scale as its close-up). */
+        /** Colour of a star's point of light from its B-V index (the same scale as its card picture). */
         fun starColor(bv: Float): FloatArray = StarColour.point(StarColour.kelvinFromBv(bv))
 
         fun dsoSymbol(type: String): Float = when (type) {

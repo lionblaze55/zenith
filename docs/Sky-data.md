@@ -19,7 +19,7 @@ writes:
 | `art.json` and `constellation_art/page*.r8` | 85 constellation drawings packed into four 2048×2048 one-channel pages (raw bytes, uploaded straight to the GPU), and for each drawing a 9×9 mesh of sky directions and texture coordinates. The mesh is fitted through three stars per drawing. |
 | `dso.json` | 1,526 deep-sky objects: every Messier object, every named object and everything to magnitude 11, with type, magnitude, size and position. |
 | `textures/` | The Milky Way panorama (2048×1024), the Moon (2048×1024), Jupiter, Saturn and Neptune (1024×512), and the other maps (512×256), as WebP. Saturn's ring profile as PNG. |
-| `textures/hd/` | Large maps loaded only when you zoom in or open a close-up: the Moon, Jupiter and Saturn at 4096×2048, Neptune at 2048×1024, as JPEG. |
+| `textures/hd/` | Large maps loaded only when you zoom in close: the Moon, Jupiter and Saturn at 4096×2048, Neptune at 2048×1024, as JPEG. |
 | `fonts/Inter.ttf` | Inter, the typeface for the UI and the sky labels. |
 
 ## Changing things

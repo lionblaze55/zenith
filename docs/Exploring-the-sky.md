@@ -4,10 +4,10 @@
 
 - **Drag** to move the sky. It follows your finger, and a flick keeps it gliding for a moment.
 - **Pinch** to zoom, from the whole sky (150°) down to a hundredth of a degree, close enough to
-  see Saturn's rings and the bands on Jupiter. The sky zooms around your fingers, so whatever
-  is under them stays there.
-- **Double-tap** a star, planet or object to follow it and zoom in on it. Double-tap empty sky
-  to zoom in there.
+  see Saturn's rings and the bands on Jupiter, and further into a selected star. The sky zooms
+  around your fingers, so whatever is under them stays there, and a quick pinch keeps gliding.
+- **Double-tap** a star, planet or object to fly to it and follow it. Double-tap empty sky to
+  zoom in there.
 - In pointing mode, just move the phone. Pinching still zooms.
 
 When you zoom in close on the Moon, Jupiter, Saturn or Neptune, Zenith loads a sharper map
@@ -45,8 +45,7 @@ Tap a star, planet or object to select it. A gold ring marks it and a card slide
 - **Follow** to turn to it and keep it in view as the sky turns, even while time travelling.
   It sits in the clear sky above the card. A "Following" chip at the top shows it's on; tap
   the chip, or drag the sky, to let go. Pinching keeps following.
-- **Zoom** to fill the screen with it (for a constellation, **Frame** fits the whole figure);
-- **Close-up** for stars, the Sun, the Moon and planets (see below);
+- **Zoom** to fly to it and frame it (for a constellation, **Frame** fits the whole figure);
 - the arrow button for everything else: brightness, distance, temperature and size (stars),
   catalog numbers and position. Constellations include the story behind them.
 
@@ -56,23 +55,27 @@ clear the selection.
 If the selected object is off the edge of the screen (or behind you), a gold arrow at the edge
 points the way.
 
-## Close-ups
+## Flying to things
 
-**Close-up** on a star, planet or the Moon flies you there. The view opens as you see the
-object from Earth, with the same phase and the same way up, then moves in and swings round to
-the sunlit side. Drag to go round it, pinch to come closer and double-tap to go back to the
-starting view.
+**Zoom** on a card (or a double-tap on an object) flies you there: if it's far off, the view
+pulls back while turning towards it, then dives in, with the stars streaming past, and settles
+with the whole object in view: a planet with room around it, Saturn with its rings, a star as
+a glowing sphere. From there the view follows it. Pinch to go closer still. Search results and
+**Follow** fly the same way, without the zoom.
 
-- **Planets and the Moon** are the same real maps the sky uses, lit the same way, so they look
-  the same up close as they do when you zoom in on the sky.
-- **Stars** (and the Sun) are generated from what the catalog tells us: temperature from
-  colour and spectral type, size from brightness and distance, and the kind of star. Cool
-  giants get huge, slow convection cells and dark spots; the Sun gets fine granulation; hot
-  stars are smooth and blue-white. They use the same colours as their dots in the sky.
-  Nobody has photographed most of these surfaces, so it's an informed impression, not a picture.
+## Zooming into a star
 
-The card under a close-up shows three key numbers and the object next to the Sun (for stars)
-or the Earth (for planets) to scale.
+Keep zooming in on a selected star and the sky fades away around it until there's just the star:
+a glowing sphere generated from what the catalog tells us about it. Temperature comes from its
+colour and spectral type, size from its brightness and distance, and its kind (dwarf, giant,
+supergiant) from its spectrum. Cool giants like Betelgeuse get huge, slow convection cells and
+dark spots, Sun-like stars a fine grain, and hot stars like Rigel are smooth and blue-white with
+a bright corona. The colour is the same as its dot in the sky. Giants come out bigger than
+dwarfs.
+
+Real stars are far too small to see as discs, even in big telescopes, and nobody has
+photographed most of their surfaces. So this is an informed impression of each star, not a
+picture of it.
 
 ## Search
 

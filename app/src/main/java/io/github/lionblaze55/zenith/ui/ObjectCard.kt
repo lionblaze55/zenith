@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Grain
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
@@ -76,7 +75,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun ObjectCard(sky: SkyController, onClose: () -> Unit, onCloseUp: () -> Unit) {
+fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val obj = sky.selection ?: return
@@ -146,7 +145,6 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit, onCloseUp: () -> Unit) {
                     }
                     CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") { sky.zoomOnSelection() }
                 }
-                if (obj is SkyObject.Star || obj is SkyObject.Planet) CardButton(Icons.Rounded.Public, "Close-up", onClick = onCloseUp)
                 Spacer(Modifier.weight(1f))
                 RoundButton(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (expanded) "Fewer details" else "More details", size = 38.dp) { expanded = !expanded }
             }
@@ -211,7 +209,7 @@ private fun texture(name: String): ImageBitmap? {
  */
 @Composable
 fun BodyPicture(body: Body, size: Dp, lit: Double = 1.0, elongation: Double = 180.0) {
-    if (body == Body.SUN) { StarPicture(io.github.lionblaze55.zenith.closeup.StarPhysics.SUN_TEMPERATURE, size); return }
+    if (body == Body.SUN) { StarPicture(io.github.lionblaze55.zenith.objects.StarPhysics.SUN_TEMPERATURE, size); return }
     val tex = texture(body.texture)
     val night = LocalPalette.current === NightPalette
     Canvas(Modifier.size(size)) {
@@ -238,7 +236,7 @@ fun BodyPicture(body: Body, size: Dp, lit: Double = 1.0, elongation: Double = 18
 
 /**
  * A star as a small glowing disc, in the same colour scale as its dot in the sky and its
- * close-up: a hot white centre fading to the star's colour, a darker rim and a soft glow.
+ * card: a hot white centre fading to the star's colour, a darker rim and a soft glow.
  */
 @Composable
 fun StarPicture(kelvin: Double, size: Dp) {

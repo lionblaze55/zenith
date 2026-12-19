@@ -34,6 +34,7 @@ import io.github.lionblaze55.zenith.render.Camera
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.FrameOutput
 import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.render.SkyRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +45,8 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
 /** Low-rate facts about the view, for the overlay (updated a few times a second). */
 data class Readout(
@@ -120,6 +123,39 @@ class SkyController(
                        val fromFov: Double, val toFov: Double, var t: Double = 0.0, val duration: Double,
                        val target: SkyObject? = null, val thenFollow: Boolean = false)
 
+    /**
+     * A flight to an object: pull back (if it's far off) while turning to it, then dive in
+     * towards it, fast at first and braking at the end, overshooting a touch and settling.
+     * The stars stream past during the dive (see [warp]). The target is re-aimed every frame,
+     * so it lands exactly even if it moves or time is running fast.
+     */
+    private class Flight(
+        val target: SkyObject, val fromAz: Double, val fromAlt: Double, val fromFov: Double,
+        val cruiseFov: Double, val toFov: Double, val turnTime: Double, val diveTime: Double,
+    ) {
+        var t = 0.0
+        val settleTime = if (toFov < cruiseFov) 0.4 else 0.0
+        val total get() = turnTime + diveTime + settleTime
+        /** Where the dive aims: a little past the target zoom, for the settle. */
+        val diveFov = if (toFov < cruiseFov) toFov * 0.9 else toFov
+    }
+    private var flight: Flight? = null
+
+    /** How fast the stars stream past (0..1), during a dive. */
+    private var warp = 0.0
+
+    /** When the selection ring started locking on (seconds of animation time). */
+    private var lockStart = -10.0
+
+    // Pinch momentum: zoom speed in ln(fov) per second, and the point it zooms about.
+    private var vZoom = 0.0
+    private var zoomFocus = Float.NaN to Float.NaN
+    private var lastPinchNanos = 0L
+
+    /** A short blend from one view to another, so switching to or from pointing doesn't jump. */
+    private var blendFrom: Mat3? = null
+    private var blendT = 1.0
+
     // ---- Time ------------------------------------------------------------------------------
 
     /** The real time. Screenshot tests replace it with a fixed moment. */
@@ -164,8 +200,9 @@ class SkyController(
         if (on == pointing) return
         if (on && !orientation.available) return
         pointing = on
+        blendFrom = view; blendT = 0.0
         if (on) following = false
-        if (on) { orientation.start(); goto = null; vAz = 0.0; vAlt = 0.0 } else orientation.stop()
+        if (on) { orientation.start(); goto = null; flight = null; vAz = 0.0; vAlt = 0.0; vZoom = 0.0 } else orientation.stop()
     }
 
     fun onPause() = orientation.stop()
@@ -187,6 +224,7 @@ class SkyController(
     fun drag(dx: Float, dy: Float) {
         if (pointing) switchPointing(false)
         goto = null
+        flight = null
         following = false
         val k = RAD / pxPerRadian()
         az = (az - dx * k / max(cos(alt * DEG), 0.25) + 360) % 360
@@ -201,12 +239,12 @@ class SkyController(
         vAlt = vy * k
     }
 
-    fun stopMotion() { vAz = 0.0; vAlt = 0.0 }
+    fun stopMotion() { vAz = 0.0; vAlt = 0.0; vZoom = 0.0 }
 
     /** Points the view at an azimuth and altitude (degrees) with a field of view. */
     fun lookAt(azDeg: Double, altDeg: Double, fovDeg: Double) {
         az = azDeg; alt = altDeg; fov = fovDeg.coerceIn(MIN_FOV, MAX_FOV)
-        goto = null; vAz = 0.0; vAlt = 0.0
+        goto = null; flight = null; vAz = 0.0; vAlt = 0.0; vZoom = 0.0
         view = Camera.lookAt(az, alt)
     }
 
@@ -216,6 +254,24 @@ class SkyController(
      */
     fun zoomBy(factor: Float, fx: Float = Float.NaN, fy: Float = Float.NaN) {
         zoomAnim = null
+        flight = null
+        // Track how fast the fingers are zooming, for momentum when they let go.
+        val now = System.nanoTime()
+        val gap = (now - lastPinchNanos) / 1e9
+        if (gap in 0.004..0.1) vZoom = vZoom * 0.6 + 0.4 * (ln(factor.toDouble()) / gap)
+        else if (gap > 0.1) vZoom = 0.0
+        lastPinchNanos = now
+        zoomFocus = fx to fy
+        zoomAbout(factor.toDouble(), fx, fy)
+    }
+
+    /** The fingers let go: keep zooming for a moment, slowing down. */
+    fun endPinch() {
+        if ((System.nanoTime() - lastPinchNanos) / 1e9 > 0.08 || abs(vZoom) < 0.6) vZoom = 0.0
+        vZoom = vZoom.coerceIn(-6.0, 6.0)
+    }
+
+    private fun zoomAbout(factor: Double, fx: Float, fy: Float) {
         val old = fov
         fov = (fov / factor).coerceIn(MIN_FOV, MAX_FOV)
         val p = lastFrame?.projector
@@ -265,7 +321,7 @@ class SkyController(
     }
 
     fun select(obj: SkyObject?) {
-        if (obj != selection) following = false
+        if (obj != selection) { following = false; flight = null; if (obj != null) lockStart = animNow() }
         selection = obj
         info = null
         refreshInfo()
@@ -289,20 +345,29 @@ class SkyController(
             is SkyObject.ConstellationObj -> frameFov(obj, bodies)
             else -> if (fov > 100) 70.0 else fov
         }
-        val dist = angleBetween(Camera.forward(view), Camera.lookAt(taz, talt).let { Camera.forward(it) }) * RAD
-        goto = Goto(az, alt, taz, talt, fov, toFov, duration = (0.6 + dist / 180.0 * 0.6 + if (zoom) 0.35 else 0.0),
-            target = obj, thenFollow = true)
-        vAz = 0.0; vAlt = 0.0
+        val dist = angleBetween(Camera.forward(view), Camera.forward(Camera.lookAt(taz, talt))) * RAD
+        // Far off screen: pull back while turning, so you see where you're going.
+        val offScreen = dist > fov * 0.45
+        val cruise = if (offScreen) max(fov, min(100.0, dist * 1.2 + 25.0)) else fov
+        val turn = if (offScreen) 0.4 + 0.5 * (dist / 180.0) + if (cruise > fov * 1.5) 0.15 else 0.0 else 0.2
+        val ratio = ln(cruise / toFov)
+        val dive = if (ratio > 0) (0.35 + 0.14 * ratio).coerceIn(0.35, 1.5) else 0.45
+        goto = null
+        flight = Flight(obj, az, alt, fov, cruise, toFov.coerceIn(MIN_FOV, MAX_FOV), turn, dive)
+        vAz = 0.0; vAlt = 0.0; vZoom = 0.0
     }
 
     /** A field of view that frames [obj] nicely. */
     private fun frameFov(obj: SkyObject, bodies: List<BodyState>): Double = when (obj) {
+        // The whole thing in view with room around it; pinch further to go closer.
         is SkyObject.Planet -> {
             val b = bodies.firstOrNull { it.body == obj.body }
-            if (b == null) 1.0 else (b.radiusDeg * 2 / 0.42).coerceIn(MIN_FOV, 30.0)
+            // Saturn's rings reach 2.3 times its radius.
+            val extent = if (obj.body == Body.SATURN) 2.4 else 1.0
+            if (b == null) 1.0 else (b.radiusDeg * extent * 2 / (if (obj.body == Body.SATURN) 0.8 else 0.5)).coerceIn(MIN_FOV, 30.0)
         }
         is SkyObject.DeepSkyObj -> (catalog.deepSky[obj.index].sizeArcmin / 60 * 3.2).coerceIn(0.4, 30.0)
-        is SkyObject.Star -> 2.5
+        is SkyObject.Star -> SkyRenderer.starFrameFov(objects.starPhysics(obj.index).radius, 0.2).coerceIn(MIN_FOV, 2.5)
         is SkyObject.ConstellationObj -> {
             val c = catalog.constellation(obj.abbr)
             var maxAng = 5.0
@@ -341,6 +406,12 @@ class SkyController(
         val dt = if (lastNanos == 0L) 0.0 else ((nanos - lastNanos) / 1e9).coerceIn(0.0, 0.1)
         lastNanos = nanos
 
+        warp = 0.0
+        if (abs(vZoom) > 0.02 && !pointing) {
+            zoomAbout(exp(vZoom * dt), zoomFocus.first, zoomFocus.second)
+            vZoom *= exp(-dt * 5.5)
+            if (fov <= MIN_FOV || fov >= MAX_FOV || abs(vZoom) < 0.05) vZoom = 0.0
+        }
         zoomAnim?.let { (from, to) ->
             zoomT = (zoomT + dt / 0.5).coerceAtMost(1.0)
             fov = exp(ln(from) + (ln(to) - ln(from)) * ease(zoomT))
@@ -368,7 +439,8 @@ class SkyController(
                     if (g.thenFollow && selection == g.target) following = true
                 }
             }
-            if (following && goto == null) {
+            flight?.let { f -> fly(f, dt) }
+            if (following && goto == null && flight == null) {
                 val sel = selection
                 val aim = sel?.let { targetAim(it) }
                 if (aim == null) following = false else { az = aim.first; alt = aim.second }
@@ -382,13 +454,77 @@ class SkyController(
             }
             view = Camera.lookAt(az, alt)
         }
+        // Blend away from the previous view after switching to or from pointing.
+        blendFrom?.let { from ->
+            blendT = (blendT + dt / 0.45).coerceAtMost(1.0)
+            view = blendViews(from, view, ease(blendT))
+            if (blendT >= 1.0) blendFrom = null
+        }
         val s = settings.value
         if (nanos - readoutAt > 200_000_000L) { readoutAt = nanos; updateReadout() }
         return FrameInput(
             view = view, fovDeg = fov, epochMs = skyTime(), observer = observer(),
             layers = s.layers, look = s.look, selection = selection,
             animSeconds = (nanos - startNanos) / 1e9,
+            warp = warp.toFloat(),
+            lock = ((animNow() - lockStart) / 0.55).coerceIn(0.0, 1.0).toFloat(),
         )
+    }
+
+    private fun animNow() = (System.nanoTime() - startNanos) / 1e9
+
+    /** One frame of a flight. */
+    private fun fly(f: Flight, dt: Double) {
+        f.t += dt
+        // Zoom first: where the target should sit on screen depends on the zoom.
+        val lnCruise = ln(f.cruiseFov)
+        when {
+            f.t < f.turnTime -> fov = exp(ln(f.fromFov) + (lnCruise - ln(f.fromFov)) * ease(f.t / f.turnTime))
+            f.t < f.turnTime + f.diveTime -> {
+                val u = (f.t - f.turnTime) / f.diveTime
+                val span = ln(f.diveFov) - lnCruise
+                fov = exp(lnCruise + span * dive(u))
+                // Stars stream past in proportion to how fast we're diving in.
+                if (span < 0) warp = (diveSpeed(u) * -span / f.diveTime / 10.0).coerceIn(0.0, 1.0)
+            }
+            else -> {
+                val u = ((f.t - f.turnTime - f.diveTime) / max(f.settleTime, 1e-6)).coerceIn(0.0, 1.0)
+                fov = exp(ln(f.diveFov) + (ln(f.toFov) - ln(f.diveFov)) * (1 - (1 - u).pow(3)))
+            }
+        }
+        fov = fov.coerceIn(MIN_FOV, MAX_FOV)
+        val aim = targetAim(f.target)
+        if (aim == null) { flight = null; return }
+        val (taz, talt) = aim
+        // Direction: arrives just after the turn, so the dive is straight at the target.
+        val d = ease((f.t / (f.turnTime + f.diveTime * 0.2)).coerceIn(0.0, 1.0))
+        az = (f.fromAz + norm180(taz - f.fromAz) * d + 360) % 360
+        alt = f.fromAlt + (talt - f.fromAlt) * d
+        if (f.t >= f.total) {
+            flight = null
+            fov = f.toFov
+            if (selection == f.target) { following = true; lockStart = animNow() }
+        }
+    }
+
+    // The dive: speeds up (cubic) for the first 40%, then brakes (cubic) into the target. The
+    // two halves meet with the same speed, so there's no jolt; top speed is 3x the average.
+    private fun dive(u: Double): Double {
+        val p = 0.4
+        return if (u < p) p * (u / p).pow(3) else p + (1 - p) * (1 - (1 - (u - p) / (1 - p)).pow(3))
+    }
+    private fun diveSpeed(u: Double): Double {
+        val p = 0.4
+        return if (u < p) 3 * (u / p).pow(2) else 3 * (1 - (u - p) / (1 - p)).pow(2)
+    }
+
+    /** A view part way between [a] and [b]. */
+    private fun blendViews(a: Mat3, b: Mat3, t: Double): Mat3 {
+        val f = (Camera.forward(a) * (1 - t) + Camera.forward(b) * t).normalized()
+        val u0 = Camera.up(a) * (1 - t) + Camera.up(b) * t
+        val r = (f cross u0).normalized()
+        val u = r cross f
+        return Mat3.rows(r, u, -f)
     }
 
     /** Camera az/alt that puts [obj] where it should be on screen right now. */
@@ -404,7 +540,8 @@ class SkyController(
 
     /** True while something is moving and the sky must be redrawn every frame. */
     val animating: Boolean
-        get() = pointing || goto != null || zoomAnim != null || abs(vAz) > 0 || abs(vAlt) > 0 || following ||
+        get() = pointing || goto != null || flight != null || zoomAnim != null || abs(vAz) > 0 || abs(vAlt) > 0 || following ||
+            vZoom != 0.0 || blendFrom != null ||
             timeRate != 1.0 || selection != null || settings.value.look.twinkle
 
     private fun ease(t: Double) = if (t < 0.5) 4 * t * t * t else 1 - Math.pow(-2 * t + 2, 3.0) / 2
@@ -474,7 +611,8 @@ class SkyController(
     }
 
     companion object {
-        const val MIN_FOV = 0.01
+        // Deep enough for Jupiter, Saturn or Mars to fill several screens and show the large maps' detail.
+        const val MIN_FOV = 0.002
         const val MAX_FOV = 150.0
     }
 }

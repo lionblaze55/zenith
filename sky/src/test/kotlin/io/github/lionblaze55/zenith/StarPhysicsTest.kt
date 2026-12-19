@@ -1,7 +1,7 @@
 package io.github.lionblaze55.zenith
 
-import io.github.lionblaze55.zenith.closeup.StarClass
-import io.github.lionblaze55.zenith.closeup.StarPhysics
+import io.github.lionblaze55.zenith.objects.StarClass
+import io.github.lionblaze55.zenith.objects.StarPhysics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

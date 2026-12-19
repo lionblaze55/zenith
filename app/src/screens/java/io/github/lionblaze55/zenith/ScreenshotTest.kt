@@ -43,11 +43,9 @@ class ScreenshotTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<ZenithApp>()
 
-    private fun shoot(name: String, scene: String, page: Page = Page.NONE, panel: Panel = Panel.NONE, timeShiftMs: Long = 0,
-                      closeUp: String? = null, star: String? = null) {
+    private fun shoot(name: String, scene: String, page: Page = Page.NONE, panel: Panel = Panel.NONE, timeShiftMs: Long = 0) {
         val json = JSONObject(javaClass.classLoader!!.getResource("scene-$scene.json")!!.readText())
         val image = BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream("scene-$scene.png")).asImageBitmap()
-        val closeUpImage = closeUp?.let { BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream("$it.png")).asImageBitmap() }
         val night = json.getBoolean("night")
         val newYork = json.getDouble("lat") > 39
         val placeName = if (newYork) "New York, NY" else "Flagstaff, AZ"
@@ -64,14 +62,14 @@ class ScreenshotTest {
         val sel = json.getString("selection")
         rule.setContent {
             ZenithTheme(night) {
-                SkyScreen(app, catalog, Backdrop(image, closeUp = closeUpImage), page, panel) { sky ->
+                SkyScreen(app, catalog, Backdrop(image), page, panel) { sky ->
                     sky.clock = { epoch - timeShiftMs }
                     if (timeShiftMs != 0L) sky.setSkyTime(epoch)
                     sky.lookAt(json.getDouble("az"), json.getDouble("alt"), json.getDouble("fov"))
                     when {
-                        star != null -> sky.select(SkyObject.Star(catalog.starInfo.indexOfFirst { it.name == star }))
                         sel.startsWith("con:") -> sky.select(SkyObject.ConstellationObj(sel.drop(4)))
                         sel.startsWith("planet:") -> sky.select(SkyObject.Planet(Body.valueOf(sel.drop(7))))
+                        sel.startsWith("star:") -> sky.select(SkyObject.Star(catalog.starInfo.indexOfFirst { it.name == sel.drop(5) }))
                     }
                 }
             }
@@ -98,6 +96,5 @@ class ScreenshotTest {
     @Test fun search() = shoot("search", "home", page = Page.SEARCH)
     @Test fun tonight() = shoot("tonight", "home", page = Page.TONIGHT)
     @Test fun settings() = shoot("settings", "home", page = Page.SETTINGS)
-    @Test fun closeUpStar() = shoot("closeup-star", "orion", page = Page.CLOSEUP, closeUp = "closeup-betelgeuse", star = "Betelgeuse")
-    @Test fun closeUpPlanet() = shoot("closeup-planet", "jupiter", page = Page.CLOSEUP, closeUp = "closeup-jupiter")
+    @Test fun star() = shoot("star", "star")
 }
