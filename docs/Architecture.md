@@ -97,8 +97,15 @@ When a selected star is near the middle of the screen and the field of view drop
 lines, labels) and `drawStarDisc` draws the star as a sphere in a screen-space quad
 (`Shaders.STAR_DISC_FS`): cellular-noise granulation, starspots, limb darkening and reddening,
 a corona and prominences, all set from `StarPhysics`. By 0.02° only the star is left. The
-disc's size follows `SkyRenderer.starDiscFraction`, and the Zoom button frames a star with
-`starFrameFov` so the whole sphere and its glow fit.
+disc's size follows `SkyRenderer.starDiscFraction`. The Zoom button frames a star at
+`starFrameFraction` of the screen and a planet at `bodyFrameFraction`, both growing with the
+object's real radius and capped so the to-scale reference (`drawReference`: the Sun beside
+stars, the Earth beside planets) and its label fit beside it. The Sun, zoomed in, is drawn by
+the same star shader.
+
+The Milky Way photograph is only 2048×1024. `milkyWay()` in the sky shader sharpens it against a
+blurrier mip level and, where it's magnified, adds fine dust and faint-star grain that follow
+its own brightness.
 
 The star's dot, its card picture and its sphere all take their colour from `StarColour`, and
 the card's description, temperature and size come from the same `StarPhysics` numbers.

@@ -19,6 +19,7 @@ package io.github.lionblaze55.zenith.render
 import io.github.lionblaze55.zenith.objects.StarPhysics
 import kotlin.math.PI
 import kotlin.math.hypot
+import kotlin.math.abs
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.objects.StarClass
 
@@ -167,7 +168,7 @@ class SkyRenderer(
         screenMarkers = Mesh(gl, intArrayOf(3, 2, 4), null, 9 * 6 * 4, dynamic = true)
         labelMesh = Mesh(gl, intArrayOf(2, 2, 4), null, 48 * 256, dynamic = true)
 
-        mwTex = loadTexture("textures/milkyway.webp", repeatS = true, mipmaps = false)
+        mwTex = loadTexture("textures/milkyway.webp", repeatS = true, mipmaps = true)
         for (b in Body.entries) bodyTex[b] = loadTexture("textures/${b.texture}.webp", repeatS = true, mipmaps = b == Body.MOON)
         ringTex = loadTexture("textures/saturn_rings.png", repeatS = false, mipmaps = false)
         buildAtlas()
@@ -332,6 +333,9 @@ class SkyRenderer(
         for (b in Body.entries) entries += LabelAtlas.Entry("body:${b.name}", b.label, LabelStyle(13.5f * sp, 560))
         val conStyle = LabelStyle(10.5f * sp, 520, letterSpacingEm = 0.16f, uppercase = true)
         for (c in catalog.constellations) entries += LabelAtlas.Entry("con:${c.abbr}", c.name, conStyle)
+        val refStyle = LabelStyle(11f * sp, 520)
+        entries += LabelAtlas.Entry("ref:sun", "Sun, to scale", refStyle)
+        entries += LabelAtlas.Entry("ref:earth", "Earth, to scale", refStyle)
         val starStyle = LabelStyle(12f * sp, 430)
         for ((i, name) in catalog.namedStars) entries += LabelAtlas.Entry("star:$i", name, starStyle)
         val dsoStyle = LabelStyle(11f * sp, 430)
@@ -393,6 +397,7 @@ class SkyRenderer(
         skyProg.set("uExposure", ((0.85 + 0.35 * Projector.smoothstep(40.0, 120.0, input.fovDeg)) * (1 - 0.96 * focus)).toFloat())
         skyProg.set("uNight", nightMode)
         bindTexture(0, mwTex); skyProg.setInt("uMwTex", 0)
+        skyProg.set("uDegPerPx", (input.fovDeg / min(width, height)).toFloat())
         fullscreen.draw(Gl.TRIANGLES)
 
         gl.enable(Gl.BLEND)
@@ -496,7 +501,21 @@ class SkyRenderer(
             bodyProg.set("uNight", nightMode)
             bodyProg.setInt("uTex", 0); bodyProg.setInt("uRings", 1); bodyProg.setInt("uTexHd", 2)
             val sunGeo = sun.dir * sun.distance
-            for ((b, p) in discs) drawBody(b, p, proj, sunGeo, day)
+            for ((b, p) in discs) {
+                // Zoomed in on the Sun, it's drawn like any star up close: granulation, spots,
+                // darker redder edges and a corona, in its colour from the star scale.
+                val rPx = b.radiusDeg * DEG * proj.pxPerRadianAt(proj.camera(b.dir))
+                val sunSphere = if (b.body == Body.SUN) Projector.smoothstep(12.0 * density, 28.0 * density, rPx) else 0.0
+                if (sunSphere < 1.0) {
+                    bodyProg.use()
+                    bodyProg.set("uFadeOut", (1 - sunSphere).toFloat())
+                    drawBody(b, p, proj, sunGeo, day)
+                }
+                if (sunSphere > 0.0) {
+                    drawStarSphere(input, StarPhysics.SUN, p, rPx, sunSphere, quadR = 2.2)
+                    gl.blendFunc(Gl.ONE, Gl.ONE_MINUS_SRC_ALPHA)
+                }
+            }
         }
 
         // 6. Ground.
@@ -513,8 +532,9 @@ class SkyRenderer(
             fullscreen.draw(Gl.TRIANGLES)
         }
 
-        // 7. Selection ring and arrow, then labels.
+        // 7. Selection ring and arrow, the to-scale reference, then labels.
         drawSelection(input, proj, bodies)
+        drawReference(input, proj, bodies)
         drawLabels(input, proj, bodies, limit, day)
 
         lastFrame = FrameOutput(proj, bodies, limit, sunAlt, input.epochMs)
@@ -687,17 +707,23 @@ class SkyRenderer(
     /** The star we've zoomed in on, as a generated sphere (see Shaders.STAR_DISC_FS). */
     private fun drawStarDisc(input: FrameInput) {
         if (focusStar < 0) return
-        val phys = objects.starPhysics(focusStar)
+        drawStarSphere(input, objects.starPhysics(focusStar), focusPt, focusR, Projector.smoothstep(0.0, 0.5, focus))
+    }
+
+    /**
+     * A star as a generated sphere of [radius] pixels centred at [p] (y down): granulation,
+     * spots, limb darkening, corona. Used for a star you've zoomed into and for the Sun.
+     */
+    private fun drawStarSphere(input: FrameInput, phys: StarPhysics, p: Pt, radius: Double, alpha: Double, quadR: Double = 3.0) {
         val t = phys.temperature
-        val quadR = 3.0
         gl.blendFunc(Gl.ONE, Gl.ONE_MINUS_SRC_ALPHA)
         discProg.use()
         discProg.set("uViewport", width.toFloat(), height.toFloat())
-        discProg.set("uCentre", focusPt.x.toFloat(), (height - focusPt.y).toFloat())
-        discProg.set("uRadius", focusR.toFloat())
-        discProg.set("uQuad", (focusR * quadR).toFloat())
+        discProg.set("uCentre", p.x.toFloat(), (height - p.y).toFloat())
+        discProg.set("uRadius", radius.toFloat())
+        discProg.set("uQuad", (radius * quadR).toFloat())
         discProg.set("uQuadR", quadR.toFloat())
-        discProg.set("uAlpha", Projector.smoothstep(0.0, 0.5, focus).toFloat())
+        discProg.set("uAlpha", alpha.toFloat())
         discProg.set("uTime", (input.animSeconds % 3600.0).toFloat())
         discProg.set("uNight", if (input.look.nightMode) 1f else 0f)
         // A rotation axis tilted towards us by an amount that depends on the star.
@@ -724,13 +750,17 @@ class SkyRenderer(
         })
         discProg.set("uSpots", when {
             t > 7000 -> 0.0
-            phys.starClass == StarClass.MAIN_SEQUENCE -> 0.12 + 0.6 * Projector.smoothstep(5800.0, 3200.0, t)
+            // Sun-like and cooler dwarfs have spots; a few sunspot groups make the Sun look like the Sun.
+            phys.starClass == StarClass.MAIN_SEQUENCE -> 0.28 + 0.45 * Projector.smoothstep(5800.0, 3200.0, t)
             phys.starClass == StarClass.SUPERGIANT -> 0.25
-            else -> 0.2
+            else -> 0.12
         }.toFloat())
         discProg.set("uLimbDark", (0.78 - 0.4 * hot).toFloat())
         discProg.set("uCorona", (if (phys.starClass == StarClass.SUPERGIANT || phys.starClass == StarClass.GIANT) 0.75 else 1.0 - 0.15 * hot).toFloat())
         discProg.set("uSeed", (seed % 997).toFloat())
+        val dwarf = phys.starClass == StarClass.MAIN_SEQUENCE || phys.starClass == StarClass.SUBGIANT
+        discProg.set("uSpotFreq", if (dwarf) 14f else 2.6f)
+        discProg.set("uBands", if (dwarf) 1f else 0f)
         bodyQuad.draw(Gl.TRIANGLE_STRIP)
     }
 
@@ -774,6 +804,85 @@ class SkyRenderer(
         streakProg.set("uViewport", width.toFloat(), height.toFloat())
         streakProg.set("uNight", if (input.look.nightMode) 1f else 0f)
         streakMesh.draw(Gl.TRIANGLES)
+    }
+
+    // The Sun or Earth drawn to scale beside what you've zoomed to (see drawReference).
+    private var refKey: String? = null
+    private var refX = 0.0
+    private var refY = 0.0
+    private var refR = 0.0
+    private var refAlpha = 0f
+    private var refLeft = true
+    private var refEdge = 0.0    // the label mustn't cross this x (the object's edge)
+
+    /**
+     * Beside a star or planet that Zoom has framed: the Sun (for stars) or the Earth (for planets,
+     * the Moon and the Sun) at the same scale, so you can see how big it really is. It grows in
+     * when the flight lands, and fades as you zoom away from that framing.
+     */
+    private fun drawReference(input: FrameInput, proj: Projector, bodies: List<BodyState>) {
+        refKey = null
+        val sel = input.selection ?: return
+        val short = min(width, height).toDouble()
+        val p: Pt
+        val objR: Double      // pixels, including rings or glow that the reference mustn't overlap
+        val ratio: Double     // reference radius / object radius
+        val frameFov: Double
+        val colour: Rgba
+        when (sel) {
+            is SkyObject.Star -> {
+                if (sel.index != focusStar) return
+                val phys = objects.starPhysics(sel.index)
+                p = focusPt
+                objR = focusR * 1.3
+                ratio = 1 / phys.radius
+                frameFov = starFrameFov(phys.radius, starFrameFraction(phys.radius))
+                colour = StarColour.of(StarPhysics.SUN_TEMPERATURE).let { Rgba(it[0], it[1], it[2], 0.9f) }
+                refKey = "ref:sun"
+            }
+            is SkyObject.Planet -> {
+                val b = bodies.first { it.body == sel.body }
+                val c = proj.camera(b.dir)
+                p = proj.screenOfCamera(c) ?: return
+                if (hypot(p.x - width / 2.0, p.y - height / 2.0) > short * 0.6) return
+                val r = b.radiusDeg * DEG * proj.pxPerRadianAt(c)
+                objR = r * (if (b.body == Body.SATURN) 2.35 else 1.05) + (if (b.body == Body.SUN) r * 0.15 else 0.0)
+                ratio = EARTH_RADIUS_KM / b.body.radiusKm
+                frameFov = bodyFrameFov(b)
+                colour = REF_EARTH
+                refKey = "ref:earth"
+            }
+            else -> return
+        }
+        val bodyR = if (sel is SkyObject.Star) focusR else objR / (if ((sel as SkyObject.Planet).body == Body.SATURN) 2.35 else 1.05)
+        // Visible near the framing Zoom chose; gone a factor of ~4 either way.
+        val away = abs(ln(input.fovDeg / frameFov))
+        val near = 1 - Projector.smoothstep(0.6, 1.4, away)
+        // Grows in (with a little overshoot) after the flight lands, when the ring locks on.
+        val k = input.lock.toDouble()
+        val grow = if (k >= 1) 1.0 else 1 + 2.2 * (k - 1).pow(3) + 1.2 * (k - 1).pow(2)
+        refAlpha = (near * Projector.smoothstep(0.0, 0.4, k)).toFloat()
+        if (refAlpha < 0.02f) { refKey = null; return }
+        refR = max(bodyR * ratio, 1.6 * density) * grow
+        val gap = 18 * density
+        // On the left of the object if it fits, otherwise the right.
+        refX = p.x - objR - gap - refR
+        if (refX - refR < 8 * density) refX = p.x + objR + gap + refR
+        refY = p.y
+        refLeft = refX < p.x
+        refEdge = if (refLeft) p.x - objR - 10 * density else p.x + objR + 10 * density
+        tmp.clear()
+        addScreenMarker(refX, height - refY, 11f, (max(refR, 2.0 * density) / 0.86 / density).toFloat(), refAlpha, 0f)
+        screenMarkers.update(tmp.data, tmp.size)
+        gl.blendFunc(Gl.ONE, Gl.ONE_MINUS_SRC_ALPHA)
+        markerProg.use()
+        markerProg.set("uScreen", 1f)
+        markerProg.set("uViewport", width.toFloat(), height.toFloat())
+        markerProg.set("uDensity", density)
+        markerProg.set("uTime", input.animSeconds.toFloat())
+        markerProg.set("uNight", if (input.look.nightMode) 1f else 0f)
+        markerProg.set("uColor", colour)
+        screenMarkers.draw(Gl.TRIANGLES)
     }
 
     private fun drawSelection(input: FrameInput, proj: Projector, bodies: List<BodyState>) {
@@ -861,6 +970,16 @@ class SkyRenderer(
             vtx(x0, y0, r.u0, r.v0); vtx(x1, y0, r.u1, r.v0); vtx(x1, y1, r.u1, r.v1)
             vtx(x0, y0, r.u0, r.v0); vtx(x1, y1, r.u1, r.v1); vtx(x0, y1, r.u0, r.v1)
             return true
+        }
+
+        // The to-scale reference's name, under it.
+        refKey?.let { key ->
+            // Centred under the reference, but kept clear of the object and on screen.
+            val w = (atlas[key]?.w ?: 0).toDouble()
+            var x = refX
+            x = if (refLeft) min(x, refEdge - w / 2) else max(x, refEdge + w / 2)
+            x = x.coerceIn(w / 2 + 6 * density, width - w / 2 - 6 * density)
+            place(key, x, refY + max(refR, 2.0 * density) + 14 * density, 1, REF_TEXT.withAlpha(REF_TEXT.a * refAlpha), force = true)
         }
 
         // The selection first, so it always gets its label.
@@ -968,6 +1087,8 @@ class SkyRenderer(
         val DSO_TEXT = Rgba.hex(0xC4B4F2, 0.72f)
         val CARDINAL = Rgba.hex(0xE9EEF7, 0.92f)
         val NORTH = Rgba.hex(0xFF7A66, 1f)
+        val REF_EARTH = Rgba.hex(0x6FA3E8, 0.9f)
+        val REF_TEXT = Rgba.hex(0xC9D3E6, 0.85f)
 
         /**
          * Radius of a star's close-up disc as a fraction of the screen's shorter side, at a field
@@ -977,6 +1098,33 @@ class SkyRenderer(
          */
         fun starDiscFraction(radiusSun: Double, fovDeg: Double): Double =
             0.28 * (0.02 / fovDeg).pow(0.8) * starSize(radiusSun)
+
+        /**
+         * How much of the screen (radius, as a fraction of the shorter side) a star fills when Zoom
+         * frames it: more for bigger stars, so Betelgeuse lands far bigger than Sirius.
+         */
+        fun starFrameFraction(radiusSun: Double): Double =
+            min((0.10 + 0.045 * log10(max(radiusSun, 0.01))).coerceIn(0.07, 0.24), fitsWithReference(1.3, 1 / radiusSun))
+
+        /**
+         * The largest frame fraction that leaves room, on one side of an object reaching [extent]
+         * times its radius, for a to-scale reference [ratio] times its radius and its label.
+         */
+        private fun fitsWithReference(extent: Double, ratio: Double) = 0.37 / (extent + 2 * ratio)
+
+        /** The same for the Sun, Moon and planets, by their real radius: Jupiter lands bigger than Mercury. */
+        fun bodyFrameFraction(body: Body): Double {
+            val f = (0.12 + 0.07 * log10(body.radiusKm / EARTH_RADIUS_KM)).coerceIn(0.07, 0.28)
+            // Saturn's rings reach 2.3 times its radius and must fit too, as must the Earth beside it.
+            val extent = when (body) { Body.SATURN -> 2.35; Body.SUN -> 1.2; else -> 1.05 }
+            return min(f, fitsWithReference(extent, EARTH_RADIUS_KM / body.radiusKm))
+        }
+
+        /** The field of view that frames [b] at [bodyFrameFraction]. */
+        fun bodyFrameFov(b: BodyState): Double = b.radiusDeg / bodyFrameFraction(b.body)
+
+        const val EARTH_RADIUS_KM = 6371.0
+        const val SUN_RADIUS_KM = 695_700.0
 
         /** The field of view at which a star's disc is [fraction] of the shorter side in radius. */
         fun starFrameFov(radiusSun: Double, fraction: Double): Double =

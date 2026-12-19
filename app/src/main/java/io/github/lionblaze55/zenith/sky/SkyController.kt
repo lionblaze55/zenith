@@ -360,14 +360,9 @@ class SkyController(
     /** A field of view that frames [obj] nicely. */
     private fun frameFov(obj: SkyObject, bodies: List<BodyState>): Double = when (obj) {
         // The whole thing in view with room around it; pinch further to go closer.
-        is SkyObject.Planet -> {
-            val b = bodies.firstOrNull { it.body == obj.body }
-            // Saturn's rings reach 2.3 times its radius.
-            val extent = if (obj.body == Body.SATURN) 2.4 else 1.0
-            if (b == null) 1.0 else (b.radiusDeg * extent * 2 / (if (obj.body == Body.SATURN) 0.8 else 0.5)).coerceIn(MIN_FOV, 30.0)
-        }
+        is SkyObject.Planet -> bodies.firstOrNull { it.body == obj.body }?.let { SkyRenderer.bodyFrameFov(it).coerceIn(MIN_FOV, 30.0) } ?: 1.0
         is SkyObject.DeepSkyObj -> (catalog.deepSky[obj.index].sizeArcmin / 60 * 3.2).coerceIn(0.4, 30.0)
-        is SkyObject.Star -> SkyRenderer.starFrameFov(objects.starPhysics(obj.index).radius, 0.2).coerceIn(MIN_FOV, 2.5)
+        is SkyObject.Star -> objects.starPhysics(obj.index).radius.let { SkyRenderer.starFrameFov(it, SkyRenderer.starFrameFraction(it)) }.coerceIn(MIN_FOV, 2.5)
         is SkyObject.ConstellationObj -> {
             val c = catalog.constellation(obj.abbr)
             var maxAng = 5.0

@@ -99,6 +99,49 @@ uniform float uPollution;   // 0 (dark site) .. 1 (city)
 uniform float uMilkyWay;    // 0..2
 uniform float uExposure;    // brightens the sky when zoomed out a lot (more sky, more light)
 uniform sampler2D uMwTex;
+uniform float uDegPerPx;    // degrees per screen pixel at the centre
+
+// Small value noise for the Milky Way's fine detail.
+float mwHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float mwNoise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    vec3 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(mwHash(i), mwHash(i + vec3(1, 0, 0)), u.x), mix(mwHash(i + vec3(0, 1, 0)), mwHash(i + vec3(1, 1, 0)), u.x), u.y),
+               mix(mix(mwHash(i + vec3(0, 0, 1)), mwHash(i + vec3(1, 0, 1)), u.x), mix(mwHash(i + vec3(0, 1, 1)), mwHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+}
+
+/**
+ * The Milky Way photograph at [uv] (direction [j], J2000), made to hold up when zoomed in: an
+ * unsharp mask against a blurrier level of the same map, then, once the map is magnified,
+ * fine dust and star-cloud texture and a grain of faint stars, all following the photograph's
+ * own brightness so they only appear where the Milky Way is.
+ */
+vec3 milkyWay(vec2 uv, vec3 j) {
+    float lod = log2(max(5.69 * uDegPerPx, 1e-5));      // map texels per screen pixel
+    float l0 = max(lod, 0.0);
+    vec3 base = textureLod(uMwTex, uv, l0).rgb;
+    vec3 blur = textureLod(uMwTex, uv, l0 + 2.0).rgb;
+    float mag = smoothstep(0.5, -2.5, lod);               // 0 while sharp, 1 when magnified ~6x
+    vec3 mw = max(base + (base - blur) * (0.35 + 0.55 * mag), 0.0);
+    if (mag > 0.0) {
+        // Features a few pixels across, but not so fine that float precision breaks up.
+        float f = min(57.3 / uDegPerPx / 7.0, 2.0e4);
+        float n = mwNoise(j * f) * 0.55 + mwNoise(j * f * 0.31 + 7.0) * 0.45;
+        float lanes = mwNoise(j * f * 0.09 + 3.0);
+        mw *= mix(1.0, (0.55 + 0.9 * n) * (0.7 + 0.6 * lanes), mag * 0.7);
+        // Faint unresolved stars, more where the Milky Way is brighter.
+        // Each cell (about 5 pixels) may hold one star, drawn as a soft point about a pixel wide.
+        vec3 q = j * f * 1.4;
+        vec3 cell = floor(q);
+        float h = mwHash(cell + 19.0);
+        float lum = dot(base, vec3(0.3, 0.55, 0.15));
+        vec3 at = cell + 0.25 + 0.5 * vec3(mwHash(cell + 3.0), mwHash(cell + 5.0), mwHash(cell + 9.0));
+        float d = length((q - at) - j * dot(q - at, j));      // distance across the sky, in cells
+        float star = step(0.93 - 0.5 * lum, h) * exp(-d * d * 40.0) * (0.3 + mwHash(cell + 41.0));
+        mw += vec3(0.9, 0.92, 1.0) * star * (0.15 + lum) * 1.6 * mag;
+    }
+    return mw;
+}
 
 vec3 atmosphere(vec3 h) {
     float a = max(h.z, 0.0);
@@ -147,7 +190,7 @@ void main() {
         float ra = degrees(atan(j.y, j.x));
         float dec = degrees(asin(clamp(j.z, -1.0, 1.0)));
         vec2 uv = vec2(fract((90.0 - ra) / 360.0), (90.0 - dec) / 180.0);
-        vec3 mw = texture(uMwTex, uv).rgb;
+        vec3 mw = milkyWay(uv, j);
         // Lift the faint glow and deepen the dust lanes a little.
         mw = pow(mw, vec3(1.2)) * 1.6;
         float ext = smoothstep(-0.02, 0.35, h.z);              // swallowed by haze near the horizon
@@ -377,6 +420,8 @@ void main() {
     } else if (t == 9) {     // selection: a ring of four arcs that slowly turns
         float ang = atan(vLocal.y, vLocal.x) + uTime * 0.6;
         a = ring(d, 0.86, 2.0) * smoothstep(0.15, 0.3, abs(sin(ang * 2.0)));
+    } else if (t == 11) {    // to-scale reference: a faint disc with a crisp edge
+        a = max(ring(d, 0.86, 1.4), (1.0 - smoothstep(0.86 - px, 0.86, d)) * 0.22);
     } else if (t == 10) {    // arrow pointing right (rotated by the vertex shader)
         vec2 p = vLocal;
         float tri = max(max(-p.x - 0.55, abs(p.y) * 1.4 + p.x - 0.75), 0.0);
@@ -423,6 +468,7 @@ uniform float uKind;      // 0 planet, 1 Moon, 2 Sun, 3 Saturn
 uniform float uGlow;      // glow strength around the disc
 uniform vec3 uGlowColor;
 uniform float uFade;      // overall opacity (daylight fades faint planets)
+uniform float uFadeOut;   // the Sun's disc gives way to its generated sphere as you zoom in
 uniform float uEarthshine;
 uniform float uQuad;
 
@@ -472,7 +518,9 @@ void main() {
         vec3 earth = vec3(0.0);
         if (kind == 2) {
             float mu = sqrt(1.0 - r2);
-            c = vec3(1.0, 0.97, 0.90) * (0.38 + 0.62 * pow(mu, 0.6)) * 1.6;   // limb darkening
+            // The same gold as the Sun in the star colour scale, with limb darkening and reddening.
+            vec3 gold = mix(uGlowColor * vec3(1.0, 0.85, 0.7), mix(vec3(1.0, 0.95, 0.85), uGlowColor, 0.35), pow(mu, 0.5));
+            c = gold * (0.42 + 0.58 * pow(mu, 0.6)) * 1.15;
         } else {
             vec3 albedo = surface(n);
             float l = dot(n, uLight);
@@ -513,7 +561,7 @@ void main() {
         * (1.0 - smoothstep(uQuad * 0.55, uQuad, d));
     vec3 rgb = col.rgb + uGlowColor * g;
     float a = clamp(col.a + g * 0.0, 0.0, 1.0);
-    fragColor = vec4(applyMode(rgb) * uFade, a * uFade);
+    fragColor = vec4(applyMode(rgb) * uFade, a * uFade) * uFadeOut;
 }
 """
 
@@ -621,6 +669,8 @@ uniform float uLimbDark;
 uniform float uCorona;
 uniform float uSeed;
 uniform float uHot;
+uniform float uSpotFreq;     // size of the spot pattern: high for small sunspots
+uniform float uBands;        // 1: spots in latitude bands, like the Sun's
 const float PI = 3.14159265;
 // ---- Noise ------------------------------------------------------------------------------
 
@@ -691,17 +741,25 @@ vec3 starSurface(vec3 n, float mu) {
     // Supergranulation: a bigger, softer pattern.
     gran *= 0.9 + 0.2 * fbm(q * uCellScale * 0.18 + t * 0.01, 3);
     gran = mix(gran, 1.0, uHot * 0.75);                       // hot stars: little visible convection
+    // Cells only a few pixels across would just look like grain: fade them in as they grow.
+    float cellPx = uRadius * 2.4 / uCellScale;
+    gran = mix(1.0, gran, smoothstep(7.0, 18.0, cellPx));
 
     // Starspots: dark umbra in a lighter penumbra, with bright faculae around them, near the limb.
-    float spotField = fbm(q * 2.6 + vec3(uSeed), 5);
-    float spot = smoothstep(0.62 - 0.22 * uSpots, 0.70 - 0.22 * uSpots, spotField) * uSpots;
-    float umbra = smoothstep(0.69 - 0.22 * uSpots, 0.74 - 0.22 * uSpots, spotField) * uSpots;
-    float faculae = smoothstep(0.52 - 0.2 * uSpots, 0.62 - 0.2 * uSpots, spotField) * (1.0 - spot) * pow(1.0 - mu, 1.5) * uSpots;
+    // Dwarfs like the Sun get small sunspot groups in two bands either side of the equator;
+    // giants get a few huge spots anywhere.
+    float spotField = fbm(q * uSpotFreq + vec3(uSeed), 5);
+    float band = mix(1.0, smoothstep(0.08, 0.2, abs(q.z)) * (1.0 - smoothstep(0.42, 0.58, abs(q.z))), uBands);
+    float th = 0.71 - 0.2 * uSpots;
+    float amt = min(uSpots * 3.0, 1.0) * band;
+    float spot = smoothstep(th, th + 0.035, spotField) * amt;
+    float umbra = smoothstep(th + 0.05, th + 0.075, spotField) * amt;
+    float faculae = smoothstep(th - 0.1, th, spotField) * (1.0 - spot) * pow(1.0 - mu, 1.5) * amt;
 
     // Limb darkening and limb reddening: we see cooler, higher layers towards the edge.
     float limb = 1.0 - uLimbDark * (1.0 - pow(mu, 0.9)) - 0.12 * (1.0 - mu) * (1.0 - mu);
     vec3 col = mix(uLimbColor, uStarColor, pow(mu, 0.45));
-    float b = limb * gran * (1.0 - 0.55 * spot - 0.35 * umbra) * (1.0 + 0.6 * faculae);
+    float b = limb * gran * (1.0 - 0.45 * spot - 0.4 * umbra) * (1.0 + 0.6 * faculae);
     return col * b * 2.0;
 }
 
@@ -727,7 +785,7 @@ vec3 glowTone(vec3 c) {
     if (m <= 1e-5) return c;
     vec3 hue = c / m;
     float v = 1.0 - exp(-m * 1.5);
-    return hue * v + (1.0 - hue) * pow(v, 8.0) * 0.3;
+    return hue * v + (1.0 - hue) * pow(v, 8.0) * 0.15;
 }
 void main() {
     float r = length(vLocal);
@@ -743,6 +801,7 @@ void main() {
         col = glow;
     }
     col *= 1.0 - smoothstep(uQuadR * 0.6, uQuadR, r);   // fade out before the quad's edge
+    col = max(mix(vec3(dot(col, vec3(0.3, 0.55, 0.15))), col, 1.3), 0.0);   // a richer colour on a big disc
     col = glowTone(col);
     fragColor = vec4(applyMode(col) * uAlpha, a * uAlpha);
 }
