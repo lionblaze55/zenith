@@ -54,6 +54,8 @@ class ScreenshotTest {
                 look = it.look.copy(nightMode = night))
         }
         val catalog = runBlocking { app.catalog.await() }
+        // The sky screen redraws on every frame, so it's never "idle": drive the clock by hand.
+        rule.mainClock.autoAdvance = false
         val epoch = json.getLong("epochMs")
         val sel = json.getString("selection")
         rule.setContent {
@@ -69,8 +71,10 @@ class ScreenshotTest {
                 }
             }
         }
-        // Let the frame loop run and the object card's facts arrive.
+        // Let the frame loop run and the object card's facts (worked out off the main thread) arrive.
         repeat(40) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle(); Thread.sleep(50) }
+        rule.mainClock.advanceTimeBy(1000)
+        rule.waitForIdle()
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bmp))
