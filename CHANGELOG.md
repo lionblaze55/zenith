@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1
+
+- Tonight works out the night from the place itself, so sunset, darkness and sunrise are right
+  even when the phone is set to another time zone or you've picked a faraway place.
+- Search shows what's up now as soon as it opens.
+- The place name at the top of the sky gets more room before it's shortened.
+- Centring and zooming on an object allow for refraction, so planets and the Moon land in the
+  middle of the screen at high zoom.
+- Constellation cards show what the name means.
+
 ## 1.0.0
 
 The first release.
