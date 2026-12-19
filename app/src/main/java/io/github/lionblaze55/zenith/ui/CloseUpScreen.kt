@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -201,27 +202,35 @@ private fun SizeScale(target: CloseUpSubject, facts: CloseUpFacts) {
             style = MaterialTheme.typography.labelSmall, color = p.textDim,
         )
         Spacer(Modifier.height(6.dp))
-        Canvas(Modifier.fillMaxWidth().height(46.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(46.dp).clipToBounds()) {
             val h = size.height
             val cy = h / 2
             val big = max(facts.sizeRatio, 1.0)
             val small = min(facts.sizeRatio, 1.0)
             val bigColour = if (facts.sizeRatio >= 1) subjectColour else refColour
             val smallColour = if (facts.sizeRatio >= 1) refColour else subjectColour
-            // The bigger one: a whole disc if it fits, otherwise an arc coming in from the right.
             val smallR = max(h / 2 * (small / big).toFloat() * 0.95f, 1.5f)
             val bigR = h / 2 * 0.95f
             if (small / big > 0.02) {
+                // Both fit: two discs side by side.
                 drawCircle(Brush.radialGradient(listOf(bigColour, bigColour.copy(alpha = 0.75f)), Offset(bigR, cy), bigR), bigR, Offset(bigR, cy))
                 drawCircle(smallColour, smallR, Offset(bigR * 2 + 12.dp.toPx() + smallR, cy))
             } else {
-                // Scale: the small one is a few pixels; the big one's edge curves across the width.
+                // The small one is a dot; only the curved edge of the big one fits, glowing
+                // inwards and fading off to the right.
                 val px = 4.dp.toPx()
                 val r = (px * big / small).toFloat()
-                val edgeX = size.width * 0.42f
-                drawCircle(bigColour.copy(alpha = 0.9f), r, Offset(edgeX + r, cy))
-                drawCircle(smallColour, px, Offset(edgeX - 14.dp.toPx(), cy))
-                drawCircle(p.textFaint, px + 3.dp.toPx(), Offset(edgeX - 14.dp.toPx(), cy), style = Stroke(1.dp.toPx()))
+                val edgeX = size.width * 0.18f
+                val centre = Offset(edgeX + r, cy)
+                drawCircle(
+                    Brush.horizontalGradient(
+                        0f to bigColour, 0.35f to bigColour.copy(alpha = 0.45f), 1f to Color.Transparent,
+                        startX = edgeX, endX = size.width,
+                    ),
+                    r, centre,
+                )
+                drawCircle(bigColour, r, centre, style = Stroke(1.5.dp.toPx()))
+                drawCircle(smallColour, px, Offset(edgeX - 16.dp.toPx(), cy))
             }
         }
     }
