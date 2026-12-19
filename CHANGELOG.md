@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- Zoom shows how big things are: stars and planets land at a size that grows with how big they
+  really are (Betelgeuse lands far bigger than Sirius, Jupiter bigger than Mercury), and the Sun
+  or the Earth grows in beside them, drawn to the same scale.
+- The Sun up close looks like the Sun: gold, darker towards the edge, with small sunspot groups
+  in two bands, drawn the same way as every other star. Before, it was a flat white disc.
+- A sharper Milky Way: the photograph is sharpened, and when it's magnified it gets fine dust,
+  star-cloud texture and a grain of faint stars where it's brightest.
+
 ## 1.2.0
 
 - Zoom into a star: keep zooming on a selected star and the rest of the sky fades away, leaving

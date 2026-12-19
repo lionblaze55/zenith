@@ -60,7 +60,11 @@ points the way.
 **Zoom** on a card (or a double-tap on an object) flies you there: if it's far off, the view
 pulls back while turning towards it, then dives in, with the stars streaming past, and settles
 with the whole object in view: a planet with room around it, Saturn with its rings, a star as
-a glowing sphere. From there the view follows it. Pinch to go closer still. Search results and
+a glowing sphere. How big it lands depends on how big it really is, so Betelgeuse fills far
+more of the screen than Sirius, and Jupiter more than Mercury. Then the Sun (beside a star) or
+the Earth (beside a planet, the Moon or the Sun) grows in next to it, drawn to the same scale:
+beside Betelgeuse the Sun is a speck, beside the Moon the Earth is nearly four times wider. It
+fades as you zoom away. From there the view follows it. Pinch to go closer still. Search results and
 **Follow** fly the same way, without the zoom.
 
 ## Zooming into a star
@@ -72,6 +76,9 @@ supergiant) from its spectrum. Cool giants like Betelgeuse get huge, slow convec
 dark spots, Sun-like stars a fine grain, and hot stars like Rigel are smooth and blue-white with
 a bright corona. The colour is the same as its dot in the sky. Giants come out bigger than
 dwarfs.
+
+The Sun is drawn the same way once you zoom in on it: gold, darker towards the edge, with small
+sunspot groups in two bands either side of its equator.
 
 Real stars are far too small to see as discs, even in big telescopes, and nobody has
 photographed most of their surfaces. So this is an informed impression of each star, not a

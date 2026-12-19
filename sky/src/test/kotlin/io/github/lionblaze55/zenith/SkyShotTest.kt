@@ -179,8 +179,9 @@ class SkyShotTest {
         for (name in listOf("Betelgeuse", "Rigel", "Capella", "Sirius")) {
             val i = catalog.starInfo.indexOfFirst { it.name == name }
             val (az, alt) = Camera.azAlt(Frames.refract(world * catalog.stars.dir(i)))
-            val frame = SkyRenderer.starFrameFov(objects.starPhysics(i).radius, 0.2)
-            val fovs = if (name == "Betelgeuse") listOf(3.0, 0.3, 0.1, frame, frame / 5) else listOf(frame)
+            val rad = objects.starPhysics(i).radius
+            val frame = SkyRenderer.starFrameFov(rad, SkyRenderer.starFrameFraction(rad))
+            val fovs = if (name == "Betelgeuse") listOf(0.1, frame, frame / 5) else listOf(frame)
             for (f in fovs) shot("${name.lowercase()}-${"%.4f".format(f)}", FrameInput(Camera.lookAt(az, alt), f, t, newYork, Layers(), Look(), SkyObject.Star(i), 0.6))
         }
         val bi = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
@@ -188,7 +189,11 @@ class SkyShotTest {
         shot("dive", FrameInput(Camera.lookAt(baz, balt), 8.0, t, newYork, Layers(), Look(), SkyObject.Star(bi), 0.6, warp = 0.9f))
         val sat = Ephemeris.of(Body.SATURN, Time.jdUt(t), newYork)
         val (saz, salt) = Camera.azAlt(Frames.refract(world * sat.dir))
-        shot("saturn", FrameInput(Camera.lookAt(saz, salt), sat.radiusDeg * 2.4 * 2 / 0.8, t, newYork, Layers(), Look(), SkyObject.Planet(Body.SATURN), 0.6))
+        for (b in listOf(Body.SATURN, Body.JUPITER, Body.MARS, Body.MOON, Body.SUN)) {
+            val st = Ephemeris.of(b, Time.jdUt(t), newYork)
+            val (pz, pa) = Camera.azAlt(Frames.refract(world * st.dir))
+            shot(b.name.lowercase(), FrameInput(Camera.lookAt(pz, pa), SkyRenderer.bodyFrameFov(st), t, newYork, Layers(ground = false), Look(), SkyObject.Planet(b), 0.6))
+        }
     }
 
     /** A night in early 2026 with a bright gibbous Moon high in the sky. */
