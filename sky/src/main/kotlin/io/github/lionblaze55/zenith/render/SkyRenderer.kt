@@ -333,9 +333,6 @@ class SkyRenderer(
         for (b in Body.entries) entries += LabelAtlas.Entry("body:${b.name}", b.label, LabelStyle(13.5f * sp, 560))
         val conStyle = LabelStyle(10.5f * sp, 520, letterSpacingEm = 0.16f, uppercase = true)
         for (c in catalog.constellations) entries += LabelAtlas.Entry("con:${c.abbr}", c.name, conStyle)
-        val refStyle = LabelStyle(11f * sp, 520)
-        entries += LabelAtlas.Entry("ref:sun", "Sun, to scale", refStyle)
-        entries += LabelAtlas.Entry("ref:earth", "Earth, to scale", refStyle)
         val starStyle = LabelStyle(12f * sp, 430)
         for ((i, name) in catalog.namedStars) entries += LabelAtlas.Entry("star:$i", name, starStyle)
         val dsoStyle = LabelStyle(11f * sp, 430)
@@ -532,9 +529,8 @@ class SkyRenderer(
             fullscreen.draw(Gl.TRIANGLES)
         }
 
-        // 7. Selection ring and arrow, the to-scale reference, then labels.
+        // 7. Selection ring and arrow, then labels.
         drawSelection(input, proj, bodies)
-        drawReference(input, proj, bodies)
         drawLabels(input, proj, bodies, limit, day)
 
         lastFrame = FrameOutput(proj, bodies, limit, sunAlt, input.epochMs)
@@ -806,85 +802,6 @@ class SkyRenderer(
         streakMesh.draw(Gl.TRIANGLES)
     }
 
-    // The Sun or Earth drawn to scale beside what you've zoomed to (see drawReference).
-    private var refKey: String? = null
-    private var refX = 0.0
-    private var refY = 0.0
-    private var refR = 0.0
-    private var refAlpha = 0f
-    private var refLeft = true
-    private var refEdge = 0.0    // the label mustn't cross this x (the object's edge)
-
-    /**
-     * Beside a star or planet that Zoom has framed: the Sun (for stars) or the Earth (for planets,
-     * the Moon and the Sun) at the same scale, so you can see how big it really is. It grows in
-     * when the flight lands, and fades as you zoom away from that framing.
-     */
-    private fun drawReference(input: FrameInput, proj: Projector, bodies: List<BodyState>) {
-        refKey = null
-        val sel = input.selection ?: return
-        val short = min(width, height).toDouble()
-        val p: Pt
-        val objR: Double      // pixels, including rings or glow that the reference mustn't overlap
-        val ratio: Double     // reference radius / object radius
-        val frameFov: Double
-        val colour: Rgba
-        when (sel) {
-            is SkyObject.Star -> {
-                if (sel.index != focusStar) return
-                val phys = objects.starPhysics(sel.index)
-                p = focusPt
-                objR = focusR * 1.3
-                ratio = 1 / phys.radius
-                frameFov = starFrameFov(phys.radius, starFrameFraction(phys.radius))
-                colour = StarColour.of(StarPhysics.SUN_TEMPERATURE).let { Rgba(it[0], it[1], it[2], 0.9f) }
-                refKey = "ref:sun"
-            }
-            is SkyObject.Planet -> {
-                val b = bodies.first { it.body == sel.body }
-                val c = proj.camera(b.dir)
-                p = proj.screenOfCamera(c) ?: return
-                if (hypot(p.x - width / 2.0, p.y - height / 2.0) > short * 0.6) return
-                val r = b.radiusDeg * DEG * proj.pxPerRadianAt(c)
-                objR = r * (if (b.body == Body.SATURN) 2.35 else 1.05) + (if (b.body == Body.SUN) r * 0.15 else 0.0)
-                ratio = EARTH_RADIUS_KM / b.body.radiusKm
-                frameFov = bodyFrameFov(b)
-                colour = REF_EARTH
-                refKey = "ref:earth"
-            }
-            else -> return
-        }
-        val bodyR = if (sel is SkyObject.Star) focusR else objR / (if ((sel as SkyObject.Planet).body == Body.SATURN) 2.35 else 1.05)
-        // Visible near the framing Zoom chose; gone a factor of ~4 either way.
-        val away = abs(ln(input.fovDeg / frameFov))
-        val near = 1 - Projector.smoothstep(0.6, 1.4, away)
-        // Grows in (with a little overshoot) after the flight lands, when the ring locks on.
-        val k = input.lock.toDouble()
-        val grow = if (k >= 1) 1.0 else 1 + 2.2 * (k - 1).pow(3) + 1.2 * (k - 1).pow(2)
-        refAlpha = (near * Projector.smoothstep(0.0, 0.4, k)).toFloat()
-        if (refAlpha < 0.02f) { refKey = null; return }
-        refR = max(bodyR * ratio, 1.6 * density) * grow
-        val gap = 18 * density
-        // On the left of the object if it fits, otherwise the right.
-        refX = p.x - objR - gap - refR
-        if (refX - refR < 8 * density) refX = p.x + objR + gap + refR
-        refY = p.y
-        refLeft = refX < p.x
-        refEdge = if (refLeft) p.x - objR - 10 * density else p.x + objR + 10 * density
-        tmp.clear()
-        addScreenMarker(refX, height - refY, 11f, (max(refR, 2.0 * density) / 0.86 / density).toFloat(), refAlpha, 0f)
-        screenMarkers.update(tmp.data, tmp.size)
-        gl.blendFunc(Gl.ONE, Gl.ONE_MINUS_SRC_ALPHA)
-        markerProg.use()
-        markerProg.set("uScreen", 1f)
-        markerProg.set("uViewport", width.toFloat(), height.toFloat())
-        markerProg.set("uDensity", density)
-        markerProg.set("uTime", input.animSeconds.toFloat())
-        markerProg.set("uNight", if (input.look.nightMode) 1f else 0f)
-        markerProg.set("uColor", colour)
-        screenMarkers.draw(Gl.TRIANGLES)
-    }
-
     private fun drawSelection(input: FrameInput, proj: Projector, bodies: List<BodyState>) {
         val sel = input.selection ?: return
         val dir = directionOf(sel, bodies) ?: return
@@ -970,16 +887,6 @@ class SkyRenderer(
             vtx(x0, y0, r.u0, r.v0); vtx(x1, y0, r.u1, r.v0); vtx(x1, y1, r.u1, r.v1)
             vtx(x0, y0, r.u0, r.v0); vtx(x1, y1, r.u1, r.v1); vtx(x0, y1, r.u0, r.v1)
             return true
-        }
-
-        // The to-scale reference's name, under it.
-        refKey?.let { key ->
-            // Centred under the reference, but kept clear of the object and on screen.
-            val w = (atlas[key]?.w ?: 0).toDouble()
-            var x = refX
-            x = if (refLeft) min(x, refEdge - w / 2) else max(x, refEdge + w / 2)
-            x = x.coerceIn(w / 2 + 6 * density, width - w / 2 - 6 * density)
-            place(key, x, refY + max(refR, 2.0 * density) + 14 * density, 1, REF_TEXT.withAlpha(REF_TEXT.a * refAlpha), force = true)
         }
 
         // The selection first, so it always gets its label.
@@ -1087,8 +994,6 @@ class SkyRenderer(
         val DSO_TEXT = Rgba.hex(0xC4B4F2, 0.72f)
         val CARDINAL = Rgba.hex(0xE9EEF7, 0.92f)
         val NORTH = Rgba.hex(0xFF7A66, 1f)
-        val REF_EARTH = Rgba.hex(0x6FA3E8, 0.9f)
-        val REF_TEXT = Rgba.hex(0xC9D3E6, 0.85f)
 
         /**
          * Radius of a star's close-up disc as a fraction of the screen's shorter side, at a field
@@ -1103,28 +1008,19 @@ class SkyRenderer(
          * How much of the screen (radius, as a fraction of the shorter side) a star fills when Zoom
          * frames it: more for bigger stars, so Betelgeuse lands far bigger than Sirius.
          */
-        fun starFrameFraction(radiusSun: Double): Double =
-            min((0.10 + 0.045 * log10(max(radiusSun, 0.01))).coerceIn(0.07, 0.24), fitsWithReference(1.3, 1 / radiusSun))
-
-        /**
-         * The largest frame fraction that leaves room, on one side of an object reaching [extent]
-         * times its radius, for a to-scale reference [ratio] times its radius and its label.
-         */
-        private fun fitsWithReference(extent: Double, ratio: Double) = 0.37 / (extent + 2 * ratio)
+        fun starFrameFraction(radiusSun: Double): Double = (0.10 + 0.045 * log10(max(radiusSun, 0.01))).coerceIn(0.07, 0.24)
 
         /** The same for the Sun, Moon and planets, by their real radius: Jupiter lands bigger than Mercury. */
         fun bodyFrameFraction(body: Body): Double {
             val f = (0.12 + 0.07 * log10(body.radiusKm / EARTH_RADIUS_KM)).coerceIn(0.07, 0.28)
-            // Saturn's rings reach 2.3 times its radius and must fit too, as must the Earth beside it.
-            val extent = when (body) { Body.SATURN -> 2.35; Body.SUN -> 1.2; else -> 1.05 }
-            return min(f, fitsWithReference(extent, EARTH_RADIUS_KM / body.radiusKm))
+            // Saturn's rings reach 2.3 times its radius and must fit too.
+            return if (body == Body.SATURN) min(f, 0.42 / 2.35) else f
         }
 
         /** The field of view that frames [b] at [bodyFrameFraction]. */
         fun bodyFrameFov(b: BodyState): Double = b.radiusDeg / bodyFrameFraction(b.body)
 
         const val EARTH_RADIUS_KM = 6371.0
-        const val SUN_RADIUS_KM = 695_700.0
 
         /** The field of view at which a star's disc is [fraction] of the shorter side in radius. */
         fun starFrameFov(radiusSun: Double, fraction: Double): Double =

@@ -123,9 +123,12 @@ vec3 milkyWay(vec2 uv, vec3 j) {
     vec3 blur = textureLod(uMwTex, uv, l0 + 2.0).rgb;
     float mag = smoothstep(0.5, -2.5, lod);               // 0 while sharp, 1 when magnified ~6x
     vec3 mw = max(base + (base - blur) * (0.35 + 0.55 * mag), 0.0);
+    // Features a few pixels across. Past about a degree across the screen they'd need finer
+    // noise than floats can hold (and would just be blobs), so they fade out there.
+    float fRaw = 57.3 / uDegPerPx / 7.0;
+    mag *= 1.0 - smoothstep(6.0e3, 1.5e4, fRaw);
     if (mag > 0.0) {
-        // Features a few pixels across, but not so fine that float precision breaks up.
-        float f = min(57.3 / uDegPerPx / 7.0, 2.0e4);
+        float f = fRaw;
         float n = mwNoise(j * f) * 0.55 + mwNoise(j * f * 0.31 + 7.0) * 0.45;
         float lanes = mwNoise(j * f * 0.09 + 3.0);
         mw *= mix(1.0, (0.55 + 0.9 * n) * (0.7 + 0.6 * lanes), mag * 0.7);
@@ -420,8 +423,6 @@ void main() {
     } else if (t == 9) {     // selection: a ring of four arcs that slowly turns
         float ang = atan(vLocal.y, vLocal.x) + uTime * 0.6;
         a = ring(d, 0.86, 2.0) * smoothstep(0.15, 0.3, abs(sin(ang * 2.0)));
-    } else if (t == 11) {    // to-scale reference: a faint disc with a crisp edge
-        a = max(ring(d, 0.86, 1.4), (1.0 - smoothstep(0.86 - px, 0.86, d)) * 0.22);
     } else if (t == 10) {    // arrow pointing right (rotated by the vertex shader)
         vec2 p = vLocal;
         float tri = max(max(-p.x - 0.55, abs(p.y) * 1.4 + p.x - 0.75), 0.0);

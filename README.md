@@ -31,7 +31,7 @@ Needs Android 8.0 or newer. No Google Play Services.
 - **Zoom into a star:** keep zooming on a star and the sky falls away, leaving a glowing sphere
   generated from its temperature, size and type, in the same colour as its dot.
 - **Fly to anything:** Zoom dives across the sky to a star or planet, stars streaming past, and
-  lands with the Sun or the Earth beside it drawn to scale.
+  frames it whole, bigger for bigger things.
 - **Constellations:** stick figures, names, IAU boundaries, Johan Meuris' drawings and the
   stories behind them.
 - **Deep sky:** every Messier object and 1,400 more galaxies, clusters and nebulae.
