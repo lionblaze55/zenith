@@ -367,7 +367,7 @@ class SkyController(
 
     /** Where an object is right now (horizon frame), for the arrow and the search list. */
     fun horizonOf(obj: SkyObject): Vec3? {
-        val bodies = lastFrame?.bodies ?: return null
+        val bodies = lastFrame?.bodies ?: Ephemeris.all(Time.jdUt(skyTime()), observer())
         val dir = objects.directionOf(obj, bodies) ?: return null
         return Frames.worldMatrix(Time.jdUt(skyTime()), place.lat, place.lon) * dir
     }

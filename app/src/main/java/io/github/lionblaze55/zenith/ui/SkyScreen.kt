@@ -357,16 +357,16 @@ private fun TopBar(sky: SkyController, place: Place, locating: Boolean, onPlace:
     val p = LocalPalette.current
     val r = sky.readout
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Pill(if (locating) "Locating…" else place.name.ifEmpty { "Choose location" }, Icons.Rounded.LocationOn,
                 Modifier.weight(1f, fill = false), onClick = onPlace)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
             // Heading and altitude: where the middle of the screen points.
             Glass(shape = CircleShape) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(SkyObjects.compass(r.heading), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = p.text)
                     Spacer(Modifier.width(6.dp))
-                    Text("${Format.degrees(r.heading)} · ${Format.degrees(r.altitude)} up", style = MaterialTheme.typography.labelMedium, color = p.textDim)
+                    Text("${Format.degrees(r.heading)} · ${Format.degrees(r.altitude)}↑", style = MaterialTheme.typography.labelMedium, color = p.textDim)
                 }
             }
         }

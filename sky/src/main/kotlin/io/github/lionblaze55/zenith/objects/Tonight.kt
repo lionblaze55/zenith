@@ -50,8 +50,8 @@ class Tonight(private val objects: SkyObjects) {
 
     /** The night that begins on the evening of [date] (local time in [zone]). */
     fun report(date: LocalDate, zone: ZoneId, obs: Observer): TonightReport {
-        val noon = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
-        val noonJd = Time.jdUt(noon)
+        // Local solar noon at the place (not the phone's time zone, which may be elsewhere).
+        val noonJd = Time.jdUt(date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()) + 0.5 - obs.lon / 360.0
         val tw = Events.twilight(noonJd, obs)
         // "Evening" runs from sunset (or 18:00 if there isn't one) to sunrise (or 06:00).
         val nightStart = tw.civilDusk ?: tw.sunset ?: (noonJd + 0.25)

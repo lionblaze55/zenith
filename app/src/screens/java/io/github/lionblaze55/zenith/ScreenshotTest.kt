@@ -47,7 +47,9 @@ class ScreenshotTest {
         val json = JSONObject(javaClass.classLoader!!.getResource("scene-$scene.json")!!.readText())
         val image = BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream("scene-$scene.png")).asImageBitmap()
         val night = json.getBoolean("night")
-        val placeName = if (json.getDouble("lat") > 39) "New York, NY" else "Flagstaff, AZ"
+        val newYork = json.getDouble("lat") > 39
+        val placeName = if (newYork) "New York, NY" else "Flagstaff, AZ"
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(if (newYork) "America/New_York" else "America/Phoenix"))
         app.settings.update {
             it.copy(seenWelcome = true, checkUpdates = false, autoLocation = false, startPointing = false,
                 manualPlace = Place(json.getDouble("lat"), json.getDouble("lon"), placeName),

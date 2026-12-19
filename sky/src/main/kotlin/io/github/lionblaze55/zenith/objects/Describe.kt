@@ -136,7 +136,8 @@ class Describer(private val objects: SkyObjects) {
             .joinToString { objects.starName(it.index) }
         if (brightest.isNotEmpty()) facts += "Brightest stars" to brightest
         val rs = Events.riseSet(window, obs) { c.label }
-        return ObjectInfo(obj, c.name, "Constellation", facts, c.about, rs, c.label)
+        val subtitle = if (c.english != c.name) "Constellation · ${c.english}" else "Constellation"
+        return ObjectInfo(obj, c.name, subtitle, facts, c.about, rs, c.label)
     }
 
     companion object {
