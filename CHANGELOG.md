@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- The size comparison under a giant star's close-up stays inside its card, and shows the giant
+  as a glowing edge next to the Sun.
+
 ## 1.1.0
 
 - Close-ups: fly to any star, the Sun, the Moon or a planet. Planets and the Moon use their real
