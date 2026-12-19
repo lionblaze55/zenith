@@ -17,11 +17,13 @@ generosity of the people below. Their work keeps its own license.
 |---|---|---|
 | Constellation drawings | Johan Meuris, from Stellarium | Free Art License 1.3 |
 | Milky Way panorama | Axel Mellinger, University of Potsdam, from Stellarium | Free to modify and redistribute with credit |
-| Moon map | Ruslan Kabatsayev, from LROC WAC data, from Stellarium | CC BY-SA 4.0 |
+| Moon map (2K and 4K) | Ruslan Kabatsayev, from LROC WAC data, from Stellarium | CC BY-SA 4.0 |
 | Sun map | Ruslan Kabatsayev, from SDO HMI images, from Stellarium | CC BY-SA 4.0 |
-| Jupiter map | James Hastings-Trew, from Cassini data | Free to use as stated by the author |
+| Jupiter map | Askaniy Anpilogov; NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson; from [Celestia](https://github.com/CelestiaProject/CelestiaContent) | CC BY 3.0 |
+| Saturn map | Askaniy Anpilogov; NASA/JPL-Caltech/Björn Jónsson; from Celestia | CC BY 3.0 |
+| Neptune map | ItzImcool; NASA / JPL; from Celestia | CC BY 4.0 |
 | Mars map | Courtesy NASA/JPL-Caltech (David Seal's maps), from Stellarium | NASA/JPL image use policy |
-| Mercury, Venus, Saturn, Uranus, Neptune and Pluto maps | Oleg Pluton (Helleformer) and Kexitt, from Stellarium | CC BY 4.0 |
+| Mercury, Venus, Uranus and Pluto maps | Oleg Pluton (Helleformer) and Kexitt, from Stellarium | CC BY 4.0 |
 
 ## Methods
 

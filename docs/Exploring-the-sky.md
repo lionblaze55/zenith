@@ -4,8 +4,14 @@
 
 - **Drag** to move the sky. It follows your finger, and a flick keeps it gliding for a moment.
 - **Pinch** to zoom, from the whole sky (150°) down to a hundredth of a degree, close enough to
-  see Saturn's rings and the bands on Jupiter.
+  see Saturn's rings and the bands on Jupiter. The sky zooms around your fingers, so whatever
+  is under them stays there.
+- **Double-tap** a star, planet or object to follow it and zoom in on it. Double-tap empty sky
+  to zoom in there.
 - In pointing mode, just move the phone. Pinching still zooms.
+
+When you zoom in close on the Moon, Jupiter, Saturn or Neptune, Zenith loads a sharper map
+after a moment (on phones whose graphics can handle 4096-pixel images).
 
 More stars appear as you zoom in, much like using binoculars or a telescope. Zoomed out, Zenith
 shows about as many as your eyes can see from a dark site. That number drops in twilight, in
@@ -36,15 +42,37 @@ Tap a star, planet or object to select it. A gold ring marks it and a card slide
 - when it rises, when it's highest (and how high), and when it sets, for the 24 hours around the
   time shown;
 - where it is right now, like "34° up in the SW";
-- **Centre** to turn the view to it, and **Zoom in** to fill the screen with it;
-- **Details** for everything else: brightness, distance, size, catalog numbers and position.
-  Constellations include the story behind them.
+- **Follow** to turn to it and keep it in view as the sky turns, even while time travelling.
+  It sits in the clear sky above the card. A "Following" chip at the top shows it's on; tap
+  the chip, or drag the sky, to let go. Pinching keeps following.
+- **Zoom** to fill the screen with it (for a constellation, **Frame** fits the whole figure);
+- **Close-up** for stars, the Sun, the Moon and planets (see below);
+- the arrow button for everything else: brightness, distance, temperature and size (stars),
+  catalog numbers and position. Constellations include the story behind them.
 
 Tap empty sky to select the constellation there. Tap the selected object again, or the ✕, to
 clear the selection.
 
 If the selected object is off the edge of the screen (or behind you), a gold arrow at the edge
 points the way.
+
+## Close-ups
+
+**Close-up** on a star, planet or the Moon flies you there. The view opens as you see the
+object from Earth, with the same phase and the same way up, then moves in and swings round to
+the sunlit side. Drag to go round it, pinch to come closer and double-tap to go back to the
+starting view.
+
+- **Planets and the Moon** are the same real maps the sky uses, lit the same way, so they look
+  the same up close as they do when you zoom in on the sky.
+- **Stars** (and the Sun) are generated from what the catalog tells us: temperature from
+  colour and spectral type, size from brightness and distance, and the kind of star. Cool
+  giants get huge, slow convection cells and dark spots; the Sun gets fine granulation; hot
+  stars are smooth and blue-white. They use the same colours as their dots in the sky.
+  Nobody has photographed most of these surfaces, so it's an informed impression, not a picture.
+
+The card under a close-up shows three key numbers and the object next to the Sun (for stars)
+or the Earth (for planets) to scale.
 
 ## Search
 

@@ -50,6 +50,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NightsStay
@@ -77,7 +78,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -110,14 +113,14 @@ import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.sky.SkySurfaceView
 import kotlinx.coroutines.launch
 
-enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT }
+enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, CLOSEUP }
 enum class Panel { NONE, TIME, LAYERS }
 
 /**
  * Screenshot tests draw the screen over a still picture of the sky (rendered by the same
  * renderer on a computer) instead of the live OpenGL view; see app/src/screens/.
  */
-class Backdrop(val image: ImageBitmap, val refraction: Boolean = true)
+class Backdrop(val image: ImageBitmap, val refraction: Boolean = true, val closeUp: ImageBitmap? = null)
 
 @Composable
 fun SkyScreen(
@@ -212,6 +215,9 @@ fun SkyScreen(
     }
 
     val touchSlop = LocalViewConfiguration.current.touchSlop
+    val doubleTapMs = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    var lastTapAt by remember { mutableStateOf(0L) }
+    var lastTapPos by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().onSizeChanged { screenSize = it }) {
         // (No background here: the GL view is a SurfaceView behind the window, seen through it.)
         if (backdrop == null) AndroidView({ view }, Modifier.fillMaxSize())
@@ -234,10 +240,11 @@ fun SkyScreen(
                         if (pressed.size >= 2) {
                             multi = true
                             val zoom = event.calculateZoom()
-                            if (zoom != 1f) sky.zoomBy(zoom)
+                            val centroid = event.calculateCentroid()
+                            if (zoom != 1f) sky.zoomBy(zoom, centroid.x, centroid.y)
+                            // Two-finger panning only when not following (zooming keeps the lock).
                             val pan = event.calculatePan()
-                            if (!sky.pointing && pan != Offset.Zero) sky.drag(pan.x, pan.y)
-                            event.calculateCentroid()
+                            if (!sky.pointing && !sky.following && pan.getDistance() > 1.5f) sky.drag(pan.x, pan.y)
                         } else if (!multi) {
                             val c = pressed[0]
                             if (!moved && (c.position - down.position).getDistance() > touchSlop) moved = true
@@ -247,8 +254,17 @@ fun SkyScreen(
                         event.changes.forEach { it.consume() }
                         touched++
                     }
-                    if (!moved && !multi) sky.tap(down.position.x, down.position.y, density)
-                    else if (moved && !multi) { val v = tracker.calculateVelocity(); sky.fling(v.x, v.y) }
+                    if (!moved && !multi) {
+                        // A second tap soon after, near the first, is a double tap: follow and zoom.
+                        val now = down.uptimeMillis
+                        if (now - lastTapAt < doubleTapMs && (down.position - lastTapPos).getDistance() < 48 * density) {
+                            sky.doubleTap(down.position.x, down.position.y, density)
+                            lastTapAt = 0L
+                        } else {
+                            sky.tap(down.position.x, down.position.y, density)
+                            lastTapAt = now; lastTapPos = down.position
+                        }
+                    } else if (moved && !multi) { val v = tracker.calculateVelocity(); sky.fling(v.x, v.y) }
                     touched++
                 }
             },
@@ -273,6 +289,12 @@ fun SkyScreen(
 
         TopBar(sky, place, locating, onPlace = { page = Page.LOCATION }, onTime = { panel = Panel.TIME })
 
+        // While following, a small chip says so; tapping it lets go.
+        AnimatedVisibility(sky.following && sky.selection != null, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 58.dp),
+            enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
+            Pill("Following ${sky.selection?.let { sky.objects.name(it) } ?: ""}  ✕", Icons.Rounded.GpsFixed, accent = true, onClick = { sky.unfollow() })
+        }
+
         // Bottom: the object card, or the controls.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -289,10 +311,18 @@ fun SkyScreen(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            AnimatedContent(sky.selection != null, label = "bottom", transitionSpec = {
+            AnimatedContent(sky.selection != null, label = "bottom",
+                modifier = Modifier.onGloballyPositioned { c ->
+                    // Keep a followed object in the middle of the sky that's left above the card.
+                    val top = c.positionInRoot().y
+                    val topBar = 64 * density
+                    val visibleCentre = (topBar + top) / 2f
+                    sky.focusOffsetPx = if (sky.selection != null) (screenSize.height / 2f - visibleCentre).coerceAtLeast(0f) else 0f
+                },
+                transitionSpec = {
                 (slideInVertically(tween(300)) { it / 2 } + fadeIn(tween(220))) togetherWith (slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160)))
             }) { selected ->
-                if (selected) ObjectCard(sky, onClose = { sky.select(null); touched++ }) else BottomBar(
+                if (selected) ObjectCard(sky, onClose = { sky.select(null); touched++ }, onCloseUp = { page = Page.CLOSEUP }) else BottomBar(
                     onSearch = { page = Page.SEARCH }, onTonight = { page = Page.TONIGHT },
                     onTime = { panel = Panel.TIME }, onLayers = { panel = Panel.LAYERS }, onSettings = { page = Page.SETTINGS },
                     timeActive = !sky.isLive,
@@ -316,6 +346,10 @@ fun SkyScreen(
             })
         }
         FullPage(page == Page.ABOUT) { AboutPage(onClose = { page = Page.SETTINGS }) }
+        if (page == Page.CLOSEUP) {
+            val subject = remember(sky.selection) { closeUpSubject(sky) }
+            if (subject != null) CloseUpScreen(subject, sky, settings.look.nightMode, onClose = { page = Page.NONE }, still = backdrop?.closeUp) else page = Page.NONE
+        }
 
         if (!settings.seenWelcome) {
             Welcome(canPoint = sky.canPoint, onLocation = {
@@ -333,6 +367,7 @@ fun SkyScreen(
         BackHandler(page != Page.NONE || panel != Panel.NONE || sky.selection != null) {
             when {
                 page == Page.ABOUT -> page = Page.SETTINGS
+                page == Page.CLOSEUP -> page = Page.NONE
                 page != Page.NONE -> page = Page.NONE
                 panel != Panel.NONE -> panel = Panel.NONE
                 else -> sky.select(null)

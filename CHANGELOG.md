@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.0
+
+- Close-ups: fly to any star, the Sun, the Moon or a planet. Planets and the Moon use their real
+  maps. Stars are generated from their temperature, size and type (granulation, starspots, a
+  corona), from the Sun's fine grain to Betelgeuse's huge cells. A card shows the key numbers and
+  the object next to the Sun or the Earth to scale.
+- The sky and the close-ups share one star colour scale, the same planet lighting and the same
+  card layout. A close-up opens on the view you had from Earth before flying in.
+- Sharper maps: the Moon, Jupiter and Saturn at 4096 pixels (Neptune at 2048) load when you zoom
+  in close, and the everyday maps are twice as sharp. Jupiter and Saturn are new Cassini and
+  Juno maps.
+- Follow: keep a star, planet or constellation in view as the sky turns, even in time-lapse. It
+  sits in the clear sky above the card. Drag to let go.
+- Double-tap an object to follow and zoom in on it, or empty sky to zoom in there.
+- Pinch zooms around your fingers.
+- Constellations get **Frame**, which fits the whole figure on screen.
+- Star cards show temperature and size, and describe the star the same way its close-up does.
+- Stars have a softer glow, keep more colour when bright, and (optionally) faint diffraction
+  spikes.
+- Bright planets no longer wash out to white in the middle at high zoom.
+
 ## 1.0.1
 
 - Tonight works out the night from the place itself, so sunset, darkness and sunrise are right

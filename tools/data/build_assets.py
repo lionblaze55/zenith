@@ -14,6 +14,7 @@ Downloads its sources into tools/data/cache/ the first time (about 40 MB), then 
   art.json            where each drawing sits on the sky (a small mesh per drawing)
   dso.json            deep-sky objects to magnitude 11, plus every Messier object
   textures/           Milky Way panorama, Moon, Sun and planet maps (WebP)
+  textures/hd/        4K maps of the Moon, Jupiter and Saturn and a 2K Neptune, loaded when zoomed in
 
 Sources and licenses (see docs/Credits.md):
   HYG Database v4.1, astronexus      CC BY-SA 4.0       stars
@@ -21,6 +22,7 @@ Sources and licenses (see docs/Credits.md):
                                      Free Art License   constellation drawings (Johan Meuris)
   d3-celestial, Olaf Frohn           BSD-3-Clause       boundaries, label points, deep-sky objects
   Stellarium textures                see docs/Credits.md (Mellinger Milky Way, LROC Moon, ...)
+  CelestiaContent textures           Jupiter, Saturn (CC BY 3.0), Neptune (CC BY 4.0)
 """
 import csv
 import io
@@ -56,19 +58,22 @@ SOURCES = {
     "d3-dsonames.json": D3 + "dsonames.json",
     "d3-messier.json": D3 + "messier.json",
 }
-# Texture name in the app -> file in Stellarium's textures/ folder, and the size it's scaled to.
+CELESTIA = "https://raw.githubusercontent.com/CelestiaProject/CelestiaContent/master/textures/"
+
+# Texture name in the app -> source file, and the size it's scaled to. Plain names are files in
+# Stellarium's textures/ folder; "celestia:" ones come from CelestiaContent.
 TEXTURES = {
     "milkyway": ("milkyway.png", (2048, 1024)),
-    "moon": ("moon.png", (1024, 512)),
+    "moon": ("moon_4k.jpg", (2048, 1024)),
     "sun": ("sun.webp", (512, 256)),
     "mercury": ("mercury.png", (512, 256)),
     "venus": ("venus.png", (512, 256)),
     "mars": ("mars.png", (512, 256)),
-    "jupiter": ("jupiter.png", (512, 256)),
-    "saturn": ("saturn.png", (512, 256)),
+    "jupiter": ("celestia:hires/jupiter.jpg", (1024, 512)),
+    "saturn": ("celestia:hires/saturn.jpg", (1024, 512)),
     "saturn_rings": ("saturn_rings_radial.png", (256, 2)),
     "uranus": ("uranus.png", (512, 256)),
-    "neptune": ("neptune.png", (512, 256)),
+    "neptune": ("celestia:medres/neptune.jpg", (1024, 512)),
     "pluto": ("pluto.png", (512, 256)),
 }
 
@@ -381,11 +386,35 @@ def dso_entry(id_, alt_id, name, kind, mag, dim, ra, dec):
 # ---------------------------------------------------------------------------------------------
 # Textures
 
+# Large maps loaded only when you zoom in on a body or open its close-up (textures/hd/).
+HD_TEXTURES = {
+    "moon": ("moon_4k.jpg", (4096, 2048)),
+    "jupiter": ("celestia:hires/jupiter.jpg", (4096, 2048)),
+    "saturn": ("celestia:hires/saturn.jpg", (4096, 2048)),
+    "neptune": ("celestia:medres/neptune.jpg", (2048, 1024)),
+}
+
+
+def texture_source(file):
+    if file.startswith("celestia:"):
+        path = file[len("celestia:"):]
+        return fetch("celestia-" + path.replace("/", "-"), CELESTIA + path)
+    return fetch("tex-" + file, STEL + "textures/" + file)
+
+
 def build_textures():
     tex = OUT / "textures"
     tex.mkdir(exist_ok=True)
+    hd = tex / "hd"
+    hd.mkdir(exist_ok=True)
+    for old in hd.glob("*"):
+        old.unlink()
+    for name, (file, size) in HD_TEXTURES.items():
+        im = Image.open(io.BytesIO(texture_source(file))).convert("RGB").resize(size, Image.LANCZOS)
+        # JPEG: decodes the same everywhere (including the desktop test renderer) and stays small.
+        im.save(hd / f"{name}.jpg", quality=88, optimize=True, progressive=False)
     for name, (file, size) in TEXTURES.items():
-        raw = fetch("tex-" + file, STEL + "textures/" + file)
+        raw = texture_source(file)
         im = Image.open(io.BytesIO(raw))
         keep_alpha = name in ("saturn_rings",)
         im = im.convert("RGBA" if keep_alpha else "RGB").resize(size, Image.LANCZOS)

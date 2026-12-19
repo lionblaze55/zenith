@@ -68,7 +68,7 @@ class SettingsStore(context: Context) {
             put("look", JSONObject()
                 .put("starBrightness", k.starBrightness.toDouble()).put("milkyWay", k.milkyWay.toDouble())
                 .put("groundOpacity", k.groundOpacity.toDouble()).put("lightPollution", k.lightPollution.toDouble())
-                .put("artOpacity", k.artOpacity.toDouble()).put("twinkle", k.twinkle).put("nightMode", k.nightMode)
+                .put("artOpacity", k.artOpacity.toDouble()).put("twinkle", k.twinkle).put("spikes", k.spikes).put("nightMode", k.nightMode)
                 .put("labelScale", k.labelScale.toDouble()))
             put("startPointing", s.startPointing)
             put("autoLocation", s.autoLocation)
@@ -110,6 +110,7 @@ class SettingsStore(context: Context) {
                 lightPollution = k.optDouble("lightPollution", dk.lightPollution.toDouble()).toFloat(),
                 artOpacity = k.optDouble("artOpacity", dk.artOpacity.toDouble()).toFloat(),
                 twinkle = k.optBoolean("twinkle", dk.twinkle),
+                spikes = k.optBoolean("spikes", dk.spikes),
                 nightMode = k.optBoolean("nightMode", dk.nightMode),
                 labelScale = k.optDouble("labelScale", dk.labelScale.toDouble()).toFloat(),
             )
