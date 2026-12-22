@@ -3,9 +3,13 @@
 ## Looking around
 
 - **Drag** to move the sky. It follows your finger, and a flick keeps it gliding for a moment.
-- **Pinch** to zoom, from the whole sky (150°) down to a hundredth of a degree, close enough to
-  see Saturn's rings and the bands on Jupiter, and further into a selected star. The sky zooms
-  around your fingers, so whatever is under them stays there, and a quick pinch keeps gliding.
+- Zenith opens at about the same field of view as your phone's camera, so when you hold the
+  phone up the sky on screen lines up with the real one at a natural size. **Reset zoom** (bottom
+  right) brings you back to it.
+- **Pinch** out for a fisheye view of the whole sky (150°), or in, down to a few arcseconds:
+  close enough to see Saturn's rings and the bands on Jupiter, and further into a selected
+  star. The sky zooms around your fingers, so whatever is under them stays there, and a quick
+  pinch keeps gliding.
 - **Double-tap** a star, planet or object to fly to it and follow it. Double-tap empty sky to
   zoom in there.
 - In pointing mode, just move the phone. Pinching still zooms.

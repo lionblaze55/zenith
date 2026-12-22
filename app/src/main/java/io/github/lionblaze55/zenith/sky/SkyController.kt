@@ -66,6 +66,11 @@ class SkyController(
     private val settings: SettingsStore,
     private val orientation: Orientation,
     private val scope: CoroutineScope,
+    /**
+     * The zoom Zenith opens at and Reset returns to: the back camera's field of view, so the sky
+     * lines up with the real one at a natural size. Pinch out for the whole-sky fisheye view.
+     */
+    val defaultFov: Double = CameraFov.FALLBACK,
 ) {
     val objects = SkyObjects(catalog)
     val describer = Describer(objects)
@@ -103,7 +108,7 @@ class SkyController(
 
     private var az = 180.0
     private var alt = 35.0
-    var fov = 75.0
+    var fov = defaultFov
         private set
     private var vAz = 0.0     // fling velocity, degrees per second
     private var vAlt = 0.0
@@ -203,6 +208,8 @@ class SkyController(
         blendFrom = view; blendT = 0.0
         if (on) following = false
         if (on) { orientation.start(); goto = null; flight = null; vAz = 0.0; vAlt = 0.0; vZoom = 0.0 } else orientation.stop()
+        // Pointing from a wide view: come back to the natural zoom, so the sky lines up.
+        if (on && fov > defaultFov * 1.2) zoomTo(defaultFov)
     }
 
     fun onPause() = orientation.stop()
@@ -291,6 +298,16 @@ class SkyController(
     }
 
     /** Smoothly zooms to [target] degrees. */
+    /** True when the zoom is noticeably away from [defaultFov] (the Reset button shows). */
+    val zoomedAway: Boolean get() = abs(ln(fov / defaultFov)) > 0.12
+
+    /** Glides back to the default zoom. The view keeps following whatever it was following. */
+    fun resetZoom() {
+        vZoom = 0.0
+        flight = null
+        zoomTo(defaultFov)
+    }
+
     fun zoomTo(target: Double) {
         zoomAnim = fov to target.coerceIn(MIN_FOV, MAX_FOV)
         zoomT = 0.0

@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ZoomInMap
 import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -109,6 +110,7 @@ import io.github.lionblaze55.zenith.data.Place
 import io.github.lionblaze55.zenith.data.SkyCatalog
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.sky.Orientation
+import io.github.lionblaze55.zenith.sky.CameraFov
 import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.sky.SkySurfaceView
 import kotlinx.coroutines.launch
@@ -138,7 +140,8 @@ fun SkyScreen(
     val store = app.settings
     val settings = store.value
     val orientation = remember { Orientation(ctx) }
-    val sky = remember { SkyController(catalog, store, orientation, scope) }
+    val context = LocalContext.current
+    val sky = remember { SkyController(catalog, store, orientation, scope, CameraFov.backCamera(context)) }
     val locator = remember { Locator(ctx) }
     val view = remember { SkySurfaceView(ctx, catalog, settings.look.labelScale) }
     var page by rememberSaveable { mutableStateOf(startPage) }
@@ -304,8 +307,9 @@ fun SkyScreen(
             horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
-                AnimatedVisibility(!sky.pointing && sky.fov < 30, enter = fadeIn(), exit = fadeOut()) {
-                    RoundButton(Icons.Rounded.ZoomOutMap, "Zoom out", size = 46.dp) { sky.zoomTo(75.0); touched++ }
+                // Back to the natural zoom, from zoomed in or from the wide fisheye view.
+                AnimatedVisibility(sky.zoomedAway, enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut() + scaleOut(targetScale = 0.85f)) {
+                    RoundButton(if (sky.fov > sky.defaultFov) Icons.Rounded.ZoomInMap else Icons.Rounded.ZoomOutMap, "Reset zoom", size = 46.dp) { sky.resetZoom(); touched++ }
                 }
                 Spacer(Modifier.width(10.dp))
                 if (sky.canPoint) {

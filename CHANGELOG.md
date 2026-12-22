@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+
+- Zenith opens at about the same field of view as your phone's camera (read from the camera, no
+  permission needed), so holding the phone up, the sky on screen lines up with the real one at
+  a natural size. Before, it opened on a much wider, fisheye-like view.
+- Pinch out for the wide fisheye view of the whole sky, as before.
+- A Reset zoom button appears whenever you've zoomed in or out, and glides back to the natural
+  view. Turning pointing on from a wide view also comes back to it.
+
 ## 1.3.1
 
 - Removed the to-scale Sun and Earth that appeared beside an object after Zoom. Objects still

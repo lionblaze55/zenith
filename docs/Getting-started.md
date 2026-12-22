@@ -48,6 +48,6 @@ For the best results:
 | Top right | Where the middle of the screen points: compass direction, and degrees above the horizon. |
 | Top, under those | The sky's date and time, shown only when you've moved away from "now". Tap **Now** to come back. |
 | Bottom bar | Search, Tonight, Time, Layers, Settings. |
-| Bottom right | Pointing on and off, and "zoom out" when you're zoomed in. |
+| Bottom right | Pointing on and off, and Reset zoom when you've zoomed in or out. |
 
 Next: [Exploring the sky](Exploring-the-sky.md).
