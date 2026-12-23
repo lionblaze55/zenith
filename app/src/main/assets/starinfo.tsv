@@ -78,7 +78,7 @@
 66657		ε Centauri	Cen	131.0616	B1III
 78401	Dschubba	δ Scorpii	Sco	150.6024	B0.2IV
 82396	Larawag	ε Scorpii	Sco	19.5351	K2IIIb
-71860		α Lupi	Lup	142.4501	B1.5III
+71860	Uridim	α Lupi	Lup	142.4501	B1.5III
 71352		η Centauri	Cen	93.7207	B1Vn + A
 53910	Merak	β Ursae Majoris	UMa	24.4499	A1V
 72105	Izar	ε Boötis	Boo	62.1118	A0
@@ -123,7 +123,7 @@
 52419		θ Carinae	Car	139.6648	B0Vp
 61941	Porrima	γ Virginis	Vir	11.685	F0V+...
 26241	Hatysa	ι Orionis	Ori	714.2857	O9III
-65109		ι Centauri	Cen	18.0213	A2V
+65109	Kulou	ι Centauri	Cen	18.0213	A2V
 72622	Zubenelgenubi	α² Librae	Lib	23.2396	A3IV
 86742	Cebalrai	β Ophiuchi	Oph	25.0941	K2III
 23875	Cursa	β Eridani	Eri	27.3973	A3IIIvar
@@ -151,7 +151,7 @@
 97165	Fawaris	δ Cygni	Cyg	50.5817	B9.5III
 30343	Tejat	μ Geminorum	Gem	71.0227	M3IIIvar
 74946		γ Trianguli Australis	TrA	56.3698	A1V
-110130		α Tucanae	Tuc	61.237	K3III
+110130	Lang-Exster	α Tucanae	Tuc	61.237	K3III
 13847	Acamar	θ¹ Eridani	Eri	49.4315	A4III+...
 94141	Albaldah	π Sagittarii	Sgr	156.25	F2II/III
 36188	Gomeisa	β Canis Minoris	CMi	49.5786	B8Vvar
@@ -160,7 +160,7 @@
 18532		ε Persei	Per	195.6947	B0.5V
 80112	Alniyat	σ Scorpii	Sco	213.6752	B1III
 106278	Sadalsuud	β Aquarii	Aqr	164.7446	G0Ib
-14328		γ Persei	Per	74.5712	G8III+...
+14328	Shugi	γ Persei	Per	74.5712	G8III+...
 48002		υ Carinae	Car	440.5286	A9
 112158	Matar	η Pegasi	Peg	65.703	G2II-III..
 32768		τ Puppis	Pup	55.8036	K0III...
@@ -203,12 +203,12 @@
 45860		α Lyncis	Lyn	62.2665	M0IIIvar
 46701			Vel	73.2601	K5III
 84380		π Herculis	Her	115.4734	K3IIvar
-31685		ν Puppis	Pup	113.8952	B8III SB
+31685	Pipit	ν Puppis	Pup	113.8952	B8III SB
 46853	Alhaud V	θ Ursae Majoris	UMa	13.4789	F6IV
 83895	Aldhibah	ζ Draconis	Dra	100.7049	B6III
 92041	Namalsadirah I	φ Sagittarii	Sgr	73.3676	B8.5III
 23767	Haedus	η Aurigae	Aur	74.6269	B3V
-71908		α Circini	Cir	16.57	F1Vp
+71908	Xami	α Circini	Cir	16.57	F1Vp
 22449	Tabit	π³ Orionis	Ori	8.0684	F6V
 23685		ε Leporis	Lep	65.4022	K4III
 83000		κ Ophiuchi	Oph	28.0426	K2IIIvar
@@ -226,7 +226,7 @@
 73714	Brachium	σ Librae	Lib	88.4173	M3/M4III
 93194	Sulafat	γ Lyrae	Lyr	190.1141	B9III
 17678		γ Hydri	Hyi	65.6168	M2III
-3092		δ Andromedae	And	32.352	K3III...
+3092	Kuda	δ Andromedae	And	32.352	K3III...
 84970	Garafsa	θ Ophiuchi	Oph	133.6898	B2IV
 113136	Skat	δ Aquarii	Aqr	49.2368	A3V
 24305		μ Leporis	Lep	57.0125	B9IV: HgMn
@@ -242,7 +242,7 @@
 84143		η Scorpii	Sco	22.5276	F3p
 88048		ν Ophiuchi	Oph	46.2107	K0III
 93864	Namalsadirah II	τ Sagittarii	Sgr	37.2856	K1/K2III
-19780		α Reticuli	Ret	49.554	G7III
+19780	Rhombus	α Reticuli	Ret	49.554	G7III
 54879	Chertan	θ Leonis	Leo	50.6073	A2V
 38170	Azmidi	ξ Puppis	Pup	367.6471	G6Ia
 8886	Segin	ε Cassiopeiae	Cas	126.2626	B2pvar
@@ -261,7 +261,7 @@
 0			Oph	25.7931	A3 V
 6867	Alrial V	γ Phoenicis	Phe	71.6332	K5II-III
 18724		λ Tauri	Tau	148.368	B3V + A
-67464		ν Centauri	Cen	133.8688	B2IV
+67464	Heng	ν Centauri	Cen	133.8688	B2IV
 74395		ζ Lupi	Lup	35.9712	G8III
 102422	Kabalfird	η Cephei	Cep	14.2653	K0IV
 112029	Homam	ζ Pegasi	Peg	62.6566	B8.5V
@@ -280,7 +280,7 @@
 12706	Kaffaljidhma	γ Ceti	Cet	24.4081	A3V
 67472		μ Centauri	Cen	155.0388	B2IV-Ve
 49583	Al Jabhah	η Leonis	Leo	389.1051	A0Ib
-81833		η Herculis	Her	33.3111	G8III-IV
+81833	Khiba	η Herculis	Her	33.3111	G8III-IV
 8102	Al Naymat II	τ Ceti	Cet	3.6502	G8V
 33856	Nganurganity	σ Canis Majoris	CMa	343.6426	K4III
 55219	Alula Borealis	ν Ursae Majoris	UMa	122.399	K3III SB
@@ -296,7 +296,7 @@
 47508	Subra	ο Leonis	Leo	39.9521	A5V+...
 48774		φ Velorum	Vel	487.8049	B5Ib
 92420	Sheliak	β Lyrae	Lyr	294.9853	A8:V comp SB
-93085		ξ² Sagittarii	Sgr	111.9821	G8/K0II/III
+93085	Jian	ξ² Sagittarii	Sgr	111.9821	G8/K0II/III
 109427	Biham	θ Pegasi	Peg	28.2965	A2V
 0		γ Virginis	Vir	11.8301	F0 V
 20889	Ain	ε Tauri	Tau	44.964	K0III
@@ -331,7 +331,7 @@
 76470		υ Librae	Lib	68.5871	K3III
 85727		δ Arae	Ara	60.6796	B8V
 13209	Bharani	41 Arietis	Ari	50.7872	B8Vn
-15900		ο Tauri	Tau	89.2061	G8III
+15900	Tianlin	ο Tauri	Tau	89.2061	G8III
 49841		λ Hydrae	Hya	34.5066	K0III
 63613		δ Muscae	Mus	27.8707	K2III
 86929		η Pavonis	Pav	107.9914	K1III
@@ -339,7 +339,7 @@
 17847	Atlas	27 Tauri	Tau	117.2333	B8III
 37819			Pup	347.2222	K4III
 82729		ζ² Scorpii	Sco	40.568	K4III
-113726		ο Andromedae	And	210.5263	B6pv SB
+113726	Alfarasalkamil	ο Andromedae	And	210.5263	B6pv SB
 57363		λ Muscae	Mus	38.9864	A7III
 101769	Rotanev	β Delphini	Del	30.931	F5IV
 20205	Prima Hyadum	γ Tauri	Tau	49.5295	G8III
@@ -354,7 +354,7 @@
 22549	Al Taj II	π⁴ Orionis	Ori	322.5806	B2III SB
 42828		α Pyxidis	Pyx	269.5418	B1.5III
 97365		δ Sagittae	Sge	182.1494	M2II + B6
-114341		88 Aquarii	Aqr	82.9876	K1III
+114341	Safina	88 Aquarii	Aqr	82.9876	K1III
 2920	Fulu	ζ Cassiopeiae	Cas	181.8182	B2IV
 9007		χ Eridani	Eri	17.8508	G5IV
 23453	Saclateni	ζ Aurigae	Aur	240.9639	K4II comp
@@ -363,7 +363,7 @@
 106985	Nashira	γ Capricorni	Cap	48.1464	A7III:mp...
 15474		τ⁴ Eridani	Eri	93.3707	M3/M4III
 87933		ξ Herculis	Her	41.9463	K0III
-114971		γ Piscium	Psc	42.3012	G7III
+114971	Yunyu	γ Piscium	Psc	42.3012	G7III
 22797	Al Taj III	π⁵ Orionis	Ori	411.5226	B2III SB
 28103		η Leporis	Lep	14.8787	F1V
 38414			Pup	108.1081	G5III...
@@ -381,17 +381,17 @@
 112961	Hydor	λ Aquarii	Aqr	118.0638	M2IIIvar
 8645	Baten Kaitos	ζ Ceti	Cet	72.0461	K2III
 80170	Nasak Shamiya III	γ Herculis	Her	59.0667	A9III
-104887		τ Cygni	Cyg	20.3417	F1IV
+104887	Enduri Senggu	τ Cygni	Cyg	20.3417	F1IV
 44511			Vel	91.8274	K2III
 87108	Muliphen	γ Ophiuchi	Oph	31.5159	A0V
 26069		β Doradus	Dor	308.642	F6Ia
 27654	Arsh al Jauzah	δ Leporis	Lep	34.8675	G8III/IV
 30867		β Monocerotis	Mon	207.4689	B3Ve
-93683		ο Sagittarii	Sgr	43.554	K0III
+93683	Alqiladah	ο Sagittarii	Sgr	43.554	K0III
 95853		ι² Cygni	Cyg	37.2024	A5Vn
-111169		α Lacertae	Lac	31.4564	A1V
+111169	Stellio	α Lacertae	Lac	31.4564	A1V
 13268	Miram	η Persei	Per	269.5418	K3Ib comp SB
-17529		ν Persei	Per	170.6485	F5IIvar
+17529	Aladud	ν Persei	Per	170.6485	F5IIvar
 20455	Secunda Hyadum	δ¹ Tauri	Tau	47.7099	G8III
 26549		σ Orionis	Ori	328.9474	O9.5V...
 41312		β Volantis	Vol	32.9707	K2IIIvar
@@ -399,7 +399,7 @@
 82363		η Arae	Ara	91.7431	K5III
 101958	Sualocin	α Delphini	Del	77.821	B9V
 105881		ζ Capricorni	Cap	118.2033	G4Ibp...
-109176		ι Pegasi	Peg	11.7261	F5V
+109176	Jiu	ι Pegasi	Peg	11.7261	F5V
 34481		γ² Volantis	Vol	42.8633	G8IIIvar
 36046		ι Geminorum	Gem	36.9004	G9III+...
 48319	Alhaud VI	υ Ursae Majoris	UMa	35.6379	F0IV
@@ -416,7 +416,7 @@
 21393	Theemin	υ² Eridani	Eri	65.5738	G8III
 51232			Car	411.5226	F2II
 76952		γ Coronae Borealis	CrB	44.7828	A1Vs
-116584		λ Andromedae	And	26.4061	G8III-IV
+116584	Udkadua	λ Andromedae	And	26.4061	G8III-IV
 9487	Alrescha	α Piscium	Psc	46.1681	A2
 45688		38 Lyncis	Lyn	38.2702	A1V
 56211	Giausar	λ Draconis	Dra	102.145	M0IIIvar
@@ -424,12 +424,12 @@
 86414		ι Herculis	Her	139.47	B3V SB
 51069		μ Hydrae	Hya	71.7875	K4III
 68245		φ Centauri	Cen	161.0306	B2IV
-72370		α Apodis	Aps	136.9863	K5III
+72370	Paradys	α Apodis	Aps	136.9863	K5III
 17440		β Reticuli	Ret	29.8597	K0IV SB
 17448	Atik	ο Persei	Per	343.6426	B1III
 20885	Hyadum III	θ¹ Tauri	Tau	47.3261	G7III
 43783			Car	98.0392	B8III
-51624		ρ Leonis	Leo		B1Ib SB
+51624	Shaomin	ρ Leonis	Leo		B1Ib SB
 51986			Vel	26.8384	A3m+...
 61199		γ Muscae	Mus	99.6016	B5V
 88794		ο Herculis	Her	103.6269	B9.5V
@@ -442,9 +442,9 @@
 61281		κ Draconis	Dra	150.3759	B6IIIp
 61622		τ Centauri	Cen	40.2414	A2V
 78072	Nasak Shamiya II	γ Serpentis	Ser	11.2537	F6V
-90139		109 Herculis	Her	36.4697	K2III
+90139	Tusizuo	109 Herculis	Her	36.4697	K2III
 91117		α Scuti	Sct	61.0501	K2III
-4436		μ Andromedae	And	39.7772	A5V
+4436	Alhut	μ Andromedae	And	39.7772	A5V
 21594	Sceptrum	53 Eridani	Eri	33.6814	K1III
 25859		ε Columbae	Col	80.7103	K1II/III
 79664		δ Trianguli Australis	TrA	186.2197	G5II
@@ -466,7 +466,7 @@
 33152	Udra	ο¹ Canis Majoris	CMa		K3Iab
 45336		θ Hydrae	Hya	34.7947	B9.5V
 60129	Zaniah	η Virginis	Vir	81.367	A2IV
-98110		η Cygni	Cyg	41.3736	K0IIIvar
+98110	Almighzal	η Cygni	Cyg	41.3736	K0IIIvar
 47431	Ukdah	ι Hydrae	Hya	80.7103	K3IIIvar
 55425		π Centauri	Cen	109.6491	B5Vn
 65936			Cen	277.7778	G8II/III
@@ -477,7 +477,7 @@
 76333	Zubenelhakrabi	γ Librae	Lib	50.025	K0III
 79992		τ Herculis	Her	94.2507	B5IV
 83207		ε Herculis	Her	47.5285	A0V
-95168		ρ¹ Sagittarii	Sgr	38.9257	F0III/IV
+95168	Kenemu	ρ¹ Sagittarii	Sgr	38.9257	F0III/IV
 104987	Kitalpha	α Equulei	Equ	58.3431	G0III+...
 2072		κ Phoenicis	Phe	23.8095	A7V
 7083		δ Phoenicis	Phe	43.573	K0III-IV
@@ -502,7 +502,7 @@
 95241	Arkab Prior	β¹ Sagittarii	Sgr	96.1538	B9V
 95347	Rukbat	α Sagittarii	Sgr	55.7414	B8V
 99848		32 Cygni	Cyg	324.6753	K3Ib-II comp
-115438		98 Aquarii	Aqr	50.1002	K0III
+115438	Alrial	98 Aquarii	Aqr	50.1002	K0III
 20535	Beemim	43 Eridani	Eri	90.8265	K4III
 27673		ν Aurigae	Aur	70.6215	K0III
 35228		δ Volantis	Vol	226.2443	F6II
@@ -522,7 +522,7 @@
 44382		α Volantis	Vol	38.2995	Am
 55642	Tsze Tseang	ι Leonis	Leo	23.6742	F2IV SB
 79374	Jabbah	ν Scorpii	Sco	145.3488	B2IV
-8068		φ Persei	Per	220.2643	B2Vpe
+8068	Dajiangjunbei	φ Persei	Per	220.2643	B2Vpe
 22109		μ Eridani	Eri	160.0	B5IV
 34088	Mekbuda	ζ Geminorum	Gem	421.9409	G3Ibv SB
 35037		ω Canis Majoris	CMa	279.3296	B2IV/Ve
@@ -535,25 +535,25 @@
 59199	Alchiba	α Corvi	Crv	14.9365	F0IV/V
 93244	Deneb al Okab Borealis	ε Aquilae	Aql	47.5059	K2III
 93429		12 Aquilae	Aql	44.1306	K1IIIvar
-10670		γ Trianguli	Tri	34.4353	A1Vnn
+10670	Apdu	γ Trianguli	Tri	34.4353	A1Vnn
 23522		β Camelopardalis	Cam	267.3797	G0Ib
 43103	Zubanah	ι Cancri	Cnc	101.5228	G8Iab:
 63003		μ¹ Crux	Cru	127.0648	B2IV-V
 88601		70 Ophiuchi	Oph	5.0834	K0V SB
 101421	Aldulfin	ε Delphini	Del	101.3171	B6III
-118268		ω Piscium	Psc	31.9898	F4IV
+118268	Pili	ω Piscium	Psc	31.9898	F4IV
 19587	Beid	ο¹ Eridani	Eri	37.3134	F2II-III
 57380		ν Virginis	Vir	90.0901	M0III
 70497	First Donkey	θ Boötis	Boo	14.5307	F7V
-111497		η Aquarii	Aqr	51.4668	B9IV-Vn
-14632		ι Persei	Per	10.5407	G0V
+111497	Fenmu	η Aquarii	Aqr	51.4668	B9IV-Vn
+14632	Alsaaid	ι Persei	Per	10.5407	G0V
 40702		α Chamaeleontis	Cha	19.5618	F5III
 42884			Vel	70.1754	G5III
 55434		σ Leonis	Leo	67.4764	B9.5Vs
 67459		υ Boötis	Boo	80.7754	K5IIIvar
 70090		ψ Centauri	Cen	79.3651	A0IV
 71536		ρ Lupi	Lup	96.8992	B5V
-112716		τ² Aquarii	Aqr	97.371	K5III
+112716	Lintangkumba	τ² Aquarii	Aqr	97.371	K5III
 22957	Al Kumm II	ο² Orionis	Ori	57.0125	K2III
 36962		υ Geminorum	Gem	83.0565	K5III
 55705		γ Crateris	Crt	25.2398	A9V
@@ -565,7 +565,7 @@
 74117		λ Lupi	Lup	238.0952	B3V
 74824		β Circini	Cir	30.553	A3V
 110991		δ Cephei	Cep	265.252	G2Ibvar
-3693		ζ Andromedae	And	58.0046	K1II
+3693	Shimu	ζ Andromedae	And	58.0046	K1II
 11001		δ Hydri	Hyi	42.8266	A3V
 12387	Al Kaff al Jidhmah III	δ Ceti	Cet	199.2032	B2IV
 14146		τ³ Eridani	Eri	27.1739	A4V
@@ -581,7 +581,7 @@
 12777		θ Persei	Per	11.1272	F7V
 38164			Pup	505.0505	B0III
 90568		ζ Telescopii	Tel	38.6997	G8/K0III
-94160		β Coronae Austrini	CrA	145.3488	K0II/IIICN.
+94160	Alqubba	β Coronae Austrini	CrA	145.3488	K0II/IIICN.
 12486		ι Eridani	Eri	46.1894	K0III
 34045	Muliphein	γ Canis Majoris	CMa	135.5014	B8II
 42312			Vel	558.6592	A6II
@@ -603,7 +603,7 @@
 77853		θ Librae	Lib	51.6529	K0III
 102485		ψ Capricorni	Cap	14.6778	F5V
 112405		β Octantis	Oct	45.7666	A9IV/V
-116771		ι Piscium	Psc	13.7137	F7V
+116771	Puwuh Atarung	ι Piscium	Psc	13.7137	F7V
 16369		5 Tauri	Tau	104.9318	K0II-III...
 17608	Merope	23 Tauri	Tau	116.5501	B6IV
 42313	Minazal I	δ Hydrae	Hya	49.1642	A1Vnn
@@ -614,11 +614,11 @@
 109937		1 Lacertae	Lac	190.4762	K3III
 34769		δ Monocerotis	Mon	117.7856	A2V
 85112		ρ Herculis	Her	120.6273	B9.5III
-116805		κ Andromedae	And	51.6262	B9IVn
+116805	Kaffalmusalsala	κ Andromedae	And	51.6262	B9IVn
 28734		1 Geminorum	Gem	47.5511	G7III
 36366		ρ Geminorum	Gem	18.0473	F0V...
 85340		44 Ophiuchi	Oph	25.4972	A3IV:m
-2599		κ Cassiopeiae	Cas		B1Ia
+2599	Cexing	κ Cassiopeiae	Cas		B1Ia
 17874			Eri	64.3501	G8III
 110003	Ancha	θ Aquarii	Aqr	57.4713	G8III-IV
 69427	Kang	κ Virginis	Vir	78.125	K3III
@@ -633,13 +633,13 @@
 51233		β Leonis Minoris	LMi	47.1921	G8III-IV
 81126		σ Herculis	Her	96.5251	B9Vvar
 112447	Suudalnujum	ξ Pegasi	Peg	16.2973	F7V
-113246		δ Piscis Austrini	PsA	47.259	G8III
+113246	Alqata	δ Piscis Austrini	PsA	47.259	G8III
 16228			Cam	595.2381	B9Ia
 20635	Alkalbain III	κ¹ Tauri	Tau	47.1921	A7IV-V
 82080	Circitores	ε Ursae Minoris	UMi	93.1966	G5IIIvar
 101093	Al Kidr	θ Cephei	Cep	41.841	A7III
 105858		γ Pavonis	Pav	9.2618	F6V
-13254		16 Persei	Per	37.0233	F2III
+13254	Tobo	16 Persei	Per	37.0233	F2III
 17651		τ⁶ Eridani	Eri	17.6274	F3/F5V
 38518			Pup	507.6142	B0.5Ib
 78918		θ Lupi	Lup	127.0648	B2.5Vn
@@ -678,7 +678,7 @@
 62896			Cen	45.5581	A4IV
 70692		5 Ursae Minoris	UMi	110.011	K4III
 107418	Castula	ν Cephei	Cep		A2Iavar
-5434		φ Andromedae	And	219.7802	B7III
+5434	Junnanmen	φ Andromedae	And	219.7802	B7III
 8198	Torcular	ο Piscium	Psc	85.6898	K0III
 15510	82 G. Eri		Eri	6.0434	G8V
 16611		τ⁵ Eridani	Eri	89.9281	B9V
@@ -686,7 +686,7 @@
 22783		α Camelopardalis	Cam		O9.5Ia SB:
 44066	Acubens	α Cancri	Cnc	57.7367	A5m
 86170			Sco	50.8388	G8/K0III/IV
-88267		95 Herculis	Her	127.8772	G5
+88267	Bodu	95 Herculis	Her	127.8772	G5
 108917	Kurhah	ξ Cephei	Cep	29.5946	Am
 4906		ε Piscium	Psc	55.7414	K0III
 12828	Al Kaff al Jidhmah IV	μ Ceti	Cet	25.7732	F1III-IV
@@ -697,16 +697,16 @@
 74911		μ Lupi	Lup	102.8807	B8V
 95294	Arkab Posterior	β² Sagittarii	Sgr	41.1353	F2III
 102532	Al Salib	γ² Delphini	Del	38.7297	K1IV
-115830		θ Piscium	Psc	45.5373	K1III
+115830	Alribq	θ Piscium	Psc	45.5373	K1III
 20711	Alkalbain V	υ Tauri	Tau	47.1476	A8Vn
 47193			Dra	304.878	K3III
 51172		α Antliae	Ant	112.2334	K4III
 85423		45 Ophiuchi	Oph	34.2114	F3III
 99655		33 Cygni	Cyg	48.8281	A3IV-Vn
 105515		ι Capricorni	Cap	60.3136	G8III
-109410		π² Pegasi	Peg	80.6452	F5III
+109410	Neichu	π² Pegasi	Peg	80.6452	F5III
 114131		θ Gruis	Gru	40.4367	F5me...
-16852		10 Tauri	Tau	13.9626	F9V
+16852	Psalterium	10 Tauri	Tau	13.9626	F9V
 24845		λ Leporis	Lep	261.0966	B0.5IV
 52154			Vel	257.732	G2II
 57936		β Hydrae	Hya	94.9668	Ap Si
@@ -714,13 +714,13 @@
 80894		φ Ophiuchi	Oph	74.6826	G8/K0III
 109139		ι Aquarii	Aqr	53.7057	B8V
 111188	Fum al Hui	β Piscis Austrini	PsA	43.7828	A1V
-116631		ι Andromedae	And	153.1394	B8V
+116631	Rasalnaqa	ι Andromedae	And	153.1394	B8V
 4577		α Sculptoris	Scl	238.0952	B7IIIp
 11484	Al Kaff al Jidhmah II	ξ² Ceti	Cet	59.2066	B9III
 17531	Taygeta	19 Tauri	Tau	125.4705	B6V
 17797			Eri	50.7357	A+...
-20648		δ³ Tauri	Tau	45.5373	A2IV
-28404		π Aurigae	Aur	230.4147	M3IIvar
+20648	Kleeia	δ³ Tauri	Tau	45.5373	A2IV
+28404	Gasha	π Aurigae	Aur	230.4147	M3IIvar
 42799	Minazal II	η Hydrae	Hya	179.8561	B3V...
 53417		54 Leonis	Leo	87.9507	A1
 56647		υ Leonis	Leo	55.6483	G9III
@@ -752,7 +752,7 @@
 89826		κ Lyrae	Lyr	77.1605	K2IIIvar
 0	Alula Australis	ξ Ursae Majoris	UMa	10.4167	G0 Ve
 2912		π Andromedae	And	183.4862	B5V
-3031		ε Andromedae	And	50.226	G5III...
+3031	Anunitu	ε Andromedae	And	50.226	G5III...
 5542	Marfak	θ Cassiopeiae	Cas	40.95	A7Vvar
 27100		δ Doradus	Dor	45.8716	A7V
 31125		ξ¹ Canis Majoris	CMa	423.7288	B1III
@@ -777,11 +777,11 @@
 85822	Yildun	δ Ursae Minoris	UMi	52.7704	A1Vn
 90098		ξ Pavonis	Pav	143.6782	M1III SB
 94713		θ Lyrae	Lyr	255.102	K0II
-107380		ι Piscis Austrini	PsA	62.6174	B9.5V
+107380	Baijiu	ι Piscis Austrini	PsA	62.6174	B9.5V
 2484		β¹ Tucanae	Tuc	41.4079	B9V
 3405		η Phoenicis	Phe	75.5287	A0IV
 10324	Al Kaff al Jidhmah I	ξ¹ Ceti	Cet	117.5088	G8II:
-16335		σ Persei	Per	110.2536	K3III
+16335	Almabid	σ Persei	Per	110.2536	K3III
 19038		37 Tauri	Tau	57.3723	K0III
 22701		ω Eridani	Eri	72.0461	A9IV
 24327		κ Leporis	Lep	223.2143	B7V
@@ -794,7 +794,7 @@
 29807	Kurud II	κ Columbae	Col	55.9597	G8II
 35415		τ Canis Majoris	CMa	917.4312	O9Ib
 53773			Vel	60.1685	A3IV
-88886		102 Herculis	Her	280.8989	B2IV
+88886	Ramus	102 Herculis	Her	280.8989	B2IV
 98412		θ¹ Sagittarii	Sgr	158.9825	B2.5IV
 64238		θ Virginis	Vir	96.8054	A1V
 99255	Al Aghnam I	κ Cephei	Cep	96.5251	B9III
@@ -803,17 +803,17 @@
 8837		ψ Phoenicis	Phe	104.8218	M4III SB
 17884			Cam	243.9024	M1III
 26176	Heka	φ¹ Orionis	Ori	333.3333	B0IV...
-27913		χ¹ Orionis	Ori	8.6633	G0V
+27913	Sipazianna	χ¹ Orionis	Ori	8.6633	G0V
 30419		ε Monocerotis	Mon	37.4953	A5IV
 39311			CMi	77.8816	K2III
-49637		31 Leonis	Leo	90.5797	K4III
+49637	Yunu	31 Leonis	Leo	90.5797	K4III
 73620		110 Virginis	Vir	59.9161	K0III
 82673		ι Ophiuchi	Oph	75.188	B8V
 84893	Aggia	ξ Ophiuchi	Oph	17.3551	F2/F3V
 96757	Sham	α Sagittae	Sge	130.3781	G0II
 96837		β Sagittae	Sge	134.7709	G8II
 105319		θ Indi	Ind	30.2847	A5V
-4463		η Andromedae	And	70.4225	G8III-IV
+4463	Kui	η Andromedae	And	70.4225	G8III-IV
 38070		ο Puppis	Pup	434.7826	B1IV:nne
 39906		16 Puppis	Pup	142.6534	B5V
 93015		κ Pavonis	Pav	153.3742	F5Ib-II:
@@ -833,10 +833,10 @@
 34981		27 Canis Majoris	CMa	531.9149	B3III
 40326			Pup	91.4913	K1II/III
 53954		60 Leonis	Leo	38.8651	A1m
-72571		58 Hydrae	Hya	101.5228	K3III
+72571	Solitaire	58 Hydrae	Hya	101.5228	K3III
 77257		λ Serpentis	Ser	12.1242	G0Vvar
 88290		68 Ophiuchi	Oph	89.6861	A2Vn
-110538		β Lacertae	Lac	52.1105	G9III
+110538	Alsamaka	β Lacertae	Lac	52.1105	G9III
 115623	Alkarab	υ Pegasi	Peg	52.2466	F8IV
 17593		π Eridani	Eri	147.4926	M1III
 19849	Keid	ο² Eridani	Eri	4.9845	K1V
@@ -874,7 +874,7 @@
 44901	Alhaud I	15 Ursae Majoris	UMa	28.8184	Am
 54682	Al Sharasif	β Crateris	Crt	104.2753	A1V
 59173			Cen	134.4086	B2IIIne
-80582		ε Normae	Nor	162.6016	B4V
+80582	Yaqana	ε Normae	Nor	162.6016	B4V
 112948		γ Piscis Austrini	PsA	66.0502	A0III
 12843		τ¹ Eridani	Eri	14.2207	F5/F6V
 15549			Ari	166.3894	K2II-III
@@ -888,7 +888,7 @@
 57803			Cen	132.8021	K4III
 71284		σ Boötis	Boo	15.8328	F3Vwvar
 73165		16 Librae	Lib	26.9034	F0V
-104858		δ Equulei	Equ	18.4877	F5V+...
+104858	Tepennekhet	δ Equulei	Equ	18.4877	F5V+...
 109111		λ Gruis	Gru	74.239	M0III
 3504		ο Cassiopeiae	Cas	215.5172	B5III
 18744		γ Reticuli	Ret	143.8849	M4III
@@ -953,7 +953,7 @@
 85365			Oph	30.0752	F3V
 87072		3 Sagittarii	Sgr	302.1148	F7II
 102589		λ Cygni	Cyg	235.8491	B6IV
-114570		7 Andromedae	And	24.5881	F0V
+114570	Honores	7 Andromedae	And	24.5881	F0V
 24727		16 Aurigae	Aur	71.2251	K3III...
 31416		ξ² Canis Majoris	CMa	135.318	A0III
 46776	Ukdah II	τ² Hydrae	Hya	158.7302	A3V
@@ -965,7 +965,7 @@
 98162	Terebellum II	59 Sagittarii	Sgr	255.102	K3III
 114144		55 Pegasi	Peg	100.8065	M2III
 115919		70 Pegasi	Peg	53.6193	G8III
-301		2 Ceti	Cet	83.4725	B9IVn
+301	Hydor	2 Ceti	Cet	83.4725	B9IVn
 16281			Cam	769.2308	A0Ia SB:
 23595		γ¹ Caeli	Cae	55.5864	K2III
 33694			Cam	56.338	K4III
@@ -991,7 +991,7 @@
 80473		ρ Ophiuchi	Oph	110.742	B2V
 86614	Dziban	ψ¹ Draconis	Dra	22.8363	F5IV-V
 92818		113 Herculis	Her	144.7178	G4III+...
-94005		δ Coronae Austrini	CrA	54.7345	K1III
+94005	Qedty	δ Coronae Austrini	CrA	54.7345	K1III
 97886		13 Vulpeculae	Vul	102.5641	B9.5III
 26237	Mizan Batil I	42 Orionis	Ori	271.0027	B2III...
 48374			Vel	323.6246	G5Ib
@@ -1041,7 +1041,7 @@
 63007		λ Crux	Cru	117.6471	B4Vn
 80628		υ Ophiuchi	Oph	40.95	A3m
 88175		ζ Serpentis	Ser	23.5516	F3V
-90982		θ Coronae Austrini	CrA	170.9402	G5III
+90982	Bie	θ Coronae Austrini	CrA	170.9402	G5III
 92946	Alya	θ¹ Serpentis	Ser	47.4158	A5V
 13914	Al Butain III	ε Arietis	Ari	101.9368	A2Vs
 37648		1 Puppis	Pup	236.9668	K5III
@@ -1058,7 +1058,7 @@
 118131		ψ Pegasi	Peg	145.9854	M3III
 18216		τ⁸ Eridani	Eri	115.6069	B5V
 22845	Al Taj IV	π¹ Orionis	Ori	35.6633	A0V
-28716		χ² Orionis	Ori	552.4862	B2Iavar
+28716	Siguai	χ² Orionis	Ori	552.4862	B2Iavar
 67234			Cen	80.5153	G8/K0III
 76669		ζ¹ Coronae Borealis	CrB	145.1379	B7V+...
 76829			Lup	17.4368	F5IV-V
@@ -1091,14 +1091,14 @@
 61740		χ Virginis	Vir	90.009	K2III
 62012			Cen	58.4454	K0III
 76705		ψ¹ Lupi	Lup	67.3401	G8/K0III
-88567		γ¹ Sagittarii	Sgr	266.6667	G0Ib/II
+88567	Dhanusaragra	γ¹ Sagittarii	Sgr	266.6667	G0Ib/II
 89678			Sgr	233.6449	K3III
 90135		ζ Scuti	Sct	63.3714	K0III
 98543		15 Vulpeculae	Vul	72.4638	A4III
 5742		φ Piscium	Psc	136.7989	K0III...
 16244		34 Persei	Per	165.2893	B3V
 19811		52 Persei	Per	291.5452	G5II comp
-21683		σ² Tauri	Tau	47.6872	A5Vn
+21683	Fuer	σ² Tauri	Tau	47.6872	A5Vn
 28910		θ Leporis	Lep	52.9661	A0V
 40167	Tegmine	ζ² Cancri	Cnc	25.0815	G0V
 45075	Alhaud II	τ Ursae Majoris	UMa	38.7297	Am
@@ -1115,7 +1115,7 @@
 47310			Hya	90.5797	K3III
 49029		π Leonis	Leo	124.533	M2III
 52098		37 Leonis Minoris	LMi	177.305	G0II
-66006		74 Virginis	Vir	122.549	M3III
+66006	Apamvatsa	74 Virginis	Vir	122.549	M3III
 66234		24 Canum Venaticorum	CVn	55.2792	A5V
 80047		δ¹ Apodis	Aps	233.6449	M5III
 96683		φ Cygni	Cyg	81.6327	G8III-IV...
@@ -1144,7 +1144,7 @@
 16245		κ Reticuli	Ret	21.6826	F5IV-V
 22667	Al Kumm I	ο¹ Orionis	Ori	199.6008	M3Sv
 23693		ζ Doradus	Dor	11.6455	F7V
-25737		31 Orionis	Ori	155.7632	K5III
+25737	Tenggala	31 Orionis	Ori	155.7632	K5III
 25984		χ Aurigae	Aur		B5Iab
 45902		θ Pyxidis	Pyx	154.0832	M0III
 46026		λ Pyxidis	Pyx	58.8928	G8III
@@ -1152,7 +1152,7 @@
 63945			Cen	119.6172	B5V
 68191			Cen	64.2674	K4III
 97938	Libertas	ξ Aquilae	Aql	56.2746	K0III
-105140		ε Microscopii	Mic	55.8659	A0V
+105140	Aerostaticus	ε Microscopii	Mic	55.8659	A0V
 114375		89 Aquarii	Aqr	154.5595	A3IV:
 6692		ψ Cassiopeiae	Cas	59.8086	K0III
 25044		22 Orionis	Ori	284.9003	B2IV-V
@@ -1188,7 +1188,7 @@
 64924		61 Virginis	Vir	8.5551	G5V
 69191			Cen	55.9284	G8III
 77661		ρ Serpentis	Ser	114.9425	K5III
-88116		4 Sagittarii	Sgr	127.3885	B9V
+88116	Tianyue	4 Sagittarii	Sgr	127.3885	B9V
 93542		ζ Coronae Austrini	CrA	59.2066	A0Vn
 96052		8 Cygni	Cyg	263.8522	B3IV
 103632		59 Cygni	Cyg	434.7826	B1ne
@@ -1237,7 +1237,7 @@
 101027		ρ Capricorni	Cap	30.2663	F3V
 112519			Cep	96.0615	K3III
 122		θ Octantis	Oct	66.5779	K2III
-4147		20 Ceti	Cet	179.8561	M0III
+4147	Tianhun	20 Ceti	Cet	179.8561	M0III
 9977		58 Andromedae	And	58.6854	A5IV-V
 17587			Cam	303.9514	A3V...
 21029			Tau	43.1965	A6IV
@@ -1280,7 +1280,7 @@
 45493	Alhaud III	18 Ursae Majoris	UMa	35.8423	A5V
 45811		27 Hydrae	Hya	68.2128	F5V+...
 52502			Car	150.8296	B5Vn
-61394		23 Comae Berenices	Com	95.057	A0IV
+61394	Phyllon Kissinou	23 Comae Berenices	Com	95.057	A0IV
 64022		41 Comae Berenices	Com	101.626	K5III
 69112		4 Ursae Minoris	UMi	140.056	K3III
 69879			Boo	71.582	K1III
@@ -1313,7 +1313,7 @@
 50799			Vel	62.5	K1IIIvar
 51459		36 Ursae Majoris	UMa	12.7796	F8V
 60710			Cen	137.3626	B3Vn
-66458		25 Canum Venaticorum	CVn	60.9013	A7III
+66458	Jordanus	25 Canum Venaticorum	CVn	60.9013	A7III
 69226		12 Boötis	Boo	37.4251	F9IVw
 78554		π Serpentis	Ser	54.8847	A3V
 80179		σ Serpentis	Ser	27.2702	F0V
@@ -1335,7 +1335,7 @@
 40945			Pup	308.642	K2/K3III
 42726			Vel	148.5884	B3IV
 63724		ξ¹ Centauri	Cen	67.6133	A0V
-73695		44 Boötis	Boo	12.5078	G2V + G2V
+73695	Quadrans	44 Boötis	Boo	12.5078	G2V + G2V
 74449			Lup	154.5595	B3IV
 80704		30 Herculis	Her	108.5776	M6III:var
 83574			Sco		B2Iab
@@ -1344,7 +1344,7 @@
 93174		ε Coronae Austrini	CrA	30.1841	F3IV/V
 7007		μ Piscium	Psc	93.1966	K4III
 10340		60 Andromedae	And	162.6016	K4III
-10644		δ Trianguli	Tri	10.784	G0V
+10644	Deltoton	δ Trianguli	Tri	10.784	G0V
 15457		κ¹ Ceti	Cet	9.1399	G5Vvar
 19740		47 Tauri	Tau	101.7294	G5III
 26777		126 Tauri	Tau	194.9318	B3IV...
@@ -1463,7 +1463,7 @@
 101101		69 Aquilae	Aql	61.2745	K2III
 101692		70 Aquilae	Aql	398.4064	K5II
 111310		ν Tucanae	Tuc	88.968	M4III
-113186		ρ Pegasi	Peg	95.6938	A1V
+113186	Leidian	ρ Pegasi	Peg	95.6938	A1V
 9061		56 Ceti	Cet	108.2251	K3III
 28574		3 Monocerotis	Mon	240.3846	B5III
 28816		17 Leporis	Lep	278.5515	Ap shell
@@ -1507,7 +1507,7 @@
 102571			Cyg	136.4256	K3IIIvar
 114939		χ Aquarii	Aqr	187.9699	M3III
 117073		78 Pegasi	Peg	68.7758	K0III
-10280		6 Trianguli	Tri	89.1266	F5V comp SB
+10280	Triminus	6 Trianguli	Tri	89.1266	F5V comp SB
 13905		24 Persei	Per	112.8668	K2III
 33357			Pup	263.8522	M1III
 35727			CMa	147.4926	B5II/III
@@ -1543,7 +1543,7 @@
 11918		ω Fornacis	For	148.368	B9V
 15648		32 Persei	Per	46.1681	A3V
 20877		75 Tauri	Tau	57.241	K2IIIvar
-24822		109 Tauri	Tau	75.815	G8III
+24822	Gigir	109 Tauri	Tau	75.815	G8III
 27949		ξ Aurigae	Aur	73.046	A2V
 67494		89 Virginis	Vir	74.9064	K0III
 78180			Dra	33.5796	F0IV
@@ -1612,7 +1612,7 @@
 95372		2 Cygni	Cyg	258.3979	B3IV
 98842			Sgr	89.1266	K1III/IV
 109289		υ Piscis Austrini	PsA	130.039	K4III
-113288			Lac	490.1961	K5Ibvar
+113288	Tengshe		Lac	490.1961	K5Ibvar
 115115		ψ³ Aquarii	Aqr	80.1925	A0V
 19018			Cam	625.0	F0II
 25278		111 Tauri	Tau	14.3864	F8V SB

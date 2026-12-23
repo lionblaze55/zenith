@@ -15,8 +15,13 @@ internal class Textures(private val gl: Gl, private val platform: SkyPlatform) {
 
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "zenith-pictures").apply { isDaemon = true } }
 
-    /** Runs slow decoding off the GL thread, one job at a time. The upload has to come back to it. */
-    fun inBackground(job: () -> Unit) = worker.execute { runCatching(job) }
+    /**
+     * Runs a slow [job] off the GL thread, one at a time, and hands [done] the result, or null if
+     * it failed. That's still on the background thread; uploading has to come back to the GL thread.
+     */
+    fun <T : Any> inBackground(what: String, job: () -> T, done: (T?) -> Unit) = worker.execute {
+        done(runCatching(job).onFailure { platform.note(what, it) }.getOrNull())
+    }
 
     /** Decodes and uploads a picture from the assets. [repeatS]: it wraps around sideways, like a globe's map. */
     fun load(path: String, repeatS: Boolean, mipmaps: Boolean): Int = upload(platform.decodeImage(path), repeatS, mipmaps)
@@ -57,6 +62,7 @@ internal class DetailMaps(private val gl: Gl, private val platform: SkyPlatform,
 
     private val loaded = HashMap<Body, Map>()
     private val loading = HashSet<Body>()
+    private val failed = HashSet<Body>()
     /** Finished decoding; null if it failed. Filled in the background. */
     private val decoded = ConcurrentLinkedQueue<Pair<Body, DecodedImage?>>()
 
@@ -68,8 +74,10 @@ internal class DetailMaps(private val gl: Gl, private val platform: SkyPlatform,
         if (body !in BODIES || textures.maxSize < 4096) return null
         if (wanted) {
             loaded[body]?.lastWanted = System.nanoTime()
-            if (body !in loaded && loading.add(body)) textures.inBackground {
-                decoded += body to runCatching { platform.decodeImage("textures/hd/${body.texture}.jpg") }.getOrNull()
+            if (body !in loaded && body !in failed && loading.add(body)) {
+                textures.inBackground("large map of ${body.label}", { platform.decodeImage("textures/hd/${body.texture}.jpg") }) {
+                    decoded += body to it
+                }
             }
         }
         return loaded[body]
@@ -80,7 +88,8 @@ internal class DetailMaps(private val gl: Gl, private val platform: SkyPlatform,
         while (true) {
             val (body, img) = decoded.poll() ?: break
             loading -= body
-            if (img != null) loaded[body] = Map(textures.upload(img, repeatS = true, mipmaps = true))
+            if (img == null) failed += body
+            else loaded[body] = Map(textures.upload(img, repeatS = true, mipmaps = true))
         }
         loaded.entries.removeAll { (_, map) ->
             val stale = System.nanoTime() - map.lastWanted > 20_000_000_000L

@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.Brightness3
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
@@ -46,7 +47,10 @@ import io.github.lionblaze55.zenith.update.AppUpdater
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, onLocation: () -> Unit, onAbout: () -> Unit, onHelp: () -> Unit) {
+fun SettingsPage(
+    store: SettingsStore, sky: SkyController,
+    onClose: () -> Unit, onLocation: () -> Unit, onAbout: () -> Unit, onHelp: () -> Unit, onReport: () -> Unit,
+) {
     val ctx = LocalContext.current
     val s = store.value
     val scope = rememberCoroutineScope()
@@ -60,24 +64,39 @@ fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, 
             SectionLabel("Location")
             SettingRow(sky.place.name.ifEmpty { "Not set" },
                 when {
-                    s.autoLocation && s.lastPlace != null -> "From your phone · ${"%.2f".format(sky.place.lat)}°, ${"%.2f".format(sky.place.lon)}°"
+                    s.autoLocation && s.lastPlace != null -> "From your phone · " + "%.2f°, %.2f°".format(sky.place.lat, sky.place.lon)
                     !s.autoLocation && s.manualPlace != null -> "Chosen by hand"
                     else -> "Guessed from your time zone. Tap to set it"
                 },
                 Icons.Rounded.LocationOn, onClick = onLocation)
 
             SectionLabel("Viewing")
-            SwitchRow("Night vision", "Red sky and controls, to keep your eyes adjusted to the dark", s.look.nightMode, Icons.Rounded.Brightness3) { v -> store.updateLook { it.copy(nightMode = v) } }
-            if (sky.canPoint) SwitchRow("Start by pointing", "Follow the phone's movement when Zenith opens", s.startPointing, Icons.Rounded.Explore) { v -> store.update { it.copy(startPointing = v) } }
-            SwitchRow("Keep the screen on", "While Zenith is open", s.keepScreenOn, Icons.Rounded.LightMode) { v -> store.update { it.copy(keepScreenOn = v) } }
-            SwitchRow("Battery saver", "Draws at half the frame rate", s.batterySaver, Icons.Rounded.BatterySaver) { v -> store.update { it.copy(batterySaver = v) } }
-            SliderRow("Label size", s.look.labelScale, 0.8f..1.4f, "${(s.look.labelScale * 100).toInt()}%") { v -> store.updateLook { it.copy(labelScale = v) } }
+            SwitchRow(
+                "Night vision", "Red sky and controls, to keep your eyes adjusted to the dark", s.look.nightMode,
+                Icons.Rounded.Brightness3,
+            ) { v -> store.updateLook { it.copy(nightMode = v) } }
+            if (sky.canPoint) SwitchRow(
+                "Start by pointing", "Follow the phone's movement when Zenith opens", s.startPointing, Icons.Rounded.Explore,
+            ) { v -> store.update { it.copy(startPointing = v) } }
+            SwitchRow("Keep the screen on", "While Zenith is open", s.keepScreenOn, Icons.Rounded.LightMode) { v ->
+                store.update { it.copy(keepScreenOn = v) }
+            }
+            SwitchRow("Battery saver", "Draws at half the frame rate", s.batterySaver, Icons.Rounded.BatterySaver) { v ->
+                store.update { it.copy(batterySaver = v) }
+            }
+            SliderRow("Label size", s.look.labelScale, 0.8f..1.4f, Format.percent(s.look.labelScale)) { v ->
+                store.updateLook { it.copy(labelScale = v) }
+            }
 
             SectionLabel("App updates")
-            SwitchRow("Check when the app opens", "At most every 6 hours, from GitHub releases", s.checkUpdates, Icons.Rounded.SystemUpdate) { v -> store.update { it.copy(checkUpdates = v) } }
+            SwitchRow(
+                "Check when the app opens", "At most every 6 hours, from GitHub releases", s.checkUpdates,
+                Icons.Rounded.SystemUpdate,
+            ) { v -> store.update { it.copy(checkUpdates = v) } }
             val last = remember(tick) { AppUpdater.lastChecked(ctx) }
             SettingRow(if (checking) "Checking…" else "Check for updates now",
-                "You have ${AppUpdater.installedVersion(ctx)}" + if (last > 0) " · last checked ${DateUtils.getRelativeTimeSpanString(last)}" else "",
+                "You have ${AppUpdater.installedVersion(ctx)}" +
+                    if (last > 0) " · last checked ${DateUtils.getRelativeTimeSpanString(last)}" else "",
                 Icons.Rounded.Download, onClick = {
                     if (checking) return@SettingRow
                     checking = true
@@ -98,13 +117,26 @@ fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, 
                     ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
                 })
             }
-            SettingRow("All releases and changelog", "github.com/${AppUpdater.REPO}/releases", onClick = { open("https://github.com/${AppUpdater.REPO}/releases") })
+            SettingRow(
+                "All releases and changelog", "github.com/${AppUpdater.REPO}/releases",
+                onClick = { open("https://github.com/${AppUpdater.REPO}/releases") },
+            )
 
             SectionLabel("About")
             SettingRow("Gestures and tips", "How to get around the sky", Icons.Rounded.TouchApp, onClick = onHelp)
-            SettingRow("Zenith ${AppUpdater.installedVersion(ctx)}", "Free and open source (GPL-3.0). Works offline; no accounts, no tracking.", Icons.Rounded.Info, onClick = onAbout)
-            SettingRow("Website and guide", "lionblaze55.github.io/zenith", Icons.Rounded.Language, onClick = { open("https://lionblaze55.github.io/zenith/") })
-            SettingRow("Support on Ko-fi", "ko-fi.com/lionblaze55", Icons.Rounded.Favorite, onClick = { open("https://ko-fi.com/lionblaze55") })
+            SettingRow(
+                "Zenith ${AppUpdater.installedVersion(ctx)}",
+                "Free and open source (GPL-3.0). Works offline; no accounts, no tracking.", Icons.Rounded.Info, onClick = onAbout,
+            )
+            SettingRow("Report a problem", "Copies the details that help with fixing it", Icons.Rounded.BugReport, onClick = onReport)
+            SettingRow(
+                "Website and guide", "lionblaze55.github.io/zenith", Icons.Rounded.Language,
+                onClick = { open("https://lionblaze55.github.io/zenith/") },
+            )
+            SettingRow(
+                "Support on Ko-fi", "ko-fi.com/lionblaze55", Icons.Rounded.Favorite,
+                onClick = { open("https://ko-fi.com/lionblaze55") },
+            )
             Spacer(Modifier.navigationBarsPadding().height(32.dp))
         }
     }

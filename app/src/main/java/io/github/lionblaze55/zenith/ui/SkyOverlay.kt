@@ -79,7 +79,10 @@ fun TopBar(sky: SkyController, location: PhoneLocation, onPlace: () -> Unit, onT
         Notice(!sky.clock.isLive, Modifier) { TimeControls(sky, onTime, onChange) }
         val centred = Modifier.align(Alignment.CenterHorizontally)
         Notice(sky.camera.following && sky.selection != null, centred) {
-            Pill("Following ${sky.selection?.let { sky.objects.name(it) } ?: ""}  ✕", Icons.Rounded.GpsFixed, accent = true, onClick = { sky.camera.letGo() })
+            Pill(
+                "Following ${sky.selection?.let { sky.objects.name(it) } ?: ""}  ✕", Icons.Rounded.GpsFixed, accent = true,
+                onClick = { sky.camera.letGo() },
+            )
         }
         var dismissed by remember { mutableStateOf(false) }
         Notice(sky.readout.compassOff && !dismissed && !sky.aligning, centred) {
@@ -90,7 +93,9 @@ fun TopBar(sky: SkyController, location: PhoneLocation, onPlace: () -> Unit, onT
 
 @Composable
 private fun Notice(visible: Boolean, modifier: Modifier, content: @Composable () -> Unit) =
-    AnimatedVisibility(visible, modifier, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
+    AnimatedVisibility(
+        visible, modifier, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f),
+    ) {
         Box(Modifier.padding(top = 8.dp)) { content() }
     }
 
@@ -100,7 +105,10 @@ private fun Heading(r: Readout) {
     val p = LocalPalette.current
     Glass(shape = CircleShape) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(SkyObjects.compass(r.heading), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = p.text)
+            Text(
+                SkyObjects.compass(r.heading), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = p.text,
+            )
             Spacer(Modifier.width(6.dp))
             Text("${Format.degrees(r.heading)} · ${Format.degrees(abs(r.altitude))}${if (r.altitude < -0.5) "↓" else "↑"}",
                 style = MaterialTheme.typography.labelMedium, color = p.textDim)
@@ -119,7 +127,10 @@ private fun TimeControls(sky: SkyController, onTime: () -> Unit, onChange: () ->
             Modifier.weight(1f, fill = false), accent = true, onClick = onTime)
         if (sky.clock.rate != 1.0) {
             val stopped = sky.clock.rate == 0.0
-            RoundButton(if (stopped) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (stopped) "Run time" else "Stop time", size = 42.dp) {
+            RoundButton(
+                if (stopped) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (stopped) "Run time" else "Stop time",
+                size = 42.dp,
+            ) {
                 sky.clock.runAt(if (stopped) 1.0 else 0.0); onChange()
             }
         }
@@ -150,7 +161,10 @@ fun PointingRing(sky: SkyController, modifier: Modifier) {
 
 /** The round buttons that float above the bottom bar or the object card. */
 @Composable
-fun FloatingButtons(sky: SkyController, store: SettingsStore, onSearch: () -> Unit, onTime: () -> Unit, onLayers: () -> Unit, onChange: () -> Unit) {
+fun FloatingButtons(
+    sky: SkyController, store: SettingsStore, onSearch: () -> Unit, onTime: () -> Unit, onLayers: () -> Unit,
+    onChange: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (sky.selection != null) {
             // The object card covers the bottom bar, so its main buttons stay within reach here.
@@ -159,20 +173,34 @@ fun FloatingButtons(sky: SkyController, store: SettingsStore, onSearch: () -> Un
             RoundButton(Icons.Rounded.Layers, "Layers", size = 46.dp, onClick = onLayers)
         } else {
             val night = store.value.look.nightMode
-            RoundButton(Icons.Rounded.RemoveRedEye, if (night) "Turn night vision off" else "Turn night vision on", active = night, size = 46.dp) {
+            RoundButton(
+                Icons.Rounded.RemoveRedEye, if (night) "Turn night vision off" else "Turn night vision on", active = night,
+                size = 46.dp,
+            ) {
                 store.updateLook { it.copy(nightMode = !night) }
             }
-            if (sky.pointing && !sky.aligning) Pill("Line up", Icons.Rounded.SwapHoriz, accent = sky.aligned, onClick = { sky.startAligning() })
+            if (sky.pointing && !sky.aligning) Pill(
+                "Line up", Icons.Rounded.SwapHoriz, accent = sky.aligned, onClick = { sky.startAligning() },
+            )
         }
         Spacer(Modifier.weight(1f))
         // Back to the natural zoom, from zoomed in or from the wide fisheye view.
-        AnimatedVisibility(sky.camera.zoomedAway, enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut() + scaleOut(targetScale = 0.85f)) {
-            RoundButton(if (sky.camera.fov > sky.camera.defaultFov) Icons.Rounded.ZoomInMap else Icons.Rounded.ZoomOutMap, "Reset zoom", size = 46.dp) {
+        AnimatedVisibility(
+            sky.camera.zoomedAway, enter = fadeIn() + scaleIn(initialScale = 0.85f),
+            exit = fadeOut() + scaleOut(targetScale = 0.85f),
+        ) {
+            RoundButton(
+                if (sky.camera.fov > sky.camera.defaultFov) Icons.Rounded.ZoomInMap else Icons.Rounded.ZoomOutMap, "Reset zoom",
+                size = 46.dp,
+            ) {
                 sky.camera.resetZoom(); onChange()
             }
         }
         if (sky.canPoint) {
-            RoundButton(Icons.Rounded.Explore, if (sky.pointing) "Stop pointing" else "Point at the sky", active = sky.pointing, size = 54.dp) {
+            RoundButton(
+                Icons.Rounded.Explore, if (sky.pointing) "Stop pointing" else "Point at the sky", active = sky.pointing,
+                size = 54.dp,
+            ) {
                 sky.switchPointing(!sky.pointing); onChange()
             }
         }
@@ -200,7 +228,10 @@ fun AlignBar(sky: SkyController) {
 }
 
 @Composable
-fun BottomBar(onSearch: () -> Unit, onTonight: () -> Unit, onTime: () -> Unit, onLayers: () -> Unit, onSettings: () -> Unit, timeActive: Boolean) {
+fun BottomBar(
+    onSearch: () -> Unit, onTonight: () -> Unit, onTime: () -> Unit, onLayers: () -> Unit, onSettings: () -> Unit,
+    timeActive: Boolean,
+) {
     Glass(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 14.dp), RoundedCornerShape(30.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             BarItem(Icons.Rounded.Search, "Search", onClick = onSearch)

@@ -3,8 +3,8 @@
  */
 package io.github.lionblaze55.zenith.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -14,14 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -47,19 +48,15 @@ fun Welcome(canPoint: Boolean, onLocation: () -> Unit, onSkip: () -> Unit) {
                 Text("Welcome to Zenith", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    (if (canPoint) "Hold your phone up to the sky and Zenith shows you what you're looking at. " else "Drag to look around and pinch to zoom. ") +
+                    (if (canPoint) "Hold your phone up to the sky and Zenith shows you what you're looking at. "
+                    else "Drag to look around and pinch to zoom. ") +
                         "To show your sky, it needs to know roughly where you are. Your location never leaves your phone.",
                     style = MaterialTheme.typography.bodyMedium, color = p.textDim,
                 )
                 Spacer(Modifier.height(20.dp))
-                Box(Modifier.fillMaxWidth().clip(CircleShape).background(p.accent).clickable(onClick = onLocation).padding(vertical = 15.dp),
-                    contentAlignment = Alignment.Center) {
-                    Text("Use my location", style = MaterialTheme.typography.titleSmall, color = p.onAccent)
-                }
+                WideButton("Use my location", main = true, onClick = onLocation)
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().clip(CircleShape).clickable(onClick = onSkip).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                    Text("Choose a place instead", style = MaterialTheme.typography.titleSmall, color = p.text)
-                }
+                WideButton("Choose a place instead", onClick = onSkip)
             }
         }
     }
@@ -69,11 +66,11 @@ fun Welcome(canPoint: Boolean, onLocation: () -> Unit, onSkip: () -> Unit) {
 @Composable
 fun ZenithMark(modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    androidx.compose.foundation.Canvas(modifier) {
+    Canvas(modifier) {
         val c = center
         val r = size.minDimension / 2
-        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(p.accent.copy(alpha = 0.35f), p.accent.copy(alpha = 0f)), c, r), r, c)
-        val star = androidx.compose.ui.graphics.Path().apply {
+        drawCircle(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.35f), p.accent.copy(alpha = 0f)), c, r), r, c)
+        val star = Path().apply {
             val long = r * 0.92f; val short = r * 0.16f
             moveTo(c.x, c.y - long)
             quadraticTo(c.x + short * 0.35f, c.y - short * 0.35f, c.x + long, c.y)
@@ -83,6 +80,6 @@ fun ZenithMark(modifier: Modifier = Modifier) {
             close()
         }
         drawPath(star, p.accent)
-        drawCircle(androidx.compose.ui.graphics.Color.White.copy(alpha = if (p === NightPalette) 0f else 0.9f), r * 0.1f, c)
+        drawCircle(Color.White.copy(alpha = if (p === NightPalette) 0f else 0.9f), r * 0.1f, c)
     }
 }

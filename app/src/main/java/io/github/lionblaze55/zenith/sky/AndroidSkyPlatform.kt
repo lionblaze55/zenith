@@ -14,6 +14,7 @@ import io.github.lionblaze55.zenith.render.AlphaBitmap
 import io.github.lionblaze55.zenith.render.DecodedImage
 import io.github.lionblaze55.zenith.render.LabelStyle
 import io.github.lionblaze55.zenith.render.SkyPlatform
+import io.github.lionblaze55.zenith.report.BugReport
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -23,6 +24,8 @@ class AndroidSkyPlatform(private val assets: AssetManager) : SkyPlatform {
     private val faces = HashMap<Int, Typeface>()
 
     override fun open(path: String): InputStream = assets.open(path)
+
+    override fun note(what: String, error: Throwable) = BugReport.note(what, error)
 
     override fun decodeImage(path: String): DecodedImage {
         val opts = BitmapFactory.Options().apply {

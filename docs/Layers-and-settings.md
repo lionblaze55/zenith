@@ -47,4 +47,5 @@ Sliders under the tiles:
 - **Battery saver**: draws half as often. Handy on long sessions or older phones.
 - **Label size**: bigger or smaller names on the sky.
 - **Gestures and tips**: how to get around, on one page.
+- **Report a problem**: details about your phone and any recent crash, to copy into a bug report.
 - **App updates**: see [Releasing](Releasing.md#the-built-in-updater).

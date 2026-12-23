@@ -22,8 +22,8 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.Hub
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Landscape
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Restore
@@ -37,14 +37,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.data.SettingsStore
 import io.github.lionblaze55.zenith.render.Layers
 import io.github.lionblaze55.zenith.render.Look
 import kotlin.math.min
+
+/** A tile that turns one layer on or off. */
+private class Tile(val label: String, val icon: ImageVector, val isOn: (Layers) -> Boolean, val flip: Layers.() -> Layers)
+
+private val TILES = listOf(
+    Tile("Lines", Icons.Rounded.Hub, Layers::constellationLines) { copy(constellationLines = !constellationLines) },
+    Tile("Artwork", Icons.Rounded.Brush, Layers::constellationArt) { copy(constellationArt = !constellationArt) },
+    Tile("Names", Icons.Rounded.Title, Layers::constellationNames) { copy(constellationNames = !constellationNames) },
+    Tile("Star names", Icons.Rounded.AutoAwesome, Layers::starNames) { copy(starNames = !starNames) },
+    Tile("Planets", Icons.Rounded.Public, Layers::planets) { copy(planets = !planets) },
+    Tile("Deep sky", Icons.Rounded.Grain, Layers::deepSky) { copy(deepSky = !deepSky) },
+    Tile("Milky Way", Icons.Rounded.BubbleChart, Layers::milkyWay) { copy(milkyWay = !milkyWay) },
+    Tile("Ground", Icons.Rounded.Landscape, Layers::ground) { copy(ground = !ground) },
+    Tile("Compass", Icons.Rounded.Explore, Layers::compass) { copy(compass = !compass) },
+    Tile("Atmosphere", Icons.Rounded.Air, Layers::atmosphere) { copy(atmosphere = !atmosphere) },
+    Tile("Boundaries", Icons.Rounded.CropFree, Layers::boundaries) { copy(boundaries = !boundaries) },
+    Tile("RA/Dec grid", Icons.Rounded.Language, Layers::equatorialGrid) { copy(equatorialGrid = !equatorialGrid) },
+    Tile("Alt/Az grid", Icons.Rounded.GridOn, Layers::horizonGrid) { copy(horizonGrid = !horizonGrid) },
+    Tile("Ecliptic", Icons.Rounded.Timeline, Layers::ecliptic) { copy(ecliptic = !ecliptic) },
+    Tile("Refraction", Icons.Rounded.Waves, Layers::refraction) { copy(refraction = !refraction) },
+)
 
 @Composable
 fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
@@ -53,42 +74,42 @@ fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
     val k = s.look
     BottomSheet(visible, onDismiss, dim = 0.1f) {
         Text("Sky layers", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
-        Column(Modifier.heightIn(max = min(520, (LocalConfiguration.current.screenHeightDp * 0.62f).toInt()).dp).verticalScroll(rememberScrollState())) {
-            val tiles: List<Triple<String, ImageVector, Pair<Boolean, (Layers) -> Layers>>> = listOf(
-                Triple("Lines", Icons.Rounded.Hub, l.constellationLines to { x: Layers -> x.copy(constellationLines = !x.constellationLines) }),
-                Triple("Artwork", Icons.Rounded.Brush, l.constellationArt to { x: Layers -> x.copy(constellationArt = !x.constellationArt) }),
-                Triple("Names", Icons.Rounded.Title, l.constellationNames to { x: Layers -> x.copy(constellationNames = !x.constellationNames) }),
-                Triple("Star names", Icons.Rounded.AutoAwesome, l.starNames to { x: Layers -> x.copy(starNames = !x.starNames) }),
-                Triple("Planets", Icons.Rounded.Public, l.planets to { x: Layers -> x.copy(planets = !x.planets) }),
-                Triple("Deep sky", Icons.Rounded.Grain, l.deepSky to { x: Layers -> x.copy(deepSky = !x.deepSky) }),
-                Triple("Milky Way", Icons.Rounded.BubbleChart, l.milkyWay to { x: Layers -> x.copy(milkyWay = !x.milkyWay) }),
-                Triple("Ground", Icons.Rounded.Landscape, l.ground to { x: Layers -> x.copy(ground = !x.ground) }),
-                Triple("Compass", Icons.Rounded.Explore, l.compass to { x: Layers -> x.copy(compass = !x.compass) }),
-                Triple("Atmosphere", Icons.Rounded.Air, l.atmosphere to { x: Layers -> x.copy(atmosphere = !x.atmosphere) }),
-                Triple("Boundaries", Icons.Rounded.CropFree, l.boundaries to { x: Layers -> x.copy(boundaries = !x.boundaries) }),
-                Triple("RA/Dec grid", Icons.Rounded.Language, l.equatorialGrid to { x: Layers -> x.copy(equatorialGrid = !x.equatorialGrid) }),
-                Triple("Alt/Az grid", Icons.Rounded.GridOn, l.horizonGrid to { x: Layers -> x.copy(horizonGrid = !x.horizonGrid) }),
-                Triple("Ecliptic", Icons.Rounded.Timeline, l.ecliptic to { x: Layers -> x.copy(ecliptic = !x.ecliptic) }),
-                Triple("Refraction", Icons.Rounded.Waves, l.refraction to { x: Layers -> x.copy(refraction = !x.refraction) }),
-            )
-            tiles.chunked(3).forEach { row ->
+        val height = min(520, (LocalConfiguration.current.screenHeightDp * 0.62f).toInt()).dp
+        Column(Modifier.heightIn(max = height).verticalScroll(rememberScrollState())) {
+            TILES.chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (label, icon, state) -> ToggleTile(label, icon, state.first, Modifier.weight(1f)) { store.updateLayers(state.second) } }
+                    row.forEach { t ->
+                        ToggleTile(t.label, t.icon, t.isOn(l), Modifier.weight(1f)) { store.updateLayers { t.flip(it) } }
+                    }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             SectionLabel("Look")
-            SwitchRow("Night vision", "Turns everything red to keep your eyes dark-adapted", k.nightMode, Icons.Rounded.RemoveRedEye) { v -> store.updateLook { it.copy(nightMode = v) } }
-            SliderRow("Star brightness", k.starBrightness, 0.5f..1.6f, "${(k.starBrightness * 100).toInt()}%") { v -> store.updateLook { it.copy(starBrightness = v) } }
-            SliderRow("Milky Way", k.milkyWay, 0f..2f, "${(k.milkyWay * 100).toInt()}%") { v -> store.updateLook { it.copy(milkyWay = v) } }
-            SliderRow("Artwork", k.artOpacity, 0f..1f, "${(k.artOpacity * 100).toInt()}%") { v -> store.updateLook { it.copy(artOpacity = v) } }
-            SliderRow("Ground", k.groundOpacity, 0f..1f, if (k.groundOpacity < 0.05f) "See-through" else "${(k.groundOpacity * 100).toInt()}%") { v -> store.updateLook { it.copy(groundOpacity = v) } }
-            SliderRow("Light pollution", k.lightPollution, 0f..1f, pollutionLabel(k.lightPollution)) { v -> store.updateLook { it.copy(lightPollution = v) } }
-            SwitchRow("Star spikes", "Faint four-pointed rays on the brightest stars, like a telescope photo", k.spikes) { v -> store.updateLook { it.copy(spikes = v) } }
-            SwitchRow("Twinkling stars", "A gentle shimmer, strongest near the horizon. Uses a little more battery", k.twinkle) { v -> store.updateLook { it.copy(twinkle = v) } }
+            SwitchRow("Night vision", "Turns everything red to keep your eyes dark-adapted", k.nightMode, Icons.Rounded.RemoveRedEye) { v ->
+                store.updateLook { it.copy(nightMode = v) }
+            }
+            SliderRow("Star brightness", k.starBrightness, 0.5f..1.6f, Format.percent(k.starBrightness)) { v ->
+                store.updateLook { it.copy(starBrightness = v) }
+            }
+            SliderRow("Milky Way", k.milkyWay, 0f..2f, Format.percent(k.milkyWay)) { v -> store.updateLook { it.copy(milkyWay = v) } }
+            SliderRow("Artwork", k.artOpacity, 0f..1f, Format.percent(k.artOpacity)) { v ->
+                store.updateLook { it.copy(artOpacity = v) }
+            }
+            val ground = if (k.groundOpacity < 0.05f) "See-through" else Format.percent(k.groundOpacity)
+            SliderRow("Ground", k.groundOpacity, 0f..1f, ground) { v -> store.updateLook { it.copy(groundOpacity = v) } }
+            SliderRow("Light pollution", k.lightPollution, 0f..1f, pollutionLabel(k.lightPollution)) { v ->
+                store.updateLook { it.copy(lightPollution = v) }
+            }
+            SwitchRow("Star spikes", "Faint four-pointed rays on the brightest stars, like a telescope photo", k.spikes) { v ->
+                store.updateLook { it.copy(spikes = v) }
+            }
+            SwitchRow("Twinkling stars", "A gentle shimmer, strongest near the horizon. Uses a little more battery", k.twinkle) { v ->
+                store.updateLook { it.copy(twinkle = v) }
+            }
             // Two taps, so a stray one doesn't undo your choices. Night vision and label size stay.
             var sure by remember(visible) { mutableStateOf(false) }
-            SettingRow(if (sure) "Tap again to reset" else "Reset layers and look", "Back to how Zenith came", Icons.Rounded.Restore, onClick = {
+            val reset = if (sure) "Tap again to reset" else "Reset layers and look"
+            SettingRow(reset, "Back to how Zenith came", Icons.Rounded.Restore, onClick = {
                 if (sure) {
                     store.updateLayers { Layers() }
                     store.updateLook { Look(nightMode = it.nightMode, labelScale = it.labelScale) }

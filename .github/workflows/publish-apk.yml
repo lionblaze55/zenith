@@ -1,8 +1,8 @@
 # Publishes a signed APK that was pushed to the apk-drop branch (by tools/drop-release.sh) as a
 # GitHub release, then rebuilds the website so its download buttons point at it.
 #
-# The branch holds this workflow and release/: the APK, its version and the main commit it was
-# built from. It's replaced (force-pushed) on every drop, so it never grows. See docs/Releasing.md.
+# It only runs on that branch, which holds a copy of this file and release/: the APK, its version
+# and the main commit it was built from. It's replaced (force-pushed) on every drop, so it never grows. See docs/Releasing.md.
 name: Publish APK
 
 on:
@@ -21,7 +21,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 

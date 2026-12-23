@@ -216,7 +216,9 @@ class SkyCamera(
     }
 
     /** A short turn towards a fixed point while zooming in on it. */
-    private class Glide(val fromAz: Double, val fromAlt: Double, val toAz: Double, val toAlt: Double, val fromFov: Double, val toFov: Double) { var t = 0.0 }
+    private class Glide(
+        val fromAz: Double, val fromAlt: Double, val toAz: Double, val toAlt: Double, val fromFov: Double, val toFov: Double,
+    ) { var t = 0.0 }
 
     /** Turns to a point on the sky and zooms in [factor] times. */
     fun zoomInOn(direction: Vec3, factor: Double) {
@@ -248,7 +250,9 @@ class SkyCamera(
         // (If it's being followed already, it still is: a pinch part way keeps it centred.)
         hold(); glide = null; zoom = null
         target = to
-        val distance = angleBetween(Camera.forward(view), withOffset(direction).let { (az, alt) -> Camera.forward(Camera.lookAt(az, alt)) }) * RAD
+        val distance = angleBetween(
+            Camera.forward(view), withOffset(direction).let { (az, alt) -> Camera.forward(Camera.lookAt(az, alt)) },
+        ) * RAD
         // Far off screen: pull back while turning, so you see where you're going.
         val offScreen = distance > fov * 0.45
         val cruise = if (offScreen) max(fov, min(100.0, distance * 1.2 + 25.0)) else fov
@@ -384,7 +388,8 @@ class SkyCamera(
         // The dive: speeds up (cubic) for the first 40%, then brakes (cubic) into the target. The
         // two halves meet at the same speed, so there's no jolt; top speed is 3x the average.
         private const val PEAK = 0.4
-        private fun dive(u: Double) = if (u < PEAK) PEAK * (u / PEAK).pow(3) else PEAK + (1 - PEAK) * (1 - (1 - (u - PEAK) / (1 - PEAK)).pow(3))
+        private fun dive(u: Double) =
+            if (u < PEAK) PEAK * (u / PEAK).pow(3) else PEAK + (1 - PEAK) * (1 - (1 - (u - PEAK) / (1 - PEAK)).pow(3))
         private fun diveSpeed(u: Double) = if (u < PEAK) 3 * (u / PEAK).pow(2) else 3 * (1 - (u - PEAK) / (1 - PEAK)).pow(2)
     }
 }

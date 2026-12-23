@@ -157,7 +157,10 @@ internal class LabelPass(
             val c = f.proj.camera(b.dir)
             val p = f.proj.screenOfCamera(c) ?: continue
             val radius = max(b.radiusDeg * DEG * f.proj.pxPerRadianAt(c), (if (planet) 3.0 else 6.5) * f.density)
-            place(f, "body:${b.body.name}", p.x, p.y + radius + 14 * f.density, Align.CENTRE, if (selected) SELECTED else PLANET.withAlpha(PLANET.a * fade))
+            place(
+                f, "body:${b.body.name}", p.x, p.y + radius + 14 * f.density, Align.CENTRE,
+                if (selected) SELECTED else PLANET.withAlpha(PLANET.a * fade),
+            )
         }
     }
 
@@ -167,7 +170,10 @@ internal class LabelPass(
         if (!main && f.fov > 120) return@forEachIndexed
         val az = i * 45 * DEG
         val p = f.proj.screenOfHorizon(Vec3(sin(az), cos(az), 0.012)) ?: return@forEachIndexed
-        place(f, "card:$name", p.x, p.y - 4 * f.density, Align.ABOVE, if (i == 0) NORTH else COMPASS_POINT.withAlpha(if (main) 0.92f else 0.55f), force = true)
+        place(
+            f, "card:$name", p.x, p.y - 4 * f.density, Align.ABOVE,
+            if (i == 0) NORTH else COMPASS_POINT.withAlpha(if (main) 0.92f else 0.55f), force = true,
+        )
     }
 
     /** Only the major constellations when zoomed out. */
@@ -177,13 +183,19 @@ internal class LabelPass(
             val selected = c.abbr == f.selectedConstellation
             if (!selected && (c.rank > maxRank || hidden(f, c.label))) continue
             val p = f.proj.screen(c.label) ?: continue
-            place(f, "con:${c.abbr}", p.x, p.y, Align.CENTRE, if (selected) SELECTED else CONSTELLATION.withAlpha(CONSTELLATION.a * fade), force = selected)
+            place(
+                f, "con:${c.abbr}", p.x, p.y, Align.CENTRE,
+                if (selected) SELECTED else CONSTELLATION.withAlpha(CONSTELLATION.a * fade), force = selected,
+            )
         }
     }
 
     /** Star names, brightest first, more as you zoom in. */
     private fun stars(f: Frame, fade: Float) {
-        val limit = min(f.starLimit - 1.0, 1.6 + 2.4 * log10((120.0 / f.fov).coerceAtLeast(1.0)) + 1.2 * ln((60.0 / f.fov).coerceAtLeast(1.0)))
+        val limit = min(
+            f.starLimit - 1.0,
+            1.6 + 2.4 * log10((120.0 / f.fov).coerceAtLeast(1.0)) + 1.2 * ln((60.0 / f.fov).coerceAtLeast(1.0)),
+        )
         for ((i, _) in catalog.namedStars) {
             val brighter = limit - catalog.stars.mag[i]
             if (brighter < 0 || vertices.size > 48 * 200) break
@@ -192,7 +204,10 @@ internal class LabelPass(
             val p = f.proj.screen(dir) ?: continue
             if (!f.proj.onScreen(p) || hidden(f, dir)) continue
             val gap = (6.0 + 1.6 * brighter.coerceAtMost(3.0)) * f.density
-            place(f, "star:$i", p.x + gap, p.y, Align.LEFT, STAR.withAlpha((0.55 + 0.35 * (brighter / 2).coerceAtMost(1.0)).toFloat() * fade))
+            place(
+                f, "star:$i", p.x + gap, p.y, Align.LEFT,
+                STAR.withAlpha((0.55 + 0.35 * (brighter / 2).coerceAtMost(1.0)).toFloat() * fade),
+            )
         }
     }
 

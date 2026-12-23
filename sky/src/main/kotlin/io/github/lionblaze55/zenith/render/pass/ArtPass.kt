@@ -18,26 +18,34 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.acos
 
 
-internal class ArtPass(private val paint: Painter, private val textures: Textures, private val catalog: SkyCatalog, private val platform: SkyPlatform) {
+internal class ArtPass(
+    private val paint: Painter, private val textures: Textures, private val catalog: SkyCatalog,
+    private val platform: SkyPlatform,
+) {
     private val program = Program(paint.gl, ART_VS, ART_FS)
-    /** Texture of each page of drawings, 0 until it's loaded. */
+    /** Texture of each page of drawings, 0 until it's loaded (or if it can't be). */
     private val pages = IntArray(catalog.artPages)
-    private val decoded = ConcurrentLinkedQueue<Pair<Int, ByteArray>>()
+    /** Finished decoding; null if it failed. Filled in the background. */
+    private val decoded = ConcurrentLinkedQueue<Pair<Int, ByteArray?>>()
+    private var waitingFor = pages.size
     /** First vertex and count of each drawing in [mesh]. */
     private val ranges = ArrayList<IntArray>()
     private val mesh = Mesh(paint.gl, intArrayOf(3, 2), vertices())
 
-    val loading get() = pages.any { it == 0 }
+    val loading get() = waitingFor > 0
 
     init {
         // Decoded in the background, so opening the app isn't held up by them.
-        for (i in pages.indices) textures.inBackground { decoded += i to grey("constellation_art/page$i.jpg") }
+        for (i in pages.indices) {
+            textures.inBackground("constellation drawings, page $i", { grey("constellation_art/page$i.jpg") }) { decoded += i to it }
+        }
     }
 
     /** Uploads at most one decoded page per call. Call once per frame on the GL thread. */
     fun update() {
         val (i, bytes) = decoded.poll() ?: return
-        pages[i] = textures.uploadGrey(bytes, catalog.artPageSize, catalog.artPageSize, mipmaps = true)
+        waitingFor--
+        if (bytes != null) pages[i] = textures.uploadGrey(bytes, catalog.artPageSize, catalog.artPageSize, mipmaps = true)
     }
 
     /** A grey picture as one byte per pixel. */

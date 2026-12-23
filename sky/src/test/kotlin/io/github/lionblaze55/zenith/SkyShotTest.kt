@@ -34,7 +34,7 @@ class SkyShotTest {
         val ctx = DesktopContext(w, h)
         val platform = DesktopPlatform()
         val catalog = SkyCatalog.load { platform.open(it) }
-        catalog.starInfo.size
+        catalog.readNames()
         val r = SkyRenderer(DesktopGl(), platform, catalog, density)
         r.init()
         r.resize(w, h)
@@ -49,16 +49,22 @@ class SkyShotTest {
         val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
         shot("orion", FrameInput(Camera.lookAt(165.0, 38.0), 85.0, orion, newYork, Layers(), Look()))
         // Star colours, and Jupiter's large map at high zoom.
-        shot("orion-stars", FrameInput(Camera.lookAt(170.0, 35.0), 32.0, orion, newYork, Layers(constellationArt = false, constellationLines = false), Look()))
+        val onlyStars = Layers(constellationArt = false, constellationLines = false)
+        shot("orion-stars", FrameInput(Camera.lookAt(170.0, 35.0), 32.0, orion, newYork, onlyStars, Look()))
         run {
             val jup = Ephemeris.of(Body.JUPITER, Time.jdUt(orion), newYork)
             val (jaz, jalt) = Camera.azAlt(Frames.worldMatrix(Time.jdUt(orion), newYork.lat, newYork.lon) * jup.dir)
-            shot("jupiter-zoom", FrameInput(Camera.lookAt(jaz, jalt), jup.radiusDeg * 2 / 0.42, orion, newYork, Layers(), Look(), SkyObject.Planet(Body.JUPITER)))
+            val close = jup.radiusDeg * 2 / 0.42
+            val jupiter = SkyObject.Planet(Body.JUPITER)
+            shot("jupiter-zoom", FrameInput(Camera.lookAt(jaz, jalt), close, orion, newYork, Layers(), Look(), jupiter))
         }
         shot("orion-selected", FrameInput(Camera.lookAt(165.0, 38.0), 60.0, orion, newYork, Layers(), Look(),
             SkyObject.ConstellationObj("Ori")))
         val summer = Instant.parse("2026-07-18T05:00:00Z").toEpochMilli()
-        shot("milkyway", FrameInput(Camera.lookAt(185.0, 28.0), 110.0, summer, arizona, Layers(constellationArt = false), Look(lightPollution = 0f)))
+        shot(
+            "milkyway",
+            FrameInput(Camera.lookAt(185.0, 28.0), 110.0, summer, arizona, Layers(constellationArt = false), Look(lightPollution = 0f)),
+        )
         shot("milkyway-zenith", FrameInput(Camera.lookAt(180.0, 89.0), 140.0, summer, arizona, Layers(), Look(lightPollution = 0f)))
 
         // An evening with a young Moon low in the west.
@@ -93,7 +99,10 @@ class SkyShotTest {
         val r = SkyRenderer(DesktopGl(), platform, catalog, 2f)
         r.init(); r.resize(bw, bh)
         val out = File(System.getProperty("zenith.assets")!!).resolve("../../screens/resources").canonicalFile.apply { mkdirs() }
-        fun scene(name: String, t: Long, az: Double, alt: Double, fov: Double, selection: String = "", night: Boolean = false, obs: Observer = newYork) {
+        fun scene(
+            name: String, t: Long, az: Double, alt: Double, fov: Double, selection: String = "", night: Boolean = false,
+            obs: Observer = newYork,
+        ) {
             val sel = when {
                 selection.startsWith("con:") -> SkyObject.ConstellationObj(selection.drop(4))
                 selection.startsWith("planet:") -> SkyObject.Planet(Body.valueOf(selection.drop(7)))
@@ -104,7 +113,8 @@ class SkyShotTest {
             repeat(6) { r.draw(input) }
             ImageIO.write(ctx.read(), "png", File(out, "scene-$name.png"))
             File(out, "scene-$name.json").writeText(
-                "{\"epochMs\":$t,\"lat\":${obs.lat},\"lon\":${obs.lon},\"az\":$az,\"alt\":$alt,\"fov\":$fov,\"selection\":\"$selection\",\"night\":$night}")
+                """{"epochMs":$t,"lat":${obs.lat},"lon":${obs.lon},"az":$az,"alt":$alt,"fov":$fov,""" +
+                    """"selection":"$selection","night":$night}""")
             println("backdrop $name")
         }
         val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
@@ -125,7 +135,8 @@ class SkyShotTest {
             val i = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
             val objs = io.github.lionblaze55.zenith.objects.SkyObjects(catalog)
             val fov = Framing.starFrameFov(objs.starPhysics(i).radius, 0.2)
-            val (az, alt) = Camera.azAlt(Frames.refract(Frames.worldMatrix(Time.jdUt(orion), newYork.lat, newYork.lon) * catalog.stars.dir(i)))
+            val world = Frames.worldMatrix(Time.jdUt(orion), newYork.lat, newYork.lon)
+            val (az, alt) = Camera.azAlt(Frames.refract(world * catalog.stars.dir(i)))
             // Aim a little below the star so it sits in the clear sky above the card.
             val offsetDeg = fov * 0.24
             scene("star", orion, az, alt - offsetDeg, fov, "star:Betelgeuse")
@@ -140,23 +151,33 @@ class SkyShotTest {
             val ctx = DesktopContext(w, h)
             val platform = DesktopPlatform()
             val catalog = SkyCatalog.load { platform.open(it) }
-            catalog.starInfo.size
+            catalog.readNames()
             val r = SkyRenderer(DesktopGl(), platform, catalog, 2f)
             r.init(); r.resize(w, h)
             repeat(6) { r.draw(input) }
             val img = ctx.read()
             val writer = ImageIO.getImageWritersByFormatName("jpg").next()
-            val params = writer.defaultWriteParam.apply { compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT; compressionQuality = 0.86f }
+            val params = writer.defaultWriteParam.apply {
+                compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT
+                compressionQuality = 0.86f
+            }
             javax.imageio.stream.FileImageOutputStream(File(site, name)).use { out ->
                 writer.output = out; writer.write(null, javax.imageio.IIOImage(img, null, null), params)
             }
             println("site picture $name")
         }
-        val bare = Layers(constellationLines = false, constellationArt = false, constellationNames = false, starNames = false, deepSky = false, planets = false, compass = false)
+        val bare = Layers(
+            constellationLines = false, constellationArt = false, constellationNames = false, starNames = false, deepSky = false,
+            planets = false, compass = false,
+        )
         val summer = Instant.parse("2026-07-18T05:00:00Z").toEpochMilli()
-        wide("hero.jpg", 2400, 1200, FrameInput(Camera.lookAt(170.0, 24.0), 62.0, summer, arizona, bare, Look(lightPollution = 0f, milkyWay = 1.15f, groundOpacity = 1f)))
+        val dark = Look(lightPollution = 0f, milkyWay = 1.15f, groundOpacity = 1f)
+        wide("hero.jpg", 2400, 1200, FrameInput(Camera.lookAt(170.0, 24.0), 62.0, summer, arizona, bare, dark))
         val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
-        wide("band.jpg", 2400, 1000, FrameInput(Camera.lookAt(150.0, 38.0), 56.0, orion, newYork, Layers(deepSky = false), Look(artOpacity = 0.65f)))
+        wide(
+            "band.jpg", 2400, 1000,
+            FrameInput(Camera.lookAt(150.0, 38.0), 56.0, orion, newYork, Layers(deepSky = false), Look(artOpacity = 0.65f)),
+        )
     }
 
     /** Zooming into a star until its surface fills the view, a dive in progress, and Saturn framed. */
@@ -183,7 +204,10 @@ class SkyShotTest {
             val rad = objects.starPhysics(i).radius
             val frame = Framing.starFrameFov(rad, Framing.starFrameFraction(rad))
             val fovs = if (name == "Betelgeuse") listOf(0.1, frame, frame / 5) else listOf(frame)
-            for (f in fovs) shot("${name.lowercase()}-${"%.4f".format(f)}", FrameInput(Camera.lookAt(az, alt), f, t, newYork, Layers(), Look(), SkyObject.Star(i), 0.6))
+            for (f in fovs) shot(
+                "${name.lowercase()}-${"%.4f".format(f)}",
+                FrameInput(Camera.lookAt(az, alt), f, t, newYork, Layers(), Look(), SkyObject.Star(i), 0.6),
+            )
         }
         val bi = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
         val (baz, balt) = Camera.azAlt(Frames.refract(world * catalog.stars.dir(bi)))
@@ -193,7 +217,10 @@ class SkyShotTest {
         for (b in listOf(Body.SATURN, Body.JUPITER, Body.MARS, Body.MOON, Body.SUN)) {
             val st = Ephemeris.of(b, Time.jdUt(t), newYork)
             val (pz, pa) = Camera.azAlt(Frames.refract(world * st.dir))
-            shot(b.name.lowercase(), FrameInput(Camera.lookAt(pz, pa), Framing.bodyFrameFov(st), t, newYork, Layers(ground = false), Look(), SkyObject.Planet(b), 0.6))
+            val view = Camera.lookAt(pz, pa)
+            val body = SkyObject.Planet(b)
+            shot(b.name.lowercase(),
+                FrameInput(view, Framing.bodyFrameFov(st), t, newYork, Layers(ground = false), Look(), body, 0.6))
         }
     }
 

@@ -49,6 +49,7 @@ WIKI = [
     ("Sky-data", "Sky data"),
     ("Building-and-testing", "Building and testing"),
     ("Releasing", "Releasing"),
+    ("Keeping-up-to-date", "Keeping up to date"),
     ("Credits", "Credits"),
 ]
 

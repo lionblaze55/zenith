@@ -73,16 +73,18 @@ data class StarPhysics(
             return hot + (cool - hot) * (sub / 10).coerceIn(0.0, 1.0)
         }
 
-        fun classOf(spectral: String): StarClass {
+        /** The class a spectral type like "M2Ib" gives, or null if it doesn't say. */
+        fun classOf(spectral: String): StarClass? {
             val s = spectral.trim()
             if (s.startsWith("D")) return StarClass.WHITE_DWARF
             val rest = s.drop(1).dropWhile { it.isDigit() || it == '.' || it == ' ' || it == '-' || it == '/' }
             return when {
-                rest.startsWith("Ia") || rest.startsWith("Ib") || rest.startsWith("I") && !rest.startsWith("II") && !rest.startsWith("IV") -> StarClass.SUPERGIANT
                 rest.startsWith("III") -> StarClass.GIANT
                 rest.startsWith("II") -> StarClass.BRIGHT_GIANT
                 rest.startsWith("IV") -> StarClass.SUBGIANT
-                else -> StarClass.MAIN_SEQUENCE
+                rest.startsWith("I") -> StarClass.SUPERGIANT   // Ia, Ib, Iab
+                rest.startsWith("V") -> StarClass.MAIN_SEQUENCE
+                else -> null
             }
         }
 
@@ -109,7 +111,7 @@ data class StarPhysics(
          * distance in parsecs (null if unknown) and spectral type.
          */
         fun fromCatalog(mag: Double, bv: Double, distancePc: Double?, spectral: String, seed: Int): StarPhysics {
-            val cls = classOf(spectral)
+            val cls = classOf(spectral) ?: StarClass.MAIN_SEQUENCE
             // Colour and spectral type both measure temperature; where we have both, use their
         // geometric mean (a single B-V can be thrown off by dust or variability).
         val tBv = if (!bv.isNaN()) temperatureFromBv(bv) else null
@@ -125,7 +127,7 @@ data class StarPhysics(
         }
             val measured = distancePc != null && distancePc > 0 && distancePc < 20000
             val lum = if (measured) {
-                val absMag = mag + 5 - 5 * log10(distancePc!!)
+                val absMag = mag + 5 - 5 * log10(distancePc)
                 val mbol = absMag + bolometricCorrection(t)
                 10.0.pow(-0.4 * (mbol - SUN_MBOL))
             } else typicalLuminosity(cls, t)

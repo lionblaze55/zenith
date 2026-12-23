@@ -11,6 +11,18 @@ import io.github.lionblaze55.zenith.render.DecodedImage
 import io.github.lionblaze55.zenith.render.Gl
 import io.github.lionblaze55.zenith.render.LabelStyle
 import io.github.lionblaze55.zenith.render.SkyPlatform
+import java.awt.Font
+import java.awt.RenderingHints
+import java.awt.font.TextAttribute
+import java.awt.image.BufferedImage
+import java.io.File
+import java.io.InputStream
+import java.nio.Buffer
+import java.nio.ByteBuffer
+import java.nio.FloatBuffer
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.imageio.ImageIO
+import kotlin.math.ceil
 import org.lwjgl.BufferUtils
 import org.lwjgl.PointerBuffer
 import org.lwjgl.egl.EGL
@@ -26,17 +38,6 @@ import org.lwjgl.egl.EGL12.EGL_OPENGL_ES_API
 import org.lwjgl.egl.EGL12.eglBindAPI
 import org.lwjgl.opengles.GLES
 import org.lwjgl.opengles.GLES30.*
-import java.awt.Font
-import java.awt.RenderingHints
-import java.awt.font.TextAttribute
-import java.awt.image.BufferedImage
-import java.io.File
-import java.io.InputStream
-import java.nio.Buffer
-import java.nio.ByteBuffer
-import java.nio.FloatBuffer
-import javax.imageio.ImageIO
-import kotlin.math.ceil
 
 /** An offscreen OpenGL ES 3 context of [width] x [height] pixels. */
 class DesktopContext(val width: Int, val height: Int) {
@@ -147,10 +148,14 @@ class DesktopGl : Gl {
 }
 
 /** Assets from app/src/main/assets, images through ImageIO, text through Java2D. */
-class DesktopPlatform(private val assets: File = File(System.getProperty("zenith.assets") ?: "../app/src/main/assets")) : SkyPlatform {
+open class DesktopPlatform(private val assets: File = File(System.getProperty("zenith.assets") ?: "../app/src/main/assets")) : SkyPlatform {
     private val inter: Font = Font.createFont(Font.TRUETYPE_FONT, File(assets, "fonts/Inter.ttf"))
 
     override fun open(path: String): InputStream = File(assets, path).inputStream()
+
+    /** What [note] was told. */
+    val notes = CopyOnWriteArrayList<String>()
+    override fun note(what: String, error: Throwable) { notes += what }
 
     override fun decodeImage(path: String): DecodedImage {
         val img = ImageIO.read(File(assets, path)) ?: error("can't decode $path")

@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.Body
@@ -45,12 +46,12 @@ import io.github.lionblaze55.zenith.objects.Tonight
 import io.github.lionblaze55.zenith.objects.TonightReport
 import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.sky.SkyController
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> Unit) {
@@ -78,7 +79,8 @@ fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> 
                 val tw = r.twilight
                 Text(
                     when {
-                        tw.astroDusk != null && tw.astroDawn != null -> "Fully dark from ${Format.timeJd(ctx, tw.astroDusk)} to ${Format.timeJd(ctx, tw.astroDawn)}"
+                        tw.astroDusk != null && tw.astroDawn != null ->
+                            "Fully dark from ${Format.timeJd(ctx, tw.astroDusk)} to ${Format.timeJd(ctx, tw.astroDawn)}"
                         tw.sunset == null -> "The Sun doesn't set tonight"
                         else -> "Twilight lasts all night: it never gets fully dark"
                     },
@@ -126,7 +128,8 @@ fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> 
                             Text(pl.body.label, style = MaterialTheme.typography.titleMedium)
                             val v = pl.visible
                             Text(
-                                if (v != null) "Visible ${Format.timeJd(ctx, v.first)} – ${Format.timeJd(ctx, v.second)} · best ${Format.degrees(pl.bestAlt)} up in the ${SkyObjects.compass(pl.bestAz)}"
+                                if (v != null) "Visible ${Format.timeJd(ctx, v.first)} – ${Format.timeJd(ctx, v.second)} · " +
+                                    "best ${Format.degrees(pl.bestAlt)} up in the ${SkyObjects.compass(pl.bestAz)}"
                                 else if (pl.magnitude >= 7) "Too faint to see without a telescope"
                                 else "Not well placed tonight",
                                 style = MaterialTheme.typography.bodySmall, color = if (v != null) p.good else p.textDim,
@@ -148,7 +151,10 @@ fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(s.name, style = MaterialTheme.typography.titleMedium)
-                                Text("Peaks ${fmt.format(s.peak)} · active ${fmt.format(s.start)} – ${fmt.format(s.end)}", style = MaterialTheme.typography.bodySmall, color = p.textDim)
+                                Text(
+                                    "Peaks ${fmt.format(s.peak)} · active ${fmt.format(s.start)} – ${fmt.format(s.end)}",
+                                    style = MaterialTheme.typography.bodySmall, color = p.textDim,
+                                )
                                 Text("From ${s.parent}", style = MaterialTheme.typography.bodySmall, color = p.textFaint)
                             }
                             Column(horizontalAlignment = Alignment.End) {
@@ -168,7 +174,10 @@ fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> 
 
 @Composable
 private fun Card(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    Glass(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp)).let { if (onClick != null) it.clickable(onClick = onClick) else it }) {
+    Glass(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(24.dp))
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it },
+    ) {
         Column(Modifier.padding(18.dp)) { content() }
     }
 }
@@ -208,6 +217,9 @@ private fun NightBar(r: TonightReport) {
             drawLine(col, Offset(8f, y), Offset(b * size.width, y), strokeWidth = 4f)
             drawLine(col, Offset(a * size.width, y), Offset(size.width - 8f, y), strokeWidth = 4f)
         }
-        drawRoundRect(p.stroke, size = Size(size.width, size.height), cornerRadius = CornerRadius(14f, 14f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f))
+        drawRoundRect(
+            p.stroke, size = Size(size.width, size.height), cornerRadius = CornerRadius(14f, 14f),
+            style = Stroke(2f),
+        )
     }
 }

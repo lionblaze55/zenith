@@ -52,15 +52,16 @@ sky/SkyController.kt  what's selected, pointing, and what gestures and buttons d
 sky/SkyCamera.kt    where you're looking, and every way that moves: drags, flings, pinches,
                     flights, following
 sky/SkyClock.kt     what time the sky shows
-data/Settings.kt    settings as one JSON object in SharedPreferences
+data/Settings.kt    every setting, saved as JSON in SharedPreferences
 data/Locator.kt     location without Play Services, Geocoder names, time-zone guess
+report/BugReport.kt what goes in a bug report, and writing down crashes
 update/AppUpdater.kt  the updater shared with Aquilo and Vigil
 ui/SkyScreen.kt     the main screen: the sky, and which page or panel is open
 ui/SkyOverlay.kt    the controls floating over the sky
 ui/SkyGestures.kt   what fingers do on the sky
 ui/PhoneLocation.kt asking for the location and keeping it fresh
 ui/                 the rest: ObjectCard, TimePanel, LayersSheet, the full pages (Search, Tonight,
-                    Settings, Location, Help, About), Welcome, UpdateDialog, Theme, Components
+                    Settings, Location, Help, About, Report a problem), Welcome, UpdateDialog, Theme, Components
 ```
 
 ## Coordinate frames
@@ -109,6 +110,23 @@ list in `SkyRenderer`.
 OpenGL keeps its settings from one draw to the next, so a pass must call `Painter.blend` itself
 just before it draws, and never count on what the last one left behind. `RendererTest` checks
 this.
+
+## When something fails
+
+- **The sky can't be drawn** (no OpenGL ES 3, a shader the driver won't compile, out of memory):
+  `SkySurfaceView` catches it on the GL thread and `SkyScreen` shows `ProblemScreen`.
+- **The star data can't be read**: `MainActivity` shows the same screen.
+- **One picture can't be read** (a drawing, a large map): the sky goes on without it, and it's
+  noted for the bug report.
+- **Anything else** crashes as usual, but `BugReport` writes down where first, and the next start
+  shows it before trying the sky again.
+
+Nothing is sent anywhere. The screen has a button to copy the details.
+
+## Adding a setting
+
+Add a property with a default to `AppSettings` (or `Layers` or `Look`) and a row for it in
+`SettingsPage` or `LayersSheet`. Saving and loading need nothing more.
 
 ## Zooming into a star
 

@@ -315,7 +315,10 @@ class SkyController(
         val centre = p.j2000At(p.width / 2.0, p.height / 2.0)
         val radius = (camera.fov * 0.06).coerceIn(0.3, 6.0) * DEG
         f.bodies.lastOrNull { angleBetween(it.dir, centre) < radius + it.radiusDeg * DEG && it.magnitude < f.limitMag + 1 }?.let {
-            return Readout.Centre(SkyObject.Planet(it.body), it.body.label, when (it.body) { Body.MOON -> "Moon"; Body.SUN -> "Star"; else -> "Planet" })
+            return Readout.Centre(
+                SkyObject.Planet(it.body), it.body.label,
+                when (it.body) { Body.MOON -> "Moon"; Body.SUN -> "Star"; else -> "Planet" },
+            )
         }
         for ((i, name) in catalog.namedStars) {
             if (catalog.stars.mag[i] > minOf(f.limitMag, 4.5)) break

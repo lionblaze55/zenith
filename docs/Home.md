@@ -23,4 +23,5 @@ works offline and doesn't need Google Play Services.
 - [Sky data](Sky-data.md): the catalogs and pictures, and how to rebuild them.
 - [Building and testing](Building-and-testing.md): building the APK, the tests, the screenshots.
 - [Releasing](Releasing.md): versions, signing, the built-in updater and this website.
+- [Keeping up to date](Keeping-up-to-date.md): monthly library updates and what to look after over the years.
 - [Credits](Credits.md): the data, pictures and fonts Zenith is built on, and their licenses.

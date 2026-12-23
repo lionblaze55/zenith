@@ -48,7 +48,9 @@ internal class StreakPass(private val paint: Painter, private val catalog: SkyCa
         val nx = dy / distance * halfWidth; val ny = dx / distance * halfWidth   // sideways, in y-up pixels
         val headX = x; val headY = f.height - y
         val tailX = f.width / 2.0 + dx * tail; val tailY = f.height / 2.0 - dy * tail
-        fun corner(px: Double, py: Double, a: Float) = vertices.add(px.toFloat(), py.toFloat(), colour[0] * a, colour[1] * a, colour[2] * a, a)
+        fun corner(px: Double, py: Double, a: Float) = vertices.add(
+            px.toFloat(), py.toFloat(), colour[0] * a, colour[1] * a, colour[2] * a, a,
+        )
         corner(headX + nx, headY + ny, alpha); corner(headX - nx, headY - ny, alpha); corner(tailX + nx, tailY + ny, 0f)
         corner(headX - nx, headY - ny, alpha); corner(tailX - nx, tailY - ny, 0f); corner(tailX + nx, tailY + ny, 0f)
         return true

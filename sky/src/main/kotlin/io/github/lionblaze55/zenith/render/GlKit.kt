@@ -89,7 +89,9 @@ class Mesh(private val gl: Gl, val layout: IntArray, data: FloatArray?, capacity
     fun update(vertices: FloatList) {
         val floats = vertices.size
         gl.bindBuffer(Gl.ARRAY_BUFFER, vbo)
-        val buf = staging?.takeIf { it.capacity() >= floats } ?: floatBuffer(FloatArray(max(floats * 3 / 2, capacity))).also { staging = it }
+        val buf = staging?.takeIf { it.capacity() >= floats } ?: floatBuffer(FloatArray(max(floats * 3 / 2, capacity))).also {
+            staging = it
+        }
         buf.clear(); buf.put(vertices.data, 0, floats); buf.flip()
         if (floats > capacity) {
             capacity = floats * 2
