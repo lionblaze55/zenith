@@ -40,9 +40,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -231,9 +233,9 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
         // on the selected day, for example).
         val t = MaterialTheme.typography
         fun TextStyle.plain() = copy(color = Color.Unspecified)
-        MaterialTheme(typography = t.copy(bodyLarge = t.bodyLarge.plain(), labelLarge = t.labelLarge.plain(), titleSmall = t.titleSmall.plain(),
+        CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) { MaterialTheme(typography = t.copy(bodyLarge = t.bodyLarge.plain(), labelLarge = t.labelLarge.plain(), titleSmall = t.titleSmall.plain(),
             titleMedium = t.titleMedium.plain(), bodyMedium = t.bodyMedium.plain(), labelMedium = t.labelMedium.plain())) {
             DateOrTimePicker(picking, sky) { picking = Picking.NOTHING; onChange() }
-        }
+        } }
     }
 }
