@@ -99,6 +99,9 @@ interface SkyPlatform {
 
     /** Draws [text] into a one-channel (coverage) bitmap. */
     fun rasterizeText(text: String, style: LabelStyle): AlphaBitmap
+
+    /** Something failed that the sky can do without, like one large map. May be called from any thread. */
+    fun note(what: String, error: Throwable)
 }
 
 class DecodedImage(val width: Int, val height: Int, val rgba: java.nio.ByteBuffer)

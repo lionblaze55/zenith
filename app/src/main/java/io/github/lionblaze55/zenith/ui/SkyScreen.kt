@@ -7,6 +7,7 @@
 package io.github.lionblaze55.zenith.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -47,13 +48,13 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.lionblaze55.zenith.ZenithApp
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Ephemeris
@@ -66,12 +67,13 @@ import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.FrameOutput
 import io.github.lionblaze55.zenith.render.Projector
 import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.report.BugReport
 import io.github.lionblaze55.zenith.sky.CameraFov
 import io.github.lionblaze55.zenith.sky.Orientation
 import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.sky.SkySurfaceView
 
-enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, HELP }
+enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, HELP, REPORT }
 enum class Panel { NONE, TIME, LAYERS }
 
 /**
@@ -100,7 +102,10 @@ fun SkyScreen(
     fun openLocation(from: Page) { locationFrom = from; page = Page.LOCATION }
 
     val sky = remember { SkyController(catalog, store, Orientation(ctx), scope, CameraFov.backCamera(ctx)).also(setup) }
-    val view = remember { SkySurfaceView(ctx, catalog, store.value.look.labelScale) { sky.lastFrame = it } }
+    var failure by remember { mutableStateOf<Throwable?>(null) }
+    val view = remember {
+        SkySurfaceView(ctx, catalog, store.value.look.labelScale, onFrame = { sky.lastFrame = it }, onFailure = { failure = it })
+    }
     val location = rememberPhoneLocation(store, onRefused = { openLocation(Page.NONE) })
     LaunchedEffect(location.place) { sky.setLocation(location.place) }
     LaunchedEffect(Unit) { if (store.value.startPointing && store.value.seenWelcome) sky.switchPointing(true) }
@@ -129,7 +134,10 @@ fun SkyScreen(
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             AnimatedVisibility(sky.aligning) { AlignBar(sky) }
-            FloatingButtons(sky, store, onSearch = { page = Page.SEARCH }, onTime = { panel = Panel.TIME }, onLayers = { panel = Panel.LAYERS }, onChange = changed)
+            FloatingButtons(
+                sky, store, onSearch = { page = Page.SEARCH }, onTime = { panel = Panel.TIME },
+                onLayers = { panel = Panel.LAYERS }, onChange = changed,
+            )
             Spacer(Modifier.height(12.dp))
             val selected = sky.selection != null
             AnimatedContent(selected, label = "bottom",
@@ -139,7 +147,8 @@ fun SkyScreen(
                     sky.camera.centreOffsetPx = if (selected) (size.height / 2f - middle).coerceAtLeast(0f) else 0f
                 },
                 transitionSpec = {
-                    (slideInVertically(tween(300)) { it / 2 } + fadeIn(tween(220))) togetherWith (slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160)))
+                    slideInVertically(tween(300)) { it / 2 } + fadeIn(tween(220)) togetherWith
+                        slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160))
                 },
             ) { card ->
                 if (card) ObjectCard(sky, onClose = { sky.close(); changed() })
@@ -159,28 +168,41 @@ fun SkyScreen(
         FullPage(page == Page.SEARCH) { SearchPage(sky, close, onPick = show) }
         FullPage(page == Page.TONIGHT) { TonightPage(sky, close, onShow = show) }
         FullPage(page == Page.SETTINGS) {
-            SettingsPage(store, sky, close, onLocation = { openLocation(Page.SETTINGS) }, onAbout = { page = Page.ABOUT }, onHelp = { page = Page.HELP })
+            SettingsPage(store, sky, close, onLocation = { openLocation(Page.SETTINGS) }, onAbout = { page = Page.ABOUT },
+                onHelp = { page = Page.HELP },
+                onReport = { page = Page.REPORT })
         }
         FullPage(page == Page.LOCATION) { LocationPage(store, location, onClose = { page = locationFrom }) }
         FullPage(page == Page.ABOUT) { AboutPage(backToSettings) }
         FullPage(page == Page.HELP) { HelpPage(sky.canPoint, backToSettings) }
+        FullPage(page == Page.REPORT) { ReportPage(backToSettings) }
 
         if (!store.value.seenWelcome) {
             val seen = { store.update { it.copy(seenWelcome = true) } }
-            Welcome(sky.canPoint, onLocation = { seen(); location.use(); sky.switchPointing(true) }, onSkip = { seen(); openLocation(Page.NONE) })
+            Welcome(
+                sky.canPoint, onLocation = { seen(); location.use(); sky.switchPointing(true) },
+                onSkip = { seen(); openLocation(Page.NONE) },
+            )
         } else {
             UpdatePrompt(store.value) { store.update { it.copy(checkUpdates = false) } }
         }
 
-        BackHandler(page != Page.NONE || panel != Panel.NONE || sky.aligning || sky.selection != null) {
+        BackHandler(failure == null && (page != Page.NONE || panel != Panel.NONE || sky.aligning || sky.selection != null)) {
             when {
-                page == Page.ABOUT || page == Page.HELP -> backToSettings()
+                page == Page.ABOUT || page == Page.HELP || page == Page.REPORT -> backToSettings()
                 page == Page.LOCATION -> page = locationFrom
                 page != Page.NONE -> close()
                 panel != Panel.NONE -> panel = Panel.NONE
                 sky.aligning -> sky.stopAligning()
                 else -> sky.close()
             }
+        }
+
+        val activity = LocalActivity.current
+        failure?.let {
+            ProblemScreen("Zenith can't draw the sky on this phone",
+                "Try again. If it keeps happening, please report it so it can be fixed.",
+                BugReport.trace(it), "Try again" to { activity?.recreate() })
         }
     }
 }
@@ -189,7 +211,9 @@ fun SkyScreen(
  * Draws a frame on every display refresh while anything moves, and once a second otherwise, so a
  * still sky costs almost no battery. While a full page covers the sky, once a second is plenty too.
  */
-private suspend fun drawLoop(sky: SkyController, store: SettingsStore, changes: () -> Int, covered: () -> Boolean, draw: (FrameInput) -> Unit) {
+private suspend fun drawLoop(
+    sky: SkyController, store: SettingsStore, changes: () -> Int, covered: () -> Boolean, draw: (FrameInput) -> Unit,
+) {
     var drawnAt = 0L
     var drawnSettings: AppSettings? = null
     var drawnChanges = -1

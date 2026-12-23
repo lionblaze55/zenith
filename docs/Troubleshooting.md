@@ -32,10 +32,15 @@ instead; everything else works the same.
   **Location** or type in coordinates. Place search uses Android's Geocoder, which some phones
   don't have; coordinates always work.
 
-## The sky is black or the app closes when opening
+## "Zenith can't draw the sky" or "Zenith stopped working"
 
-Zenith needs OpenGL ES 3.0. Very old or unusual devices may not have it. Please
-[open an issue](https://github.com/lionblaze55/zenith/issues) with your phone model.
+Zenith needs OpenGL ES 3.0, which very old or unusual devices may not have. If you see one of these
+messages, tap **Copy details**, then **Open GitHub**, and paste them into the issue. They name your
+phone, its Android version and graphics chip, and what went wrong. Your location isn't in them.
+
+## Reporting anything else
+
+**Settings › Report a problem** gives you the same details to copy. Nothing is sent by itself.
 
 ## A planet isn't exactly where another app says
 

@@ -8,6 +8,7 @@ package io.github.lionblaze55.zenith.render
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Mat3
 import io.github.lionblaze55.zenith.astro.Observer
+import kotlinx.serialization.Serializable
 
 /** Something on the sky that can be selected, searched for and pointed at. */
 sealed interface SkyObject {
@@ -17,7 +18,8 @@ sealed interface SkyObject {
     data class ConstellationObj(val abbr: String) : SkyObject
 }
 
-/** Which parts of the sky are drawn. */
+/** Which parts of the sky are drawn. Saved with the settings (see Settings.kt). */
+@Serializable
 data class Layers(
     val constellationLines: Boolean = true,
     val constellationArt: Boolean = true,
@@ -37,7 +39,8 @@ data class Layers(
     val refraction: Boolean = true,
 )
 
-/** How things look. */
+/** How things look. Saved with the settings too. */
+@Serializable
 data class Look(
     /** Star size and brightness, 0.5..1.6. */
     val starBrightness: Float = 1f,

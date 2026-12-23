@@ -55,7 +55,8 @@ private val HELP = listOf(
     ),
     "Pointing" to listOf(
         "The compass button" to "Hold the phone up and the sky on screen follows it. Dragging turns pointing off.",
-        "Line up" to "If the sky is turned to one side, wave the phone in a figure 8. If it's still off, tap Line up and drag the sky into place.",
+        "Line up" to "If the sky is turned to one side, wave the phone in a figure 8. If it's still off, tap Line up and drag the " +
+            "sky into place.",
         "Finding something" to "Pick it in Search, then follow the arrow. The card says which way to turn.",
     ),
     "Time" to listOf(

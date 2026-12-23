@@ -66,10 +66,14 @@ internal class LinePass(private val paint: Painter, private val catalog: SkyCata
         if (l.boundaries) lines(f, borders, BORDER, 1f)
         if (l.ecliptic) lines(f, ecliptic, ECLIPTIC, 1.2f)
         if (l.constellationLines) lines(f, figures, FIGURE, 1.1f, gapDp = 5.5f)
-        figureRanges[f.selectedConstellation]?.let { (first, count) -> lines(f, figures, FIGURE_SELECTED, 1.7f, gapDp = 5.5f, first, count) }
+        figureRanges[f.selectedConstellation]?.let { (first, count) ->
+            lines(f, figures, FIGURE_SELECTED, 1.7f, gapDp = 5.5f, first, count)
+        }
     }
 
-    private fun lines(f: Frame, mesh: Mesh, colour: Rgba, widthDp: Float, gapDp: Float = 0f, first: Int = 0, count: Int = mesh.vertexCount) {
+    private fun lines(
+        f: Frame, mesh: Mesh, colour: Rgba, widthDp: Float, gapDp: Float = 0f, first: Int = 0, count: Int = mesh.vertexCount,
+    ) {
         program.set("uColor", colour.withAlpha(colour.a * f.lineFade))
         program.set("uWidth", widthDp * f.density)
         program.set("uGap", gapDp * f.density)

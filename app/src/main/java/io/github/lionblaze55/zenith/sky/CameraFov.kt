@@ -22,7 +22,9 @@ object CameraFov {
     fun backCamera(context: Context): Double = runCatching {
         val cm = context.getSystemService(CameraManager::class.java) ?: return FALLBACK
         // The first back camera is the main one on nearly every phone.
-        val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK }
+        val id = cm.cameraIdList.firstOrNull {
+            cm.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+        }
             ?: return FALLBACK
         val c = cm.getCameraCharacteristics(id)
         val size = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return FALLBACK

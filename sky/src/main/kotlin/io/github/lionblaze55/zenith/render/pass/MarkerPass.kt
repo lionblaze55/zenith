@@ -53,7 +53,8 @@ internal class MarkerPass(private val paint: Painter, private val catalog: SkyCa
         } else {
             // On an ellipse inside the edges, pointing the way.
             val angle = atan2(c.y, c.x)
-            symbol(f.width / 2.0 + cos(angle) * (f.width / 2.0 - 34 * f.density), f.height / 2.0 + sin(angle) * (f.height / 2.0 - 96 * f.density),
+            symbol(f.width / 2.0 + cos(angle) * (f.width / 2.0 - 34 * f.density),
+                f.height / 2.0 + sin(angle) * (f.height / 2.0 - 96 * f.density),
                 ARROW, 13f, 1f, angle.toFloat())
         }
         if (vertices.size == 0) return
@@ -68,7 +69,9 @@ internal class MarkerPass(private val paint: Painter, private val catalog: SkyCa
         val smallest = 15.0 * f.density
         return when (selected) {
             is SkyObject.ConstellationObj -> null
-            is SkyObject.Planet -> max(f.bodies.first { it.body == selected.body }.radiusDeg * DEG * pxPerRadian * 1.25 + 6 * f.density, smallest)
+            is SkyObject.Planet -> max(
+                f.bodies.first { it.body == selected.body }.radiusDeg * DEG * pxPerRadian * 1.25 + 6 * f.density, smallest,
+            )
             is SkyObject.DeepSkyObj -> max(catalog.deepSky[selected.index].sizeArcmin / 60 * DEG * pxPerRadian * 0.6, smallest)
             is SkyObject.Star -> max((f.closeUp?.radius ?: 0.0) * 1.18 + 6 * f.density, smallest)
         }

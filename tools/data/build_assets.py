@@ -2,7 +2,7 @@
 """
 Builds Zenith's sky data (app/src/main/assets/) from public catalogs.
 
-    pip install numpy pillow
+    pip install numpy pillow fonttools
     python tools/data/build_assets.py
 
 Downloads its sources into tools/data/cache/ the first time (about 40 MB), then writes:
@@ -25,6 +25,7 @@ Sources and licenses (see docs/Credits.md):
   CelestiaContent textures           Jupiter, Saturn (CC BY 3.0), Neptune (CC BY 4.0)
 """
 import csv
+import hashlib
 import io
 import json
 import math
@@ -46,10 +47,16 @@ STAR_LIMIT = 9.5
 # Faintest deep-sky object kept (Messier objects and named objects are always kept).
 DSO_LIMIT = 11.0
 
-D3 = "https://raw.githubusercontent.com/ofrohn/d3-celestial/master/data/"
-STEL = "https://raw.githubusercontent.com/Stellarium/stellarium/master/"
+# Every source is pinned to a commit, so the script gives the same result whenever it's run. To
+# take newer data: change the commit, delete cache/, and run with --update-checksums.
+RAW = "https://raw.githubusercontent.com/"
+D3 = RAW + "ofrohn/d3-celestial/7e720a3de062059d4c5400a379146a601d9010e0/data/"
+STEL = RAW + "Stellarium/stellarium/0f0c6f77f02357d7993ffb3b17f179dee980df6c/"
+CELESTIA = RAW + "CelestiaProject/CelestiaContent/b361bb6d993a48a6e3cbe0284c71585d8de9e5f9/textures/"
+HYG = RAW + "astronexus/HYG-Database/c7f7f883fe678cc7680169a50ccd7dcc49b060ce/"
+FONTS = RAW + "google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/"
 SOURCES = {
-    "hyg.csv": "https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/CURRENT/hygdata_v41.csv",
+    "hyg.csv": HYG + "hyg/CURRENT/hygdata_v41.csv",
     "modern.json": STEL + "skycultures/modern/index.json",
     "modern.md": STEL + "skycultures/modern/description.md",
     "d3-constellations.json": D3 + "constellations.json",
@@ -58,7 +65,6 @@ SOURCES = {
     "d3-dsonames.json": D3 + "dsonames.json",
     "d3-messier.json": D3 + "messier.json",
 }
-CELESTIA = "https://raw.githubusercontent.com/CelestiaProject/CelestiaContent/master/textures/"
 
 # Texture name in the app -> source file, and the size it's scaled to. Plain names are files in
 # Stellarium's textures/ folder; "celestia:" ones come from CelestiaContent.
@@ -85,6 +91,12 @@ GREEK = {
 SUPERSCRIPT = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 
+# The SHA-256 of every source file, so a changed or damaged download is noticed.
+CHECKSUMS = HERE / "sources.sha256"
+UPDATE_CHECKSUMS = "--update-checksums" in sys.argv
+expected = dict(reversed(line.split()) for line in CHECKSUMS.read_text().splitlines()) if CHECKSUMS.exists() else {}
+
+
 def fetch(name, url=None):
     """Returns the bytes of a source file, downloading it into the cache the first time."""
     CACHE.mkdir(exist_ok=True)
@@ -94,7 +106,15 @@ def fetch(name, url=None):
         print(f"downloading {url}", file=sys.stderr)
         with urllib.request.urlopen(url, timeout=120) as r:
             path.write_bytes(r.read())
-    return path.read_bytes()
+    data = path.read_bytes()
+    checksum = hashlib.sha256(data).hexdigest()
+    if UPDATE_CHECKSUMS:
+        expected[name] = checksum
+        CHECKSUMS.write_text("".join(f"{expected[n]}  {n}\n" for n in sorted(expected)))
+    elif expected.get(name) != checksum:
+        sys.exit(f"{name} isn't the file Zenith was built from. Delete {path} and try again, "
+                 "or run with --update-checksums if you meant to change it.")
+    return data
 
 
 def unit(ra_deg, dec_deg):
@@ -320,8 +340,8 @@ def build_font():
     from fontTools import subset
     from fontTools.ttLib import TTFont
     from fontTools.varLib import instancer
-    raw = fetch("inter-full.ttf", "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf")
-    font = TTFont(io.BytesIO(raw))
+    raw = fetch("inter-full.ttf", FONTS + "ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf")
+    font = TTFont(io.BytesIO(raw), recalcTimestamp=False)   # so the result is always the same
     keep = [*range(0x20, 0x530), *range(0x1E00, 0x1F00), *range(0x2000, 0x20C0), 0x2122, *range(0x2190, 0x2194),
             0x2212, 0x221A, 0x221E, 0x2248, 0x2260, 0x2264, 0x2265, 0x2609, 0x2715]
     opts = subset.Options()
@@ -332,7 +352,8 @@ def build_font():
     small = io.BytesIO()
     font.save(small)
     small.seek(0)
-    font = instancer.instantiateVariableFont(TTFont(small), {"opsz": 14})
+    font = instancer.instantiateVariableFont(TTFont(small, recalcTimestamp=False), {"opsz": 14})
+    font.recalcTimestamp = False
     font.save(OUT / "fonts" / "Inter.ttf")
 
 

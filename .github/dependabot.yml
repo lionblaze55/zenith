@@ -1,0 +1,26 @@
+# Once a month, Dependabot opens one pull request with newer libraries and build tools, and one
+# with newer GitHub actions. The Build workflow tests each. See docs/Keeping-up-to-date.md.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    # Skip versions from the last week, in case they're withdrawn or fixed right away.
+    cooldown:
+      default-days: 7
+    groups:
+      libraries:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    ignore:
+      # From version 6 its caching is proprietary, with terms of its own to accept.
+      - dependency-name: "gradle/actions"
+        update-types: ["version-update:semver-major"]

@@ -129,7 +129,10 @@ class Describer(private val objects: SkyObjects) {
             else -> "Needs a telescope."
         }
         val rs = Events.riseSet(window, obs) { d.dir }
-        return ObjectInfo(obj, d.title, if (con != null) "$kind in $con" else kind, facts, "${DSO_ABOUT[d.type] ?: ""} $seeing".trim(), rs, d.dir)
+        return ObjectInfo(
+            obj, d.title, if (con != null) "$kind in $con" else kind, facts, "${DSO_ABOUT[d.type] ?: ""} $seeing".trim(), rs,
+            d.dir,
+        )
     }
 
     private fun describeConstellation(obj: SkyObject.ConstellationObj, obs: Observer, window: Double): ObjectInfo {
@@ -186,27 +189,26 @@ class Describer(private val objects: SkyObjects) {
                 'M', 'C', 'S', 'N', 'R' -> "Red"
                 else -> return "Star"
             }
-            val rest = sp.drop(1).dropWhile { it.isDigit() || it == '.' || it == ' ' }
-            val cls = when {
-                rest.startsWith("Ia") || rest.startsWith("Ib") || rest.startsWith("I") && !rest.startsWith("II") && !rest.startsWith("IV") -> "supergiant"
-                rest.startsWith("III") -> "giant"
-                rest.startsWith("II") -> "bright giant"
-                rest.startsWith("IV") -> "subgiant"
-                rest.startsWith("V") -> "main-sequence star"
-                else -> "star"
-            }
-            return "$colour $cls"
+            return "$colour ${StarPhysics.classOf(sp)?.label ?: "star"}"
         }
 
         val BODY_ABOUT: Map<Body, String> = mapOf(
-            Body.SUN to "The star at the centre of our solar system, 109 times as wide as the Earth. Never look at it directly or through binoculars or a telescope.",
-            Body.MOON to "Our only natural satellite, a quarter of the Earth's width. It always turns the same face towards us; the dark patches are old lava plains called maria.",
-            Body.MERCURY to "The smallest planet and the closest to the Sun. It never strays far from the Sun, so look for it low in twilight, just after sunset or before sunrise.",
-            Body.VENUS to "The brightest thing in the sky after the Sun and Moon, wrapped in bright clouds. Through binoculars or a small telescope it shows phases like the Moon.",
-            Body.MARS to "The red planet, half the Earth's width. Its brightness changes a lot: every 26 months it passes close to us and outshines almost every star.",
-            Body.JUPITER to "The largest planet, eleven times wider than the Earth. Steady binoculars show its four big moons as tiny stars lined up beside it.",
-            Body.SATURN to "The ringed planet. Any small telescope shows the rings, which tilt towards and away from us over its 29-year orbit.",
-            Body.URANUS to "An ice giant tipped on its side. At its best it's just at the edge of naked-eye visibility from a very dark site; binoculars show it as a faint green-blue star.",
+            Body.SUN to "The star at the centre of our solar system, 109 times as wide as the Earth. Never look at it directly or " +
+                "through binoculars or a telescope.",
+            Body.MOON to "Our only natural satellite, a quarter of the Earth's width. It always turns the same face towards us; " +
+                "the dark patches are old lava plains called maria.",
+            Body.MERCURY to "The smallest planet and the closest to the Sun. It never strays far from the Sun, so look for it low " +
+                "in twilight, just after sunset or before sunrise.",
+            Body.VENUS to "The brightest thing in the sky after the Sun and Moon, wrapped in bright clouds. Through binoculars or " +
+                "a small telescope it shows phases like the Moon.",
+            Body.MARS to "The red planet, half the Earth's width. Its brightness changes a lot: every 26 months it passes close " +
+                "to us and outshines almost every star.",
+            Body.JUPITER to "The largest planet, eleven times wider than the Earth. Steady binoculars show its four big moons as " +
+                "tiny stars lined up beside it.",
+            Body.SATURN to "The ringed planet. Any small telescope shows the rings, which tilt towards and away from us over its " +
+                "29-year orbit.",
+            Body.URANUS to "An ice giant tipped on its side. At its best it's just at the edge of naked-eye visibility from a " +
+                "very dark site; binoculars show it as a faint green-blue star.",
             Body.NEPTUNE to "The outermost planet, too faint to see without binoculars or a telescope, which show a small blue star.",
             Body.PLUTO to "A dwarf planet in the Kuiper belt. Far too faint for anything but a large telescope.",
         )

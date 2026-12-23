@@ -64,13 +64,14 @@ testing and releasing.
 
 ```
 ./gradlew assembleDebug
-./gradlew :sky:test             # astronomy, catalog and search tests
+./gradlew :sky:test             # astronomy, catalog, search and renderer tests
 ./gradlew :sky:test -Psky       # also draws the sky with the real renderer (needs Mesa)
 ```
 
 The project is two modules: `sky/` is the astronomy, catalogs and OpenGL ES renderer in plain
 Kotlin, and `app/` is the Android app. See [Architecture](docs/Architecture.md) and
-[Building and testing](docs/Building-and-testing.md).
+[Building and testing](docs/Building-and-testing.md). To look after it over the years, see
+[Keeping up to date](docs/Keeping-up-to-date.md).
 
 ## Credits
 

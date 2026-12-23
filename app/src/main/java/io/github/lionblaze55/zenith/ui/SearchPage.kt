@@ -24,9 +24,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -37,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,7 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,9 +60,10 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SearchPage(sky: SkyController, onClose: () -> Unit, onPick: (SkyObject) -> Unit) {
     val p = LocalPalette.current
-    var query by remember { mutableStateOf("") }
+    val typed = rememberTextFieldState()
+    val query = typed.text.toString()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     val results by produceState(emptyList<SkyObjects.Hit>(), query) {
         value = withContext(Dispatchers.Default) { if (query.isBlank()) suggestions(sky) else sky.objects.search(query) }
     }
@@ -76,19 +75,16 @@ fun SearchPage(sky: SkyController, onClose: () -> Unit, onPick: (SkyObject) -> U
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Search, null, tint = p.textDim, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text("Search the sky", style = MaterialTheme.typography.bodyLarge, color = p.textFaint)
-                        BasicTextField(
-                            query, { query = it }, singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = p.text),
-                            cursorBrush = SolidColor(p.accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
-                            // The keyboard's search key opens the best match.
-                            keyboardActions = KeyboardActions { if (query.isNotBlank()) sky.objects.search(query, 1).firstOrNull()?.let { onPick(it.obj) } },
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                        )
+                    val keyboard = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false)
+                    InputLine(typed, "Search the sky", keyboard, Modifier.weight(1f).focusRequester(focus)) {
+                        // The keyboard's search key opens the best match.
+                        if (query.isNotBlank()) sky.objects.search(query, 1).firstOrNull()?.let { onPick(it.obj) }
                     }
-                    if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "Clear", tint = p.textDim, modifier = Modifier.clip(CircleShape).clickable { query = ""; runCatching { focus.requestFocus() } }.padding(6.dp).size(20.dp))
+                    if (query.isNotEmpty()) Icon(
+                        Icons.Rounded.Close, "Clear", tint = p.textDim,
+                        modifier = Modifier.clip(CircleShape).clickable { typed.clearText(); focus.requestFocus() }
+                            .padding(6.dp).size(20.dp),
+                    )
                 }
             }
         }
@@ -120,7 +116,10 @@ private fun ResultRow(sky: SkyController, hit: SkyObjects.Hit, onClick: () -> Un
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(hit.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(hit.subtitle, style = MaterialTheme.typography.bodySmall, color = p.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                hit.subtitle, style = MaterialTheme.typography.bodySmall, color = p.textDim, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         if (h != null) {
             val alt = Math.toDegrees(kotlin.math.asin(h.z.coerceIn(-1.0, 1.0)))
@@ -129,7 +128,8 @@ private fun ResultRow(sky: SkyController, hit: SkyObjects.Hit, onClick: () -> Un
                 Modifier.clip(CircleShape).background(if (alt > 0) p.chip else p.page).border(1.dp, p.stroke, CircleShape)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                Text(if (alt > 0) "${Format.degrees(alt)} ${SkyObjects.compass(az)}" else "Below", style = MaterialTheme.typography.labelMedium,
+                Text(if (alt > 0) "${Format.degrees(alt)} ${SkyObjects.compass(az)}" else "Below",
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (alt > 0) p.good else p.textFaint)
             }
         }
@@ -153,7 +153,10 @@ private fun suggestions(sky: SkyController): List<SkyObjects.Hit> {
     fun up(d: io.github.lionblaze55.zenith.astro.Vec3) = (world * d).z > 0.02
     for (b in bodies.sortedBy { it.magnitude }) {
         if (b.body == Body.SUN || b.body == Body.PLUTO || !up(b.dir) || b.magnitude > 6.5) continue
-        out += SkyObjects.Hit(SkyObject.Planet(b.body), b.body.label, if (b.body == Body.MOON) "Moon" else "Planet · mag ${"%.1f".format(b.magnitude)}", 0)
+        out += SkyObjects.Hit(
+            SkyObject.Planet(b.body), b.body.label,
+            if (b.body == Body.MOON) "Moon" else "Planet · mag ${"%.1f".format(b.magnitude)}", 0,
+        )
     }
     var stars = 0
     for ((i, name) in sky.catalog.namedStars) {

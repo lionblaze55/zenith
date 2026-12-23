@@ -29,7 +29,9 @@ internal class BodyPass(
     private val stars: StarPass, private val spheres: StarSpherePass,
 ) {
     private val program = Program(paint.gl, BODY_VS, BODY_FS)
-    private val maps = Body.entries.associateWith { textures.load("textures/${it.texture}.webp", repeatS = true, mipmaps = it == Body.MOON) }
+    private val maps = Body.entries.associateWith {
+        textures.load("textures/${it.texture}.webp", repeatS = true, mipmaps = it == Body.MOON)
+    }
     private val rings = textures.load("textures/saturn_rings.png", repeatS = false, mipmaps = false)
 
     /** A body on screen: its centre, and its real radius in pixels. */

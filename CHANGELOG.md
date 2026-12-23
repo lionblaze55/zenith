@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.6.0
+
+New
+
+- If Zenith can't draw the sky, it says so and why, instead of showing a black screen. If it
+  crashes, it tells you what went wrong the next time you open it.
+- **Settings › Report a problem** copies the details that help with fixing a bug. Your location
+  isn't in them, and nothing is sent by itself.
+- 80 more stars have names, all from the International Astronomical Union's list.
+
+Fixed
+
+- If a constellation drawing or a large planet map couldn't be loaded, Zenith kept redrawing the
+  sky the whole time, which used up battery.
+
+Better
+
+- Built with current versions of everything (Kotlin, Compose, the Android build tools). They were
+  two years old.
+
 ## 1.5.1
 
 Fixed

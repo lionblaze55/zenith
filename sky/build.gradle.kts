@@ -7,7 +7,8 @@
  *   ./gradlew :sky:test -Psky         also renders the sky into sky/build/screens/
  */
 plugins {
-    id("org.jetbrains.kotlin.jvm")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 java {
@@ -17,18 +18,18 @@ java {
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
+    implementation(libs.serialization.json)
     // Android has org.json built in; the tests bring their own copy.
-    compileOnly("org.json:json:20240303")
-    testImplementation("org.json:json:20240303")
-    testImplementation("junit:junit:4.13.2")
+    compileOnly(libs.json)
+    testImplementation(libs.json)
+    testImplementation(libs.junit)
     // Rendering the sky on a computer: OpenGL ES through LWJGL, WebP images through ImageIO.
-    val lwjgl = "3.3.4"
-    testImplementation("org.lwjgl:lwjgl:$lwjgl")
-    testImplementation("org.lwjgl:lwjgl-egl:$lwjgl")
-    testImplementation("org.lwjgl:lwjgl-opengles:$lwjgl")
-    testRuntimeOnly("org.lwjgl:lwjgl:$lwjgl:natives-linux")
-    testRuntimeOnly("org.lwjgl:lwjgl-opengles:$lwjgl:natives-linux")
-    testImplementation("com.twelvemonkeys.imageio:imageio-webp:3.12.0")
+    testImplementation(libs.lwjgl)
+    testImplementation(libs.lwjgl.egl)
+    testImplementation(libs.lwjgl.opengles)
+    testRuntimeOnly(variantOf(libs.lwjgl) { classifier("natives-linux") })
+    testRuntimeOnly(variantOf(libs.lwjgl.opengles) { classifier("natives-linux") })
+    testImplementation(libs.imageio.webp)
 }
 
 tasks.test {

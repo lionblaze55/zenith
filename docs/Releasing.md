@@ -12,7 +12,7 @@ the app's built-in updater.
 **From a signed build on your computer.** Run `tools/drop-release.sh`. It builds the signed
 release APK and force-pushes it to the `apk-drop` branch together with its version and the
 `main` commit it was built from. The **Publish APK** workflow on that branch
-(`tools/publish-apk.yml`, copied there by the script) creates the tag `v<version>` and a GitHub
+(`.github/workflows/publish-apk.yml`, copied there by the script) creates the tag `v<version>` and a GitHub
 release with that version's changelog section, the APK and its SHA-256, then rebuilds the website.
 
 **Fully on GitHub.** If the signing key is in the repository secrets (below), the **Release**

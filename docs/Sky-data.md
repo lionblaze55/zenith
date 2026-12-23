@@ -4,12 +4,13 @@ Everything Zenith draws comes from public catalogs, converted into compact files
 `app/src/main/assets/` by `tools/data/build_assets.py`.
 
 ```
-pip install numpy pillow
+pip install numpy pillow fonttools
 python tools/data/build_assets.py
 ```
 
-The script downloads its sources the first time (into `tools/data/cache/`, about 40 MB) and
-writes:
+The script downloads its sources the first time (into `tools/data/cache/`, about 65 MB). Each is
+pinned to an exact commit, and checked against `tools/data/sources.sha256`, so the result is the
+same whenever you run it. It writes:
 
 | File | What it is |
 |---|---|
@@ -24,6 +25,8 @@ writes:
 
 ## Changing things
 
+- **Newer sources**: change the commit at the top of the script, delete `tools/data/cache/`, and
+  run it with `--update-checksums`. Then look at what changed with `git diff` before keeping it.
 - **More or fewer stars**: change `STAR_LIMIT`. Each star costs 20 bytes in the APK and nothing
   per frame unless it's bright enough to show.
 - **More deep-sky objects**: change `DSO_LIMIT`.

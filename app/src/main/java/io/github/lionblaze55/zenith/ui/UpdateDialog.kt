@@ -103,7 +103,10 @@ fun UpdateCard(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(p.glassStrong).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Update available", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Update available", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.titleLarge,
+        )
         Text("Zenith ${r.version} is ready. You have $installed.", color = p.textDim, style = MaterialTheme.typography.bodyMedium)
         if (r.notes.isNotBlank()) {
             Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {

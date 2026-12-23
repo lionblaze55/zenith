@@ -8,8 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.report.BugReport
+import io.github.lionblaze55.zenith.ui.ProblemScreen
 import io.github.lionblaze55.zenith.ui.SkyScreen
 import io.github.lionblaze55.zenith.ui.SplashScreen
 import io.github.lionblaze55.zenith.ui.ZenithTheme
@@ -26,13 +31,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings = app.settings.value
             ZenithTheme(night = settings.look.nightMode) {
-                val catalog by produceState<SkyCatalog?>(null) { value = app.catalog.await() }
+                val catalog by produceState<Result<SkyCatalog>?>(null) { value = runCatching { app.catalog.await() } }
+                var crash by remember { mutableStateOf(BugReport.lastCrash()) }
                 LaunchedEffect(settings.keepScreenOn) {
                     if (settings.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
-                val c = catalog
-                if (c == null) SplashScreen() else SkyScreen(app, c)
+                val loaded = catalog
+                when {
+                    // Before anything else, so it shows even if the sky is what keeps crashing.
+                    crash != null -> ProblemScreen("Zenith stopped working last time",
+                        "Sorry about that. These details say what went wrong.",
+                        action = "Continue" to { BugReport.forgetCrash(); crash = null })
+                    loaded == null -> SplashScreen()
+                    else -> loaded.fold({ SkyScreen(app, it) }) {
+                        ProblemScreen("Zenith can't read its star data", "Installing it again may help.", BugReport.trace(it))
+                    }
+                }
             }
         }
     }

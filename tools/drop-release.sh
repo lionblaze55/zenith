@@ -21,7 +21,7 @@ mkdir -p "$work/release" "$work/.github/workflows"
 cp app/build/outputs/apk/release/app-release.apk "$work/release/Zenith-$version.apk"
 echo "$version" > "$work/release/version.txt"
 echo "$commit" > "$work/release/commit.txt"
-cp tools/publish-apk.yml "$work/.github/workflows/publish-apk.yml"
+cp .github/workflows/publish-apk.yml "$work/.github/workflows/publish-apk.yml"
 remote=$(git remote get-url origin)
 (
   cd "$work"

@@ -12,7 +12,11 @@
 package io.github.lionblaze55.zenith
 
 import android.graphics.Bitmap
+import android.view.View
+import io.github.lionblaze55.zenith.report.BugReport
+import io.github.lionblaze55.zenith.ui.ProblemScreen
 import android.graphics.BitmapFactory
+import android.hardware.Sensor
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -27,15 +31,18 @@ import io.github.lionblaze55.zenith.ui.Page
 import io.github.lionblaze55.zenith.ui.Panel
 import io.github.lionblaze55.zenith.ui.SkyScreen
 import io.github.lionblaze55.zenith.ui.ZenithTheme
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.RobolectricTestRunner
-import java.io.File
+import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowSensor
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -66,7 +73,7 @@ class ScreenshotTest {
         if (pointing) {
             // Give the pretend phone a rotation sensor, so pointing mode is available.
             val sm = app.getSystemService(android.hardware.SensorManager::class.java)
-            org.robolectric.Shadows.shadowOf(sm).addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_ROTATION_VECTOR))
+            shadowOf(sm).addSensor(ShadowSensor.newInstance(Sensor.TYPE_ROTATION_VECTOR))
         }
         rule.setContent {
             ZenithTheme(night) {
@@ -93,7 +100,12 @@ class ScreenshotTest {
             repeat(10) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle() }
         }
         // A dialog has a window of its own.
-        val view = (if (click != null) org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window else null)?.decorView ?: rule.activity.window.decorView
+        val dialog = if (click != null) ShadowDialog.getLatestDialog()?.window else null
+        val view = (dialog ?: rule.activity.window).decorView
+        save(name, view)
+    }
+
+    private fun save(name: String, view: View) {
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bmp))
         val dir = File("build/screens").apply { mkdirs() }
@@ -118,6 +130,18 @@ class ScreenshotTest {
     @Test fun pickDate() = shoot("pick-date", "home", panel = Panel.TIME, click = "Choose a date")
     @Test fun pickTime() = shoot("pick-time", "home", panel = Panel.TIME, click = "Choose a time")
     @Test fun help() = shoot("help", "home", page = Page.HELP)
+    @Test fun report() = shoot("report", "home", page = Page.REPORT)
+    @Test fun problem() {
+        rule.setContent {
+            ZenithTheme(night = false) {
+                ProblemScreen("Zenith can't draw the sky on this phone",
+                    "Try again. If it keeps happening, please report it so it can be fixed.",
+                    BugReport.trace(IllegalStateException("shader didn't compile: (a made-up example)")), "Try again" to {})
+            }
+        }
+        rule.waitForIdle()
+        save("problem", rule.activity.window.decorView)
+    }
     @Test fun location() = shoot("location", "home", page = Page.LOCATION)
     @Test fun jupiterLater() = shoot("card-later", "jupiter", timeShiftMs = 3 * 3_600_000L)
 }

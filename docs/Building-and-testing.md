@@ -6,9 +6,12 @@ You need JDK 17 or newer and the Android SDK (`local.properties` with `sdk.dir`,
 ```
 ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :sky:test              # astronomy, catalog, search and renderer tests
-./gradlew testDebugUnitTest      # camera motion and time
+./gradlew testDebugUnitTest      # camera motion, time and saved settings
 ./gradlew assembleRelease        # signed if the ZENITH_KEYSTORE variables are set (see Releasing)
 ```
+
+Library versions are in `gradle/libs.versions.toml` (see [Keeping up to date](Keeping-up-to-date.md)).
+The Build workflow also fails if a line of Kotlin is over 140 characters, so diffs stay readable.
 
 ## Astronomy tests
 
@@ -33,10 +36,11 @@ number, and the Tonight report makes sense.
 
 `RendererTest.kt` runs the renderer with a pretend GPU (`RecordingGl.kt`) that remembers each draw
 call. It needs no graphics support. It checks that the ground covers the sky in every direction,
-and that no pass depends on blending left over from the one before.
+that no pass depends on blending left over from the one before, and that a picture that can't be
+read is left out instead of stopping the sky.
 
 `app/src/test/` has `SkyCameraTest.kt` (flights land on their target and never jump, pinching keeps
-what's under your fingers in place, flings stop) and `SkyClockTest.kt`.
+what's under your fingers in place, flings stop), `SkyClockTest.kt`, and `SettingsTest.kt` (settings saved by older versions still load).
 
 ## Sky renders
 

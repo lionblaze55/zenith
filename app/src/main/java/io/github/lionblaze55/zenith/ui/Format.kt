@@ -29,7 +29,8 @@ object Format {
 
     /** "Friday, December 19, 2026". */
     fun dayLong(epochMs: Long): String =
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()).format(Instant.ofEpochMilli(epochMs).atZone(zone()))
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
+            .format(Instant.ofEpochMilli(epochMs).atZone(zone()))
 
     fun year(epochMs: Long): Int = Instant.ofEpochMilli(epochMs).atZone(zone()).year
 
@@ -48,4 +49,7 @@ object Format {
     }
 
     fun degrees(x: Double) = "${Math.round(x)}°"
+
+    /** "85%" for 0.85. */
+    fun percent(x: Float) = "${(x * 100).toInt()}%"
 }

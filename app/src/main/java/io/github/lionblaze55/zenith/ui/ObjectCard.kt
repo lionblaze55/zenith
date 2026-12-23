@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,8 +72,8 @@ import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.objects.ObjectInfo
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.objects.StarPhysics
-import io.github.lionblaze55.zenith.render.StarColour
 import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.render.StarColour
 import io.github.lionblaze55.zenith.sky.SkyController
 import kotlin.math.PI
 import kotlin.math.cos
@@ -86,14 +86,23 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
     val obj = sky.selection ?: return
     val info = sky.info
     var expanded by remember(obj) { mutableStateOf(false) }
-    Glass(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 8.dp).animateContentSize(), RoundedCornerShape(30.dp), strong = true) {
+    Glass(
+        Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 8.dp).animateContentSize(), RoundedCornerShape(30.dp),
+        strong = true,
+    ) {
         Column(Modifier.padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ObjectIcon(obj, info, 46.dp, (obj as? SkyObject.Star)?.let { sky.objects.starPhysics(it.index).temperature })
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(info?.title ?: sky.objects.name(obj), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(info?.subtitle ?: " ", style = MaterialTheme.typography.bodyMedium, color = p.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        info?.title ?: sky.objects.name(obj), style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        info?.subtitle ?: " ", style = MaterialTheme.typography.bodyMedium, color = p.textDim, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 RoundButton(Icons.Rounded.Close, "Close", size = 44.dp, onClick = onClose)
             }
@@ -109,7 +118,10 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                     else -> {
                         // Tap a time to see the sky then.
                         TimeFact("Rises", rs.rise, Format.timeJd(ctx, rs.rise), sky)
-                        TimeFact("Highest", rs.transit, rs.transit?.let { "${Format.timeJd(ctx, it)} · ${Format.degrees(rs.transitAlt ?: 0.0)}" } ?: "—", sky)
+                        TimeFact(
+                            "Highest", rs.transit,
+                            rs.transit?.let { "${Format.timeJd(ctx, it)} · ${Format.degrees(rs.transitAlt ?: 0.0)}" } ?: "—", sky,
+                        )
                         TimeFact("Sets", rs.set, Format.timeJd(ctx, rs.set), sky)
                     }
                 }
@@ -120,11 +132,13 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                 val az = (Math.toDegrees(kotlin.math.atan2(now.x, now.y)) + 360) % 360
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (alt >= 0) "Now ${Format.degrees(alt)} up in the ${SkyObjects.compass(az)}" else "Now below the horizon, ${Format.degrees(-alt)} down in the ${SkyObjects.compass(az)}",
+                    if (alt >= 0) "Now ${Format.degrees(alt)} up in the ${SkyObjects.compass(az)}"
+                    else "Now below the horizon, ${Format.degrees(-alt)} down in the ${SkyObjects.compass(az)}",
                     style = MaterialTheme.typography.bodyMedium, color = if (alt >= 0) p.good else p.textDim,
                 )
                 // While pointing, say which way to turn (the arrow on the sky shows it too).
-                if (sky.pointing) Text(remember(sky.readout) { sky.guidance() } ?: "It's in view", style = MaterialTheme.typography.titleSmall,
+                if (sky.pointing) Text(remember(sky.readout) { sky.guidance() } ?: "It's in view",
+                    style = MaterialTheme.typography.titleSmall,
                     color = p.accent, modifier = Modifier.padding(top = 6.dp))
             }
 
@@ -152,13 +166,20 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                     CardButton(Icons.Rounded.GpsFixed, if (sky.camera.following) "Following" else "Follow", active = sky.camera.following) {
                         if (sky.camera.following) sky.camera.letGo() else sky.goTo(obj, SkyController.Arrive.SAME_ZOOM)
                     }
-                    CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") { sky.goTo(obj, SkyController.Arrive.ZOOMED) }
+                    CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") {
+                        sky.goTo(obj, SkyController.Arrive.ZOOMED)
+                    }
                 }
                 // Down below the horizon: offer the time it's best seen.
                 val best = info?.riseSet?.takeIf { it.alwaysUp != false && (it.transitAlt ?: -1.0) > 0 }?.transit
-                if (best != null && now != null && now.z < 0) CardButton(Icons.Rounded.Schedule, "See it up") { sky.showSelectionAt(Time.epochMs(best)) }
+                if (best != null && now != null && now.z < 0) CardButton(Icons.Rounded.Schedule, "See it up") {
+                    sky.showSelectionAt(Time.epochMs(best))
+                }
                 Spacer(Modifier.weight(1f))
-                RoundButton(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (expanded) "Fewer details" else "More details", size = 44.dp) { expanded = !expanded }
+                RoundButton(
+                    if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    if (expanded) "Fewer details" else "More details", size = 44.dp,
+                ) { expanded = !expanded }
             }
         }
     }
@@ -267,7 +288,10 @@ fun StarPicture(kelvin: Double, size: Dp) {
     Canvas(Modifier.size(size)) {
         val r = this.size.minDimension / 2 * 0.56f
         val ctr = center
-        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), col.copy(alpha = 0.16f), Color.Transparent), ctr, r * 1.78f), r * 1.78f, ctr)
+        drawCircle(
+            Brush.radialGradient(listOf(col.copy(alpha = 0.55f), col.copy(alpha = 0.16f), Color.Transparent), ctr, r * 1.78f),
+            r * 1.78f, ctr,
+        )
         drawCircle(Brush.radialGradient(0f to core, 0.55f to col, 1f to rim, center = ctr, radius = r), r, ctr)
         if (night) drawCircle(Color(0x99FF2200), r * 1.8f, ctr, blendMode = BlendMode.Multiply)
     }

@@ -36,13 +36,13 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -93,7 +93,8 @@ private fun DateOrTimePicker(picking: Picking, sky: SkyController, onDone: () ->
         )
         DatePickerDialog(onDismissRequest = onDone,
             confirmButton = {
-                TextButton({ state.selectedDateMillis?.let { go(shown.with(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())) } }) { Text("Go") }
+                val picked = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                TextButton({ picked?.let { go(shown.with(it)) } }) { Text("Go") }
             },
             dismissButton = { TextButton(onDone) { Text("Cancel") } },
         ) { DatePicker(state) }
@@ -131,7 +132,9 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 // Tap either to choose it exactly.
-                Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Choose a date") { picking = Picking.DATE }.padding(vertical = 5.dp),
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Choose a date") { picking = Picking.DATE }
+                        .padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(Format.dayLong(t), style = MaterialTheme.typography.titleSmall, color = p.textDim)
                     Spacer(Modifier.width(7.dp))
@@ -144,7 +147,8 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
                     Icon(Icons.Rounded.Edit, "Choose a time", tint = p.accent, modifier = Modifier.size(16.dp))
                 }
             }
-            Text(if (sky.clock.isLive) "Live" else offset, style = MaterialTheme.typography.titleSmall, color = if (sky.clock.isLive) p.good else p.accent,
+            Text(if (sky.clock.isLive) "Live" else offset, style = MaterialTheme.typography.titleSmall,
+                color = if (sky.clock.isLive) p.good else p.accent,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         Spacer(Modifier.height(14.dp))
@@ -181,7 +185,10 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
                     val major = ((x - drift) / tickPx).roundToLong() % 5 == 0L
                     val h = if (major) size.height * 0.42f else size.height * 0.24f
                     val fade = 1f - (kotlin.math.abs(x - mid) / mid).coerceIn(0f, 1f)
-                    drawLine(p.text.copy(alpha = 0.15f + 0.55f * fade), Offset(x, (size.height - h) / 2), Offset(x, (size.height + h) / 2), strokeWidth = if (major) 3f else 2f)
+                    drawLine(
+                        p.text.copy(alpha = 0.15f + 0.55f * fade), Offset(x, (size.height - h) / 2),
+                        Offset(x, (size.height + h) / 2), strokeWidth = if (major) 3f else 2f,
+                    )
                     x += tickPx; i++
                 }
                 drawLine(Brush.verticalGradient(listOf(p.accent.copy(alpha = 0f), p.accent, p.accent.copy(alpha = 0f))),
@@ -198,7 +205,10 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
                 Box(
                     Modifier.weight(1f).clip(CircleShape).background(if (on) p.accentSoft else Color.Transparent)
                         .border(1.dp, if (on) p.accent.copy(alpha = 0.5f) else p.stroke, CircleShape)
-                        .clickable { stepIndex = i; if (sky.clock.rate != 1.0 && sky.clock.rate != 0.0) sky.clock.runAt(s.rate * kotlin.math.sign(sky.clock.rate)) }
+                        .clickable {
+                            stepIndex = i
+                            if (sky.clock.rate != 1.0 && sky.clock.rate != 0.0) sky.clock.runAt(s.rate * kotlin.math.sign(sky.clock.rate))
+                        }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(s.label, style = MaterialTheme.typography.labelMedium, color = if (on) p.text else p.textDim) }
@@ -210,7 +220,8 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
             RoundButton(Icons.Rounded.FastRewind, "Play backwards", active = sky.clock.rate < 0) {
                 sky.clock.runAt(if (sky.clock.rate < 0) 1.0 else -step.rate); onChange()
             }
-            RoundButton(if (sky.clock.rate == 0.0) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (sky.clock.rate == 0.0) "Run" else "Stop time", size = 54.dp,
+            RoundButton(if (sky.clock.rate == 0.0) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                if (sky.clock.rate == 0.0) "Run" else "Stop time", size = 54.dp,
                 active = sky.clock.rate == 0.0) {
                 sky.clock.runAt(if (sky.clock.rate == 0.0) 1.0 else 0.0); onChange()
             }
@@ -219,7 +230,8 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
             }
             Spacer(Modifier.weight(1f))
             Row(
-                Modifier.clip(CircleShape).background(p.accent).clickable { sky.clock.goLive(); onChange() }.padding(horizontal = 18.dp, vertical = 12.dp),
+                Modifier.clip(CircleShape).background(p.accent).clickable { sky.clock.goLive(); onChange() }
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Restore, null, tint = p.onAccent, modifier = Modifier.size(18.dp))
@@ -231,11 +243,16 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
     if (picking != Picking.NOTHING) {
         // Zenith's text styles carry their own colour; the pickers need to choose theirs (dark
         // on the selected day, for example).
-        val t = MaterialTheme.typography
         fun TextStyle.plain() = copy(color = Color.Unspecified)
-        CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) { MaterialTheme(typography = t.copy(bodyLarge = t.bodyLarge.plain(), labelLarge = t.labelLarge.plain(), titleSmall = t.titleSmall.plain(),
-            titleMedium = t.titleMedium.plain(), bodyMedium = t.bodyMedium.plain(), labelMedium = t.labelMedium.plain())) {
-            DateOrTimePicker(picking, sky) { picking = Picking.NOTHING; onChange() }
-        } }
+        val plain = MaterialTheme.typography.run {
+            copy(
+                titleMedium = titleMedium.plain(), titleSmall = titleSmall.plain(),
+                bodyLarge = bodyLarge.plain(), bodyMedium = bodyMedium.plain(),
+                labelLarge = labelLarge.plain(), labelMedium = labelMedium.plain(),
+            )
+        }
+        CompositionLocalProvider(LocalTextStyle provides TextStyle.Default) {
+            MaterialTheme(typography = plain) { DateOrTimePicker(picking, sky) { picking = Picking.NOTHING; onChange() } }
+        }
     }
 }

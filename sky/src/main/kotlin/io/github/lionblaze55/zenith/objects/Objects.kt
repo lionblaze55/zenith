@@ -167,7 +167,10 @@ class SkyObjects(val catalog: SkyCatalog) {
             if (!d.isMessier && d.name.isEmpty() && (d.mag ?: 99.0) > 10) return@forEachIndexed
             val kind = d.type.replaceFirstChar { it.uppercase() }
             val sub = listOf(kind, if (d.name.isNotEmpty()) d.id else "", d.altId).filter { it.isNotEmpty() }.joinToString(" · ")
-            out += Entry(SkyObject.DeepSkyObj(i), d.title, sub, listOf(d.id, d.altId, d.name, d.id.replace(" ", "")), if (d.isMessier) 2 else 3)
+            out += Entry(
+                SkyObject.DeepSkyObj(i), d.title, sub, listOf(d.id, d.altId, d.name, d.id.replace(" ", "")),
+                if (d.isMessier) 2 else 3,
+            )
         }
         return out
     }

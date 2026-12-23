@@ -113,6 +113,9 @@ class SkyCatalog(
         starInfo.mapIndexedNotNull { i, s -> if (s.name.isNotEmpty()) i to s.name else null }
     }
 
+    /** Reads [starInfo] and [namedStars] now, so the first search or tap doesn't wait for them. */
+    fun readNames() = check(namedStars.isNotEmpty()) { "no star names" }
+
     private val byAbbr = constellations.associateBy { it.abbr }
     fun constellation(abbr: String) = byAbbr[abbr]
 

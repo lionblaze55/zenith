@@ -29,14 +29,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -46,10 +52,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -93,12 +99,18 @@ fun RoundButton(icon: ImageVector, description: String, active: Boolean = false,
 fun Pill(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, accent: Boolean = false, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
     Glass(modifier.let { if (onClick != null) it.clip(CircleShape).clickable(onClick = onClick) else it }, CircleShape) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = if (onClick != null) 11.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = if (onClick != null) 11.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             if (icon != null) {
                 Icon(icon, null, tint = if (accent) p.accent else p.textDim, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(7.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelLarge, color = if (accent) p.accent else p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text, style = MaterialTheme.typography.labelLarge, color = if (accent) p.accent else p.text, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -106,12 +118,18 @@ fun Pill(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier,
 /** A section heading in small capitals. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = LocalPalette.current.textDim, modifier = modifier.padding(top = 18.dp, bottom = 8.dp))
+    Text(
+        text.uppercase(), style = MaterialTheme.typography.labelSmall, color = LocalPalette.current.textDim,
+        modifier = modifier.padding(top = 18.dp, bottom = 8.dp),
+    )
 }
 
 /** A row with a title, an optional line under it and something on the right. */
 @Composable
-fun SettingRow(title: String, subtitle: String? = null, icon: ImageVector? = null, onClick: (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) {
+fun SettingRow(
+    title: String, subtitle: String? = null, icon: ImageVector? = null, onClick: (() -> Unit)? = null,
+    trailing: @Composable (() -> Unit)? = null,
+) {
     val p = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).let { if (onClick != null) it.clickable(onClick = onClick) else it }
@@ -152,10 +170,27 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
             Text(title, style = MaterialTheme.typography.titleSmall, color = p.text, modifier = Modifier.weight(1f))
             Text(valueText, style = MaterialTheme.typography.labelMedium, color = p.textDim)
         }
+        val state = remember(range) { SliderState(value, trackRange = range) }
+        state.value = value
         Slider(
-            value, onChange, valueRange = range,
+            state, onChange,
             colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.chip),
             modifier = Modifier.height(36.dp),
+        )
+    }
+}
+
+/** A line of text to type in, with a [hint] while it's empty. [onDone] runs on the keyboard's action key. */
+@Composable
+fun InputLine(state: TextFieldState, hint: String, keyboard: KeyboardOptions, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+    val p = LocalPalette.current
+    val style = MaterialTheme.typography.bodyLarge
+    Box(modifier) {
+        if (state.text.isEmpty()) Text(hint, style = style, color = p.textFaint)
+        BasicTextField(
+            state, Modifier.fillMaxWidth(), lineLimits = TextFieldLineLimits.SingleLine,
+            textStyle = style.copy(color = p.text), cursorBrush = SolidColor(p.accent),
+            keyboardOptions = keyboard, onKeyboardAction = { default -> onDone(); default() },
         )
     }
 }
@@ -173,7 +208,10 @@ fun ToggleTile(label: String, icon: ImageVector, on: Boolean, modifier: Modifier
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, null, tint = if (on) p.accent else p.textDim, modifier = Modifier.size(22.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = if (on) p.text else p.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            label, style = MaterialTheme.typography.labelMedium, color = if (on) p.text else p.textDim, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -205,7 +243,8 @@ fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, dim: Float = 0.35f, con
             exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
         ) {
             Glass(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 8.dp).navigationBarsPadding().padding(bottom = 8.dp).quietClick {},
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 8.dp)
+                    .navigationBarsPadding().padding(bottom = 8.dp).quietClick {},
                 RoundedCornerShape(30.dp), strong = true,
             ) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 18.dp)) {
