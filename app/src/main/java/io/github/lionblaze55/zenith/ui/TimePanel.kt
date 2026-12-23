@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.sky.SkyController
 import java.time.Instant
@@ -225,5 +226,14 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
             }
         }
     }
-    if (picking != Picking.NOTHING) DateOrTimePicker(picking, sky) { picking = Picking.NOTHING; onChange() }
+    if (picking != Picking.NOTHING) {
+        // Zenith's text styles carry their own colour; the pickers need to choose theirs (dark
+        // on the selected day, for example).
+        val t = MaterialTheme.typography
+        fun TextStyle.plain() = copy(color = Color.Unspecified)
+        MaterialTheme(typography = t.copy(bodyLarge = t.bodyLarge.plain(), labelLarge = t.labelLarge.plain(), titleSmall = t.titleSmall.plain(),
+            titleMedium = t.titleMedium.plain(), bodyMedium = t.bodyMedium.plain(), labelMedium = t.labelMedium.plain())) {
+            DateOrTimePicker(picking, sky) { picking = Picking.NOTHING; onChange() }
+        }
+    }
 }
