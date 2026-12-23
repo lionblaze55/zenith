@@ -115,7 +115,6 @@ class DesktopGl : Gl {
             else -> error("unsupported buffer")
         }
     }
-    override fun deleteBuffer(buffer: Int) = glDeleteBuffers(buffer)
     override fun genVertexArray() = glGenVertexArrays()
     override fun bindVertexArray(vao: Int) = glBindVertexArray(vao)
     override fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int) =
@@ -144,7 +143,6 @@ class DesktopGl : Gl {
     override fun blendFunc(src: Int, dst: Int) = glBlendFunc(src, dst)
     override fun drawArrays(mode: Int, first: Int, count: Int) = glDrawArrays(mode, first, count)
     override fun getInteger(name: Int) = glGetInteger(name)
-    override fun getError() = glGetError()
     override fun maxPointSize(): Float { val r = FloatArray(2); glGetFloatv(GL_ALIASED_POINT_SIZE_RANGE, r); return r[1] }
 }
 
@@ -157,8 +155,10 @@ class DesktopPlatform(private val assets: File = File(System.getProperty("zenith
     override fun decodeImage(path: String): DecodedImage {
         val img = ImageIO.read(File(assets, path)) ?: error("can't decode $path")
         val buf = ByteBuffer.allocateDirect(img.width * img.height * 4)
+        val grey = img.raster.takeIf { it.numBands == 1 && img.type == BufferedImage.TYPE_BYTE_GRAY }
         for (y in 0 until img.height) for (x in 0 until img.width) {
-            val argb = img.getRGB(x, y)
+            // Java brightens grey pictures in getRGB; read their bytes as they are.
+            val argb = grey?.getSample(x, y, 0)?.let { it * 0x010101 or (255 shl 24) } ?: img.getRGB(x, y)
             buf.put(((argb shr 16) and 255).toByte()).put(((argb shr 8) and 255).toByte())
                 .put((argb and 255).toByte()).put(((argb ushr 24) and 255).toByte())
         }

@@ -19,7 +19,6 @@ interface Gl {
     fun bindBuffer(target: Int, buffer: Int)
     fun bufferData(target: Int, size: Int, data: Buffer?, usage: Int)
     fun bufferSubData(target: Int, offset: Int, size: Int, data: Buffer)
-    fun deleteBuffer(buffer: Int)
     fun genVertexArray(): Int
     fun bindVertexArray(vao: Int)
     fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int)
@@ -51,7 +50,6 @@ interface Gl {
     fun getInteger(name: Int): Int
     /** Largest point sprite the GPU draws, in pixels (GL_ALIASED_POINT_SIZE_RANGE's upper end). */
     fun maxPointSize(): Float
-    fun getError(): Int
 
     companion object {
         const val VERTEX_SHADER = 0x8B31
@@ -59,7 +57,6 @@ interface Gl {
         const val ARRAY_BUFFER = 0x8892
         const val STATIC_DRAW = 0x88E4
         const val DYNAMIC_DRAW = 0x88E8
-        const val STREAM_DRAW = 0x88E0
         const val FLOAT = 0x1406
         const val UNSIGNED_BYTE = 0x1401
         const val TEXTURE_2D = 0x0DE1
@@ -67,7 +64,6 @@ interface Gl {
         const val RGBA = 0x1908
         const val RGB = 0x1907
         const val RGBA8 = 0x8058
-        const val RGB8 = 0x8051
         const val R8 = 0x8229
         const val RED = 0x1903
         const val TEXTURE_MIN_FILTER = 0x2801

@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -70,6 +71,8 @@ import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.objects.ObjectInfo
 import io.github.lionblaze55.zenith.objects.SkyObjects
+import io.github.lionblaze55.zenith.objects.StarPhysics
+import io.github.lionblaze55.zenith.render.StarColour
 import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.sky.SkyController
 import kotlin.math.PI
@@ -146,10 +149,10 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                     CardButton(Icons.Rounded.CenterFocusStrong, "Take me there") { sky.flyToSelection() }
                 } else {
                     // Follow keeps it centred as the sky turns; tap again to let go.
-                    CardButton(Icons.Rounded.GpsFixed, if (sky.following) "Following" else "Follow", active = sky.following) {
-                        if (sky.following) sky.unfollow() else sky.follow(obj, zoom = false)
+                    CardButton(Icons.Rounded.GpsFixed, if (sky.camera.following) "Following" else "Follow", active = sky.camera.following) {
+                        if (sky.camera.following) sky.camera.letGo() else sky.goTo(obj, SkyController.Arrive.SAME_ZOOM)
                     }
-                    CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") { sky.zoomOnSelection() }
+                    CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") { sky.goTo(obj, SkyController.Arrive.ZOOMED) }
                 }
                 // Down below the horizon: offer the time it's best seen.
                 val best = info?.riseSet?.takeIf { it.alwaysUp != false && (it.transitAlt ?: -1.0) > 0 }?.transit
@@ -225,7 +228,7 @@ private fun texture(name: String): ImageBitmap? {
  */
 @Composable
 fun BodyPicture(body: Body, size: Dp, lit: Double = 1.0, elongation: Double = 180.0) {
-    if (body == Body.SUN) { StarPicture(io.github.lionblaze55.zenith.objects.StarPhysics.SUN_TEMPERATURE, size); return }
+    if (body == Body.SUN) { StarPicture(StarPhysics.SUN_TEMPERATURE, size); return }
     val tex = texture(body.texture)
     val night = LocalPalette.current === NightPalette
     Canvas(Modifier.size(size)) {
@@ -246,7 +249,7 @@ fun BodyPicture(body: Body, size: Dp, lit: Double = 1.0, elongation: Double = 18
             if (body == Body.MOON) drawPath(unlit(c, r, lit, elongation), Color(0xF0060810))
         }
         if (body == Body.SATURN) ring(c, r, front = true)
-        if (night) drawCircle(Color(0x99FF2200), r * 1.6f, c, blendMode = androidx.compose.ui.graphics.BlendMode.Multiply)
+        if (night) drawCircle(Color(0x99FF2200), r * 1.6f, c, blendMode = BlendMode.Multiply)
     }
 }
 
@@ -257,7 +260,7 @@ fun BodyPicture(body: Body, size: Dp, lit: Double = 1.0, elongation: Double = 18
 @Composable
 fun StarPicture(kelvin: Double, size: Dp) {
     val night = LocalPalette.current === NightPalette
-    val c = io.github.lionblaze55.zenith.render.StarColour.of(kelvin)
+    val c = StarColour.of(kelvin)
     val col = Color(c[0], c[1], c[2])
     val core = Color(0.5f + 0.5f * c[0], 0.5f + 0.5f * c[1], 0.5f + 0.5f * c[2])
     val rim = Color(c[0] * 0.62f, c[1] * 0.5f, c[2] * 0.45f)
@@ -266,7 +269,7 @@ fun StarPicture(kelvin: Double, size: Dp) {
         val ctr = center
         drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.55f), col.copy(alpha = 0.16f), Color.Transparent), ctr, r * 1.78f), r * 1.78f, ctr)
         drawCircle(Brush.radialGradient(0f to core, 0.55f to col, 1f to rim, center = ctr, radius = r), r, ctr)
-        if (night) drawCircle(Color(0x99FF2200), r * 1.8f, ctr, blendMode = androidx.compose.ui.graphics.BlendMode.Multiply)
+        if (night) drawCircle(Color(0x99FF2200), r * 1.8f, ctr, blendMode = BlendMode.Multiply)
     }
 }
 

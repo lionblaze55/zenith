@@ -81,13 +81,12 @@ class Projector(
     fun pxPerRadianAt(c: Vec3): Double = pxPerRadian * 2.0 / (1.0 - c.z).coerceAtLeast(1e-6)
 
     private fun refract(h: Vec3): Vec3 = if (refraction) Frames.refract(h) else h
+}
 
-    companion object {
-        fun smoothstep(e0: Double, e1: Double, x: Double): Double {
-            val t = ((x - e0) / (e1 - e0)).coerceIn(0.0, 1.0)
-            return t * t * (3 - 2 * t)
-        }
-    }
+/** 0 below [e0], 1 above [e1], a smooth ramp between (as in GLSL). */
+internal fun smoothstep(e0: Double, e1: Double, x: Double): Double {
+    val t = ((x - e0) / (e1 - e0)).coerceIn(0.0, 1.0)
+    return t * t * (3 - 2 * t)
 }
 
 /** A screen point in pixels, y down. */

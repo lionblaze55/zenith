@@ -9,6 +9,7 @@ import io.github.lionblaze55.zenith.astro.Vec3
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.max
 
 /** A linked shader program. Uniform locations are looked up once and remembered. */
 class Program(private val gl: Gl, vertex: String, fragment: String) {
@@ -81,10 +82,15 @@ class Mesh(private val gl: Gl, val layout: IntArray, data: FloatArray?, capacity
         gl.bindVertexArray(0)
     }
 
-    /** Replaces the contents with the first [floats] values of [data], growing the buffer if needed. */
-    fun update(data: FloatArray, floats: Int = data.size) {
+    /** Holds what [update] sends, reused from frame to frame. */
+    private var staging: FloatBuffer? = null
+
+    /** Replaces the contents, growing the buffer if needed. */
+    fun update(vertices: FloatList) {
+        val floats = vertices.size
         gl.bindBuffer(Gl.ARRAY_BUFFER, vbo)
-        val buf = floatBuffer(if (floats == data.size) data else data.copyOf(floats))
+        val buf = staging?.takeIf { it.capacity() >= floats } ?: floatBuffer(FloatArray(max(floats * 3 / 2, capacity))).also { staging = it }
+        buf.clear(); buf.put(vertices.data, 0, floats); buf.flip()
         if (floats > capacity) {
             capacity = floats * 2
             gl.bufferData(Gl.ARRAY_BUFFER, capacity * 4, null, Gl.DYNAMIC_DRAW)

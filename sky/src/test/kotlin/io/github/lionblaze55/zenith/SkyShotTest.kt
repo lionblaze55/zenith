@@ -8,6 +8,7 @@ import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.data.SkyCatalog
 import io.github.lionblaze55.zenith.render.Camera
 import io.github.lionblaze55.zenith.render.FrameInput
+import io.github.lionblaze55.zenith.render.Framing
 import io.github.lionblaze55.zenith.render.Layers
 import io.github.lionblaze55.zenith.render.Look
 import io.github.lionblaze55.zenith.render.SkyObject
@@ -123,7 +124,7 @@ class SkyShotTest {
         run {
             val i = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
             val objs = io.github.lionblaze55.zenith.objects.SkyObjects(catalog)
-            val fov = SkyRenderer.starFrameFov(objs.starPhysics(i).radius, 0.2)
+            val fov = Framing.starFrameFov(objs.starPhysics(i).radius, 0.2)
             val (az, alt) = Camera.azAlt(Frames.refract(Frames.worldMatrix(Time.jdUt(orion), newYork.lat, newYork.lon) * catalog.stars.dir(i)))
             // Aim a little below the star so it sits in the clear sky above the card.
             val offsetDeg = fov * 0.24
@@ -180,7 +181,7 @@ class SkyShotTest {
             val i = catalog.starInfo.indexOfFirst { it.name == name }
             val (az, alt) = Camera.azAlt(Frames.refract(world * catalog.stars.dir(i)))
             val rad = objects.starPhysics(i).radius
-            val frame = SkyRenderer.starFrameFov(rad, SkyRenderer.starFrameFraction(rad))
+            val frame = Framing.starFrameFov(rad, Framing.starFrameFraction(rad))
             val fovs = if (name == "Betelgeuse") listOf(0.1, frame, frame / 5) else listOf(frame)
             for (f in fovs) shot("${name.lowercase()}-${"%.4f".format(f)}", FrameInput(Camera.lookAt(az, alt), f, t, newYork, Layers(), Look(), SkyObject.Star(i), 0.6))
         }
@@ -192,7 +193,7 @@ class SkyShotTest {
         for (b in listOf(Body.SATURN, Body.JUPITER, Body.MARS, Body.MOON, Body.SUN)) {
             val st = Ephemeris.of(b, Time.jdUt(t), newYork)
             val (pz, pa) = Camera.azAlt(Frames.refract(world * st.dir))
-            shot(b.name.lowercase(), FrameInput(Camera.lookAt(pz, pa), SkyRenderer.bodyFrameFov(st), t, newYork, Layers(ground = false), Look(), SkyObject.Planet(b), 0.6))
+            shot(b.name.lowercase(), FrameInput(Camera.lookAt(pz, pa), Framing.bodyFrameFov(st), t, newYork, Layers(ground = false), Look(), SkyObject.Planet(b), 0.6))
         }
     }
 

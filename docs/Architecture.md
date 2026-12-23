@@ -21,8 +21,12 @@ astro/     Vec.kt        vectors and 3x3 rotations
            Events.kt     rising, setting, twilight, Moon phases
 data/      SkyCatalog.kt loads stars.bin, constellations.json, art.json, dso.json
 render/    Gl.kt         the GL calls the renderer needs (an interface)
-           Shaders.kt    every GLSL shader
-           SkyRenderer.kt draws a frame
+           SkyRenderer.kt draws a frame: the list of passes, back to front
+           pass/         one file for each layer of the sky (see below)
+           Frame.kt      everything the passes need to know about the frame being drawn
+           Framing.kt    how large stars and planets appear, and the zoom that frames them
+           Textures.kt   pictures on the GPU, and the large maps loaded when you zoom in
+           GlKit.kt      small helpers over Gl: shaders, meshes, textures
            Projector.kt  the same projection on the CPU (labels, tapping)
            Camera.kt     view matrices from azimuth and altitude
            LabelAtlas.kt all labels packed into one texture
@@ -30,7 +34,7 @@ render/    Gl.kt         the GL calls the renderer needs (an interface)
            StarColour.kt one temperature-to-colour scale for every star drawn anywhere
            BodyLighting.kt how planets and the Moon are lit (GLSL for the body shader)
 objects/   StarPhysics.kt temperature, luminosity, radius and kind of star from the catalog
-   Objects.kt    tapping, search, names
+           Objects.kt    tapping, search, names
            Describe.kt   the object card's facts
            Tonight.kt    the Tonight report and meteor showers
 ```
@@ -44,12 +48,19 @@ sky/AndroidGl.kt    Gl over android.opengl.GLES30
 sky/AndroidSkyPlatform.kt  assets, images, label text in Inter
 sky/SkySurfaceView.kt      the GLSurfaceView, drawing only when asked
 sky/Orientation.kt  rotation-vector sensor, smoothing, true north
-sky/SkyController.kt  view, time, selection, gestures and animations
+sky/SkyController.kt  what's selected, pointing, and what gestures and buttons do
+sky/SkyCamera.kt    where you're looking, and every way that moves: drags, flings, pinches,
+                    flights, following
+sky/SkyClock.kt     what time the sky shows
 data/Settings.kt    settings as one JSON object in SharedPreferences
 data/Locator.kt     location without Play Services, Geocoder names, time-zone guess
 update/AppUpdater.kt  the updater shared with Aquilo and Vigil
-ui/                 Compose screens: SkyScreen, ObjectCard, TimePanel, LayersSheet,
-                    SearchPage, TonightPage, SettingsPage, UpdateDialog, Theme, Components
+ui/SkyScreen.kt     the main screen: the sky, and which page or panel is open
+ui/SkyOverlay.kt    the controls floating over the sky
+ui/SkyGestures.kt   what fingers do on the sky
+ui/PhoneLocation.kt asking for the location and keeping it fresh
+ui/                 the rest: ObjectCard, TimePanel, LayersSheet, the full pages (Search, Tonight,
+                    Settings, Location, Help, About), Welcome, UpdateDialog, Theme, Components
 ```
 
 ## Coordinate frames
@@ -70,7 +81,8 @@ views. `Projector.kt` repeats exactly the same steps on the CPU.
 
 `SkyScreen` runs a loop on the display's frame clock. When something is moving (pointing,
 a fling, time-lapse, an animation) it asks `SkyController` for a `FrameInput` every frame;
-otherwise once a second, so a still sky costs almost no battery. The GL thread draws it:
+otherwise, or while a full page covers the sky, once a second, so it costs little battery. The
+GL thread draws it:
 
 1. **Sky**: one full-screen pass. For each pixel it works out the direction, its altitude and
    angle from the Sun and Moon, and colours it (night, moonlight, twilight, day, light
@@ -90,19 +102,27 @@ otherwise once a second, so a still sky costs almost no battery. The GL thread d
    (selection first, then planets, compass points, constellations, stars and deep-sky objects,
    skipping any that would overlap), then drawn from the label atlas.
 
+Each of these is a class in `render/pass/`, with its shader, its buffers and its colours in one
+file. To change how something looks, open its pass. To add a layer, write a pass and add it to the
+list in `SkyRenderer`.
+
+OpenGL keeps its settings from one draw to the next, so a pass must call `Painter.blend` itself
+just before it draws, and never count on what the last one left behind. `RendererTest` checks
+this.
+
 ## Zooming into a star
 
 When a selected star is near the middle of the screen and the field of view drops below 0.4°,
-`SkyRenderer.updateFocus` starts fading the rest of the sky (sky glow, Milky Way, other stars,
-lines, labels) and `drawStarDisc` draws the star as a sphere in a screen-space quad
-(`Shaders.STAR_DISC_FS`): cellular-noise granulation, starspots, limb darkening and reddening,
+the rest of the sky starts fading (sky glow, Milky Way, other stars,
+lines, labels; see `Frame.closeUp`) and `StarSpherePass` draws the star as a sphere: cellular-noise granulation, starspots, limb darkening and reddening,
 a corona and prominences, all set from `StarPhysics`. By 0.02° only the star is left. The
-disc's size follows `SkyRenderer.starDiscFraction`. The Zoom button frames a star at
-`starFrameFraction` of the screen and a planet at `bodyFrameFraction`, both growing with the
+disc's size follows `Framing.starDiscFraction`. The Zoom button frames a star at
+`Framing.starFrameFov` and a planet at `Framing.bodyFrameFov`, which leave larger objects
+larger on screen, growing with the
 object's real radius. The Sun, zoomed in, is drawn by
 the same star shader.
 
-The Milky Way photograph is only 2048×1024. `milkyWay()` in the sky shader sharpens it against a
+The Milky Way photograph is only 2048×1024. `milkyWay()` in `SkyPass` sharpens it against a
 blurrier mip level and, where it's magnified, adds fine dust and faint-star grain that follow
 its own brightness.
 
@@ -111,7 +131,7 @@ the card's description, temperature and size come from the same `StarPhysics` nu
 
 ## Flights
 
-`SkyController.follow` builds a `Flight`: pull back while turning (if the target is far off),
+`SkyCamera.flyTo` makes a `Flight`: pull back while turning (if the target is far off),
 then a dive (cubic speed-up, cubic braking) to a little past the target zoom, then a settle.
-The target is re-aimed every frame. During the dive the controller sets `FrameInput.warp`, and
-the renderer draws the brightest stars as streaks towards the centre (`Shaders.STREAK_FS`).
+The target is re-aimed every frame. During the dive the camera sets `FrameInput.warp`, and
+the renderer draws the brightest stars as streaks towards the centre (`StreakPass`).

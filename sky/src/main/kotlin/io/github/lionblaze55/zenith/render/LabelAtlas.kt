@@ -1,6 +1,6 @@
 /*
  * Every label the sky can show, drawn once into a single texture. Each frame the renderer
- * picks which labels fit (see SkyRenderer.buildLabels) and draws them as small quads cut out of
+ * picks which labels fit (see pass/LabelPass) and draws them as small quads cut out of
  * this atlas, so text costs almost nothing per frame.
  */
 package io.github.lionblaze55.zenith.render

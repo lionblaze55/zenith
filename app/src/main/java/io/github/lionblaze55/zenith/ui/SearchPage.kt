@@ -147,7 +147,7 @@ private fun moonElongation(sky: SkyController, moon: io.github.lionblaze55.zenit
 /** What's worth looking at right now: the Moon and planets above the horizon, then bright stars and constellations. */
 private fun suggestions(sky: SkyController): List<SkyObjects.Hit> {
     val out = ArrayList<SkyObjects.Hit>()
-    val jd = Time.jdUt(sky.skyTime())
+    val jd = Time.jdUt(sky.clock.now())
     val bodies = sky.lastFrame?.bodies ?: io.github.lionblaze55.zenith.astro.Ephemeris.all(jd, sky.observer())
     val world = Frames.worldMatrix(jd, sky.place.lat, sky.place.lon)
     fun up(d: io.github.lionblaze55.zenith.astro.Vec3) = (world * d).z > 0.02

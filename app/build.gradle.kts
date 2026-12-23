@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.lionblaze55.zenith"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.5.0"
+        versionCode = 10
+        versionName = "1.5.1"
     }
 
     // Release signing. CI passes the keystore through environment variables (repo secrets);
@@ -46,11 +46,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    androidResources {
-        // The star catalog and drawings are read straight from the APK; storing them uncompressed
-        // lets Android map them instead of inflating them on every launch.
-        noCompress += listOf("bin")
-    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true

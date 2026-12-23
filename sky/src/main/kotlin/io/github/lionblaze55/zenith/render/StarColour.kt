@@ -45,9 +45,6 @@ object StarColour {
     /** Temperature for a catalogue B-V colour index. */
     fun kelvinFromBv(bv: Float): Double = StarPhysics.temperatureFromBv(bv.coerceIn(-0.4f, 2.0f).toDouble())
 
-    /** sRGB 0xRRGGBB for UI drawing. */
-    fun argb(kelvin: Double): Int {
-        val c = of(kelvin)
-        return (0xFF shl 24) or ((c[0] * 255).toInt() shl 16) or ((c[1] * 255).toInt() shl 8) or (c[2] * 255).toInt()
-    }
+    /** The point-of-light colour for a catalogue B-V index. */
+    fun ofBv(bv: Float): FloatArray = point(kelvinFromBv(bv))
 }

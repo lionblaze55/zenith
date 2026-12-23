@@ -7,7 +7,9 @@
  */
 package io.github.lionblaze55.zenith.data
 
+import io.github.lionblaze55.zenith.astro.RAD
 import io.github.lionblaze55.zenith.astro.Vec3
+import io.github.lionblaze55.zenith.astro.angleBetween
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.DataInputStream
@@ -56,7 +58,14 @@ data class Constellation(
     /** Stick figure as chains of J2000 unit vectors (x, y, z, x, y, z, ...). */
     val lines: List<FloatArray>,
     val about: String,
-)
+) {
+    /** Degrees from [label] to the furthest end of the figure, at least 5. */
+    val reach: Double get() = lines.maxOfOrNull { chain ->
+        (0 until chain.size / 3).maxOf { i ->
+            angleBetween(Vec3(chain[i * 3].toDouble(), chain[i * 3 + 1].toDouble(), chain[i * 3 + 2].toDouble()), label) * RAD
+        }
+    }?.coerceAtLeast(5.0) ?: 5.0
+}
 
 /** A constellation drawing: a [grid] x [grid] mesh of (x, y, z, u, v) vertices on atlas [page]. */
 class ArtMesh(val abbr: String, val page: Int, val grid: Int, val vertices: FloatArray) {
@@ -81,7 +90,7 @@ data class DeepSky(
     val sizeArcmin: Double,
     val dir: Vec3,
 ) {
-    val isMessier get() = id.startsWith("M") && id.drop(1).all { it.isDigit() }
+    val isMessier = id.startsWith("M") && id.drop(1).all { it.isDigit() }
     val title get() = name.ifEmpty { id }
 }
 
@@ -104,7 +113,8 @@ class SkyCatalog(
         starInfo.mapIndexedNotNull { i, s -> if (s.name.isNotEmpty()) i to s.name else null }
     }
 
-    fun constellation(abbr: String) = constellations.firstOrNull { it.abbr == abbr }
+    private val byAbbr = constellations.associateBy { it.abbr }
+    fun constellation(abbr: String) = byAbbr[abbr]
 
     companion object {
         /** Loads everything except star names, which come later on demand. */
@@ -161,9 +171,12 @@ class SkyCatalog(
         }
 
         private fun readStarInfo(input: InputStream): List<StarInfo> = input.bufferedReader().useLines { lines ->
+            // 99,000 stars share 88 constellations and a few thousand spectral types: keep one copy of each.
+            val seen = HashMap<String, String>()
+            fun shared(s: String) = seen.getOrPut(s) { s }
             lines.filter { !it.startsWith("#") }.map { line ->
                 val f = line.split('\t')
-                StarInfo(f[0].toIntOrNull() ?: 0, f[1], f[2], f[3], f[4].toDoubleOrNull(), f.getOrElse(5) { "" })
+                StarInfo(f[0].toIntOrNull() ?: 0, f[1], f[2], shared(f[3]), f[4].toDoubleOrNull(), shared(f.getOrElse(5) { "" }))
             }.toList()
         }
 

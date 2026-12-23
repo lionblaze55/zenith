@@ -24,16 +24,6 @@ object Frames {
     /** Ecliptic (J2000) to equatorial (J2000). */
     val ECLIPTIC_TO_EQUATORIAL: Mat3 = Mat3.rotX(OBLIQUITY_J2000 * DEG)
 
-    /**
-     * Equatorial (J2000) to galactic coordinates (Hipparcos definition). Rows are the galactic
-     * x (towards the centre), y (direction of rotation) and z (north galactic pole).
-     */
-    val EQUATORIAL_TO_GALACTIC = Mat3(doubleArrayOf(
-        -0.0548755604, -0.8734370902, -0.4838350155,
-        0.4941094279, -0.4448296300, 0.7469822445,
-        -0.8676661490, -0.1980763734, 0.4559837762,
-    ))
-
     /** Mean obliquity of the ecliptic in degrees, [t] in Julian centuries of TT (Meeus 22.2). */
     fun meanObliquity(t: Double): Double =
         23.0 + 26.0 / 60 + 21.448 / 3600 - (46.8150 * t + 0.00059 * t * t - 0.001813 * t * t * t) / 3600
