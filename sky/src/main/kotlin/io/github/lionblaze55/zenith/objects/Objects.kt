@@ -27,16 +27,19 @@ class SkyObjects(val catalog: SkyCatalog) {
      * What's under a tap at (x, y) pixels in the last frame, preferring bright things and
      * planets. Falls back to the constellation there. [density] is pixels per dp.
      */
-    fun pick(frame: FrameOutput, x: Double, y: Double, density: Float, deepSkyShown: Boolean): SkyObject? {
+    fun pick(frame: FrameOutput, x: Double, y: Double, density: Float, deepSkyShown: Boolean, planetsShown: Boolean = true): SkyObject? {
         val p = frame.projector
         val reach = 30.0 * density
         var best: SkyObject? = null
         var bestScore = Double.MAX_VALUE
 
         for (b in frame.bodies) {
+            if (b.body.isPlanet && !planetsShown) continue
             val c = p.camera(b.dir)
             val s = p.screenOfCamera(c) ?: continue
             val r = maxOf(b.radiusDeg * DEG * p.pxPerRadianAt(c), 0.0)
+            // Too faint to be drawn and not zoomed in on: don't pick something you can't see.
+            if (b.body.isPlanet && b.magnitude > frame.limitMag + 1.5 && r < 2 * density) continue
             val d = hypot(s.x - x, s.y - y)
             if (d < r + reach) {
                 val score = (d - r).coerceAtLeast(0.0) - 14 * density     // planets win ties

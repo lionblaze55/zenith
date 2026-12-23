@@ -84,6 +84,12 @@ fun ZenithTheme(night: Boolean, content: @Composable () -> Unit) {
     val scheme = darkColorScheme(
         primary = p.accent, onPrimary = p.onAccent, secondary = p.accent, background = p.page, surface = p.glassStrong,
         onSurface = p.text, onBackground = p.text, surfaceVariant = p.chip, onSurfaceVariant = p.textDim, outline = p.stroke,
+        // Used by the date and time pickers.
+        surfaceContainerHigh = if (night) Color(0xFF120303) else Color(0xFF111725),
+        surfaceContainerHighest = if (night) Color(0xFF260806) else Color(0xFF1E2638),
+        primaryContainer = if (night) Color(0xFF4A0F0B) else Color(0xFF4A3D20), onPrimaryContainer = p.text,
+        tertiaryContainer = if (night) Color(0xFF4A0F0B) else Color(0xFF4A3D20), onTertiaryContainer = p.text,
+        outlineVariant = p.stroke,
     )
     val base = TextStyle(fontFamily = inter, color = p.text)
     val type = Typography(

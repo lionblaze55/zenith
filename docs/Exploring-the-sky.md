@@ -49,6 +49,8 @@ Tap a star, planet or object to select it. A gold ring marks it and a card slide
 - **Follow** to turn to it and keep it in view as the sky turns, even while time travelling.
   It sits in the clear sky above the card. A "Following" chip at the top shows it's on; tap
   the chip, or drag the sky, to let go. Pinching keeps following.
+- **Rises**, **Highest** and **Sets**: tap a time to see the sky then. If the object is below the
+  horizon, **See it up** goes to when it's highest;
 - **Zoom** to fly to it and frame it (for a constellation, **Frame** fits the whole figure);
 - the arrow button for everything else: brightness, distance, temperature and size (stars),
   catalog numbers and position. Constellations include the story behind them.

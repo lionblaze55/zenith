@@ -26,26 +26,34 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RemoveRedEye
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.data.SettingsStore
 import io.github.lionblaze55.zenith.render.Layers
+import io.github.lionblaze55.zenith.render.Look
+import kotlin.math.min
 
 @Composable
 fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
     val s = store.value
     val l = s.layers
     val k = s.look
-    BottomSheet(visible, onDismiss) {
+    BottomSheet(visible, onDismiss, dim = 0.1f) {
         Text("Sky layers", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.heightIn(max = min(520, (LocalConfiguration.current.screenHeightDp * 0.62f).toInt()).dp).verticalScroll(rememberScrollState())) {
             val tiles: List<Triple<String, ImageVector, Pair<Boolean, (Layers) -> Layers>>> = listOf(
                 Triple("Lines", Icons.Rounded.Hub, l.constellationLines to { x: Layers -> x.copy(constellationLines = !x.constellationLines) }),
                 Triple("Artwork", Icons.Rounded.Brush, l.constellationArt to { x: Layers -> x.copy(constellationArt = !x.constellationArt) }),
@@ -78,6 +86,15 @@ fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
             SliderRow("Light pollution", k.lightPollution, 0f..1f, pollutionLabel(k.lightPollution)) { v -> store.updateLook { it.copy(lightPollution = v) } }
             SwitchRow("Star spikes", "Faint four-pointed rays on the brightest stars, like a telescope photo", k.spikes) { v -> store.updateLook { it.copy(spikes = v) } }
             SwitchRow("Twinkling stars", "A gentle shimmer, strongest near the horizon. Uses a little more battery", k.twinkle) { v -> store.updateLook { it.copy(twinkle = v) } }
+            // Two taps, so a stray one doesn't undo your choices. Night vision and label size stay.
+            var sure by remember(visible) { mutableStateOf(false) }
+            SettingRow(if (sure) "Tap again to reset" else "Reset layers and look", "Back to how Zenith came", Icons.Rounded.Restore, onClick = {
+                if (sure) {
+                    store.updateLayers { Layers() }
+                    store.updateLook { Look(nightMode = it.nightMode, labelScale = it.labelScale) }
+                }
+                sure = !sure
+            })
         }
     }
 }

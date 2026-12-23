@@ -7,10 +7,11 @@ The phone's compass is the usual cause. To fix it:
 1. Move away from metal and magnets: cars, railings, speakers, magnetic phone mounts and some
    cases with magnetic clasps.
 2. Wave the phone in a slow figure of eight a few times. This recalibrates the compass.
-3. Check against something you know: the Moon, a bright planet or the Sun's direction.
+3. If it's still off, tap **Line up**, point at the Moon or a bright star you know, and drag
+   sideways until Zenith's one sits on top of the real one. Tap **Done**.
 
-Small errors of a few degrees are normal for phone compasses. The view follows the compass, so
-it can't be more accurate than it is.
+Small errors of a few degrees are normal for phone compasses. Lining up lasts until you close
+Zenith, because the error changes from place to place.
 
 ## The view shakes or lags in pointing mode
 

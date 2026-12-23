@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.5.0
+
+New
+
+- **Line up** in pointing mode: if the compass is off, drag the sky sideways until it matches the
+  real one. Zenith also says when the phone reports that its compass needs calibrating.
+- While pointing at something you've picked, the card says which way to turn, and **Take me
+  there** flies to it instead. (The old **Show me** button did nothing in pointing mode.)
+- Search, Time and Layers stay on screen while an object's card is open.
+- A night vision button on the main screen.
+- Tap the date or the clock in the time panel to choose one exactly.
+- Tap an object's rise, highest or set time to see the sky then. If it's below the horizon,
+  **See it up** goes to when it's highest.
+- A running time-lapse can be paused from the top of the screen.
+- **Gestures and tips** in Settings, and **Reset layers and look** in Layers.
+
+Fixed
+
+- The "Following" chip covered the date and the Now button when you moved through time.
+- Tapping the selected object closed its card, which also got in the way of double-tapping.
+- Closing a star's card while zoomed deep into it left you with an almost empty sky. It now
+  zooms back out.
+- Search and Tonight could arrive at the deep zoom left over from the last object.
+- A place you picked could be replaced by the phone's location a few seconds after opening.
+- "Use my location" says so when it's refused or can't find you, and the location is checked
+  again when you come back after an hour or more.
+- Coordinates can be typed with a minus sign on every keyboard, and with a decimal comma.
+- Label size changes straight away instead of the next time Zenith opens.
+- Stars in Search were all drawn orange; each now has its own colour, and the Moon its phase.
+- Planets that are hidden or too faint to see can no longer be tapped by accident.
+- Back from Location returns to Settings if that's where you came from.
+- The sky dims less behind the Time and Layers panels, so you can see what you're changing.
+- Turning pointing off for a moment no longer changes the "Start by pointing" setting.
+- Bigger close, back and details buttons.
+
 ## 1.4.0
 
 - Zenith opens at about the same field of view as your phone's camera (read from the camera, no

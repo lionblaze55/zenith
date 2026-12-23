@@ -43,7 +43,8 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,7 +71,7 @@ import io.github.lionblaze55.zenith.update.AppUpdater
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, onLocation: () -> Unit, onAbout: () -> Unit) {
+fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, onLocation: () -> Unit, onAbout: () -> Unit, onHelp: () -> Unit) {
     val ctx = LocalContext.current
     val s = store.value
     val scope = rememberCoroutineScope()
@@ -83,7 +84,11 @@ fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SectionLabel("Location")
             SettingRow(sky.place.name.ifEmpty { "Not set" },
-                if (s.autoLocation) "From your phone · ${"%.2f".format(sky.place.lat)}°, ${"%.2f".format(sky.place.lon)}°" else "Chosen by hand",
+                when {
+                    s.autoLocation && s.lastPlace != null -> "From your phone · ${"%.2f".format(sky.place.lat)}°, ${"%.2f".format(sky.place.lon)}°"
+                    !s.autoLocation && s.manualPlace != null -> "Chosen by hand"
+                    else -> "Guessed from your time zone. Tap to set it"
+                },
                 Icons.Rounded.LocationOn, onClick = onLocation)
 
             SectionLabel("Viewing")
@@ -92,7 +97,6 @@ fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, 
             SwitchRow("Keep the screen on", "While Zenith is open", s.keepScreenOn, Icons.Rounded.LightMode) { v -> store.update { it.copy(keepScreenOn = v) } }
             SwitchRow("Battery saver", "Draws at half the frame rate", s.batterySaver, Icons.Rounded.BatterySaver) { v -> store.update { it.copy(batterySaver = v) } }
             SliderRow("Label size", s.look.labelScale, 0.8f..1.4f, "${(s.look.labelScale * 100).toInt()}%") { v -> store.updateLook { it.copy(labelScale = v) } }
-            Text("Label size applies the next time Zenith opens.", style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.textFaint, modifier = Modifier.padding(start = 4.dp))
 
             SectionLabel("App updates")
             SwitchRow("Check when the app opens", "At most every 6 hours, from GitHub releases", s.checkUpdates, Icons.Rounded.SystemUpdate) { v -> store.update { it.copy(checkUpdates = v) } }
@@ -122,8 +126,9 @@ fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, 
             SettingRow("All releases and changelog", "github.com/${AppUpdater.REPO}/releases", onClick = { open("https://github.com/${AppUpdater.REPO}/releases") })
 
             SectionLabel("About")
+            SettingRow("Gestures and tips", "How to get around the sky", Icons.Rounded.TouchApp, onClick = onHelp)
             SettingRow("Zenith ${AppUpdater.installedVersion(ctx)}", "Free and open source (GPL-3.0). Works offline; no accounts, no tracking.", Icons.Rounded.Info, onClick = onAbout)
-            SettingRow("Website and guide", "lionblaze55.github.io/zenith", Icons.Rounded.TextFields, onClick = { open("https://lionblaze55.github.io/zenith/") })
+            SettingRow("Website and guide", "lionblaze55.github.io/zenith", Icons.Rounded.Language, onClick = { open("https://lionblaze55.github.io/zenith/") })
             SettingRow("Support on Ko-fi", "ko-fi.com/lionblaze55", Icons.Rounded.Favorite, onClick = { open("https://ko-fi.com/lionblaze55") })
             Spacer(Modifier.navigationBarsPadding().height(32.dp))
         }
@@ -132,9 +137,11 @@ fun SettingsPage(store: SettingsStore, sky: SkyController, onClose: () -> Unit, 
 }
 
 @Composable
-fun LocationPage(store: SettingsStore, locator: Locator, current: Place, onClose: () -> Unit, onUseDevice: () -> Unit) {
+fun LocationPage(store: SettingsStore, locator: Locator, current: Place, denied: Boolean, onClose: () -> Unit, onUseDevice: () -> Unit) {
     val p = LocalPalette.current
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<Place>()) }
     var searched by remember { mutableStateOf(false) }
@@ -146,26 +153,34 @@ fun LocationPage(store: SettingsStore, locator: Locator, current: Place, onClose
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SettingRow("Use my location", if (locator.hasPermission()) "Approximate, from your phone" else "Zenith asks for your approximate location",
                 Icons.Rounded.MyLocation, onClick = { onUseDevice(); onClose() })
+            // After a refusal Android may stop asking, so offer the way to change your mind.
+            if (denied && !locator.hasPermission()) SettingRow("Allow it in Android's settings", "Open Permissions, then Location", Icons.Rounded.LocationOn, onClick = {
+                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+            })
 
             SectionLabel("Search for a place")
             Field(query, { query = it }, "City or town", Icons.Rounded.Search, ImeAction.Search) {
-                scope.launch { results = locator.search(query); searched = true }
+                if (query.isNotBlank() && !searching) scope.launch {
+                    searching = true; results = locator.search(query); searching = false; searched = true
+                }
             }
-            if (searched && results.isEmpty()) Text("No places found. Your phone may not have a place search; enter coordinates below.",
+            if (searching) Text("Searching…", style = MaterialTheme.typography.bodySmall, color = p.textDim, modifier = Modifier.padding(8.dp))
+            else if (searched && results.isEmpty()) Text("No places found. Searching needs an internet connection; coordinates always work.",
                 style = MaterialTheme.typography.bodySmall, color = p.textDim, modifier = Modifier.padding(8.dp))
-            results.forEach { r ->
+            if (!searching) results.forEach { r ->
                 SettingRow(r.name, "%.3f°, %.3f°".format(r.lat, r.lon), Icons.Rounded.LocationOn, onClick = { choose(r) })
             }
 
             SectionLabel("Coordinates")
+            // The full keyboard, because many number pads have no minus sign.
             Row {
-                Box(Modifier.weight(1f)) { Field(lat, { lat = it }, "Latitude", null, ImeAction.Next, KeyboardType.Decimal) {} }
+                Box(Modifier.weight(1f)) { Field(lat, { lat = it }, "Latitude", null, ImeAction.Next, KeyboardType.Ascii) {} }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f)) { Field(lon, { lon = it }, "Longitude", null, ImeAction.Done, KeyboardType.Decimal) {} }
+                Box(Modifier.weight(1f)) { Field(lon, { lon = it }, "Longitude", null, ImeAction.Done, KeyboardType.Ascii) {} }
             }
             Text("North and east are positive: New York is 40.71, −74.01.", style = MaterialTheme.typography.bodySmall, color = p.textFaint, modifier = Modifier.padding(6.dp))
-            val la = lat.replace('−', '-').toDoubleOrNull()
-            val lo = lon.replace('−', '-').toDoubleOrNull()
+            val la = coordinate(lat)
+            val lo = coordinate(lon)
             val ok = la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0
             Box(
                 Modifier.padding(top = 8.dp).clip(CircleShape).background(if (ok) p.accent else p.chip)
@@ -175,6 +190,57 @@ fun LocationPage(store: SettingsStore, locator: Locator, current: Place, onClose
         }
     }
 }
+
+/** Reads "-74.01", "−74,01" and " 40.71 " alike. */
+private fun coordinate(s: String): Double? = s.trim().replace('−', '-').replace(',', '.').toDoubleOrNull()
+
+/** The gestures, on one page that works offline. */
+@Composable
+fun HelpPage(canPoint: Boolean, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
+        PageHeader("Gestures and tips", null, onClose)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            HELP.forEach { (section, tips) ->
+                if (section == "Pointing" && !canPoint) return@forEach
+                SectionLabel(section)
+                tips.forEach { (title, body) ->
+                    Column(Modifier.padding(vertical = 7.dp, horizontal = 4.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        Text(body, style = MaterialTheme.typography.bodyMedium, color = p.textDim)
+                    }
+                }
+            }
+            Spacer(Modifier.navigationBarsPadding().height(32.dp))
+        }
+    }
+}
+
+private val HELP = listOf(
+    "Looking around" to listOf(
+        "Drag" to "Moves the sky.",
+        "Pinch" to "Zooms. Pinch out for a fisheye view of the whole sky. The button at the bottom right goes back to the normal zoom.",
+        "Tap" to "Opens a card for the star, planet, nebula or constellation under your finger.",
+        "Double-tap" to "Flies to an object and zooms in on it. On empty sky, zooms in there.",
+    ),
+    "On a card" to listOf(
+        "Follow" to "Keeps the object in view as the sky turns. Drag the sky to let go.",
+        "Zoom" to "Flies in close. Keep pinching into a star to see it as a sphere.",
+        "Rises, Highest and Sets" to "Tap a time to see the sky at that moment. Now, at the top, brings you back.",
+    ),
+    "Pointing" to listOf(
+        "The compass button" to "Hold the phone up and the sky on screen follows it. Dragging turns pointing off.",
+        "Line up" to "If the sky is turned to one side, wave the phone in a figure 8. If it's still off, tap Line up and drag the sky into place.",
+        "Finding something" to "Pick it in Search, then follow the arrow. The card says which way to turn.",
+    ),
+    "Time" to listOf(
+        "The dial" to "Drag it to move through time, or tap the date or the clock to choose one.",
+        "Play" to "Runs time forwards or backwards. The pause button stays at the top when you close the panel.",
+    ),
+    "In the dark" to listOf(
+        "The eye button" to "Turns everything red, so your eyes stay used to the dark.",
+    ),
+)
 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, hint: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, action: ImeAction,
@@ -190,7 +256,7 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, icon:
             if (value.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = p.textFaint)
             BasicTextField(value, onChange, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge.copy(color = p.text),
                 cursorBrush = SolidColor(p.accent), keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = action),
-                keyboardActions = KeyboardActions(onAny = { onAction() }), modifier = Modifier.fillMaxWidth())
+                keyboardActions = KeyboardActions(onAny = { onAction(); defaultKeyboardAction(action) }), modifier = Modifier.fillMaxWidth())
         }
     }
 }

@@ -47,7 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -91,7 +93,7 @@ fun RoundButton(icon: ImageVector, description: String, active: Boolean = false,
 fun Pill(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, accent: Boolean = false, onClick: (() -> Unit)? = null) {
     val p = LocalPalette.current
     Glass(modifier.let { if (onClick != null) it.clip(CircleShape).clickable(onClick = onClick) else it }, CircleShape) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = if (onClick != null) 11.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, null, tint = if (accent) p.accent else p.textDim, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(7.dp))
@@ -166,7 +168,7 @@ fun ToggleTile(label: String, icon: ImageVector, on: Boolean, modifier: Modifier
     Column(
         modifier.clip(shape).background(if (on) p.accentSoft else p.chip)
             .border(1.dp, if (on) p.accent.copy(alpha = 0.55f) else p.stroke, shape)
-            .clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 8.dp),
+            .toggleable(on, role = Role.Switch) { onClick() }.padding(vertical = 14.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -187,15 +189,15 @@ fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * A panel that slides up from the bottom over a dimmed sky. Tapping outside or pressing back
+ * A panel that slides up from the bottom over a sky dimmed by [dim]. Tapping outside or pressing back
  * calls [onDismiss].
  */
 @Composable
-fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, dim: Float = 0.35f, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            Box(Modifier.fillMaxSize().background(p.page.copy(alpha = 0.35f)).quietClick(onDismiss))
+            Box(Modifier.fillMaxSize().background(p.page.copy(alpha = dim)).quietClick(onDismiss))
         }
         AnimatedVisibility(
             visible, Modifier.align(Alignment.BottomCenter),
@@ -221,7 +223,7 @@ fun BottomSheet(visible: Boolean, onDismiss: () -> Unit, content: @Composable Co
 fun PageHeader(title: String, subtitle: String? = null, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", size = 42.dp, onClick = onBack)
+        RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", size = 48.dp, onClick = onBack)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.headlineSmall, color = p.text)

@@ -11,6 +11,7 @@
 package io.github.lionblaze55.zenith.ui
 
 import android.Manifest
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,8 +55,12 @@ import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ZoomInMap
 import androidx.compose.material.icons.rounded.ZoomOutMap
@@ -115,7 +120,7 @@ import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.sky.SkySurfaceView
 import kotlinx.coroutines.launch
 
-enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT }
+enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, HELP }
 enum class Panel { NONE, TIME, LAYERS }
 
 /**
@@ -148,6 +153,11 @@ fun SkyScreen(
     var panel by rememberSaveable { mutableStateOf(startPanel) }
     remember { setup(sky); 0 }
     var locating by remember { mutableStateOf(false) }
+    var locationDenied by remember { mutableStateOf(false) }
+    var locatedAt by remember { mutableStateOf(0L) }
+    // Location opens from the top bar and from Settings; closing it goes back to where you were.
+    var locationFrom by rememberSaveable { mutableStateOf(Page.NONE) }
+    var compassHintDismissed by remember { mutableStateOf(false) }
 
     // Where we are: the phone's location, a chosen place, or a guess from the time zone.
     val place = remember(settings.autoLocation, settings.manualPlace, settings.lastPlace) {
@@ -156,23 +166,31 @@ fun SkyScreen(
     }
     LaunchedEffect(place) { sky.setLocation(place) }
 
-    fun refreshLocation() {
-        if (!locator.hasPermission()) return
+    /** Asks the phone where it is. [asked]: you pressed "Use my location", so switch to it and say if it fails. */
+    fun refreshLocation(asked: Boolean) {
+        if (!locator.hasPermission() || locating) return
         locating = true
         scope.launch {
             val loc = locator.current()
-            if (loc != null) {
+            if (loc == null) {
+                if (asked) Toast.makeText(ctx, "Couldn't find your location. Is location turned on?", Toast.LENGTH_LONG).show()
+            } else {
+                locatedAt = System.currentTimeMillis()
                 val name = locator.nameOf(loc.latitude, loc.longitude) ?: "%.2f°, %.2f°".format(loc.latitude, loc.longitude)
-                store.update { it.copy(lastPlace = Place(loc.latitude, loc.longitude, name), autoLocation = true) }
+                store.update { it.copy(lastPlace = Place(loc.latitude, loc.longitude, name), autoLocation = it.autoLocation || asked) }
             }
             locating = false
         }
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) refreshLocation()
+        locationDenied = !granted
+        if (granted) refreshLocation(asked = true) else {
+            Toast.makeText(ctx, "Without your location, pick a place instead", Toast.LENGTH_LONG).show()
+            page = Page.LOCATION
+        }
     }
     LaunchedEffect(Unit) {
-        if (settings.autoLocation && locator.hasPermission()) refreshLocation()
+        if (settings.autoLocation && locator.hasPermission()) refreshLocation(asked = false)
         if (settings.startPointing && sky.canPoint && settings.seenWelcome) sky.switchPointing(true)
     }
 
@@ -182,7 +200,11 @@ fun SkyScreen(
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
                 Lifecycle.Event.ON_PAUSE -> { view.onPause(); sky.onPause() }
-                Lifecycle.Event.ON_RESUME -> { view.onResume(); sky.onResume() }
+                Lifecycle.Event.ON_RESUME -> {
+                    view.onResume(); sky.onResume()
+                    // Back after a while, maybe somewhere else: check where we are again.
+                    if (locatedAt > 0 && System.currentTimeMillis() - locatedAt > 3_600_000L && store.value.autoLocation) refreshLocation(asked = false)
+                }
                 else -> {}
             }
         }
@@ -284,7 +306,7 @@ fun SkyScreen(
                 Canvas(Modifier.size(64.dp)) {
                     drawCircle(p.text.copy(alpha = 0.55f), radius = size.minDimension / 2 - 2.dp.toPx(), style = Stroke(1.4.dp.toPx()))
                 }
-                if (r.centreName.isNotEmpty() && sky.selection == null) {
+                if (r.centreName.isNotEmpty() && sky.selection == null && !sky.aligning) {
                     Column(Modifier.padding(top = 128.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Pill(r.centreName, onClick = { r.centre?.let { sky.select(it) } })
                         Spacer(Modifier.height(4.dp))
@@ -294,19 +316,33 @@ fun SkyScreen(
             }
         }
 
-        TopBar(sky, place, locating, onPlace = { page = Page.LOCATION }, onTime = { panel = Panel.TIME })
-
-        // While following, a small chip says so; tapping it lets go.
-        AnimatedVisibility(sky.following && sky.selection != null, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 58.dp),
-            enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
-            Pill("Following ${sky.selection?.let { sky.objects.name(it) } ?: ""}  ✕", Icons.Rounded.GpsFixed, accent = true, onClick = { sky.unfollow() })
-        }
+        val guessed = settings.lastPlace == null && (settings.autoLocation || settings.manualPlace == null)
+        TopBar(sky, place, locating, guessed, onPlace = { locationFrom = Page.NONE; page = Page.LOCATION }, onTime = { panel = Panel.TIME },
+            compassHint = r.compassOff && !compassHintDismissed && !sky.aligning, onDismissHint = { compassHintDismissed = true }, onChange = { touched++ })
 
         // Bottom: the object card, or the controls.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(sky.aligning) { AlignBar(sky) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (sky.selection != null) {
+                    // The object card covers the bottom bar, so its main buttons stay within reach here.
+                    RoundButton(Icons.Rounded.Search, "Search", size = 46.dp) { page = Page.SEARCH }
+                    Spacer(Modifier.width(8.dp))
+                    RoundButton(Icons.Rounded.Schedule, "Time", size = 46.dp) { panel = Panel.TIME }
+                    Spacer(Modifier.width(8.dp))
+                    RoundButton(Icons.Rounded.Layers, "Layers", size = 46.dp) { panel = Panel.LAYERS }
+                } else {
+                    val night = settings.look.nightMode
+                    RoundButton(Icons.Rounded.RemoveRedEye, if (night) "Turn night vision off" else "Turn night vision on", active = night, size = 46.dp) {
+                        store.updateLook { it.copy(nightMode = !night) }
+                    }
+                    if (sky.pointing && !sky.aligning) {
+                        Spacer(Modifier.width(8.dp))
+                        Pill("Line up", Icons.Rounded.SwapHoriz, accent = sky.aligned, onClick = { sky.startAligning() })
+                    }
+                }
+                Spacer(Modifier.weight(1f))
                 // Back to the natural zoom, from zoomed in or from the wide fisheye view.
                 AnimatedVisibility(sky.zoomedAway, enter = fadeIn() + scaleIn(initialScale = 0.85f), exit = fadeOut() + scaleOut(targetScale = 0.85f)) {
                     RoundButton(if (sky.fov > sky.defaultFov) Icons.Rounded.ZoomInMap else Icons.Rounded.ZoomOutMap, "Reset zoom", size = 46.dp) { sky.resetZoom(); touched++ }
@@ -314,7 +350,7 @@ fun SkyScreen(
                 Spacer(Modifier.width(10.dp))
                 if (sky.canPoint) {
                     RoundButton(Icons.Rounded.Explore, if (sky.pointing) "Stop pointing" else "Point at the sky", active = sky.pointing, size = 54.dp) {
-                        sky.switchPointing(!sky.pointing); store.update { it.copy(startPointing = sky.pointing) }; touched++
+                        sky.switchPointing(!sky.pointing); touched++
                     }
                 }
             }
@@ -330,7 +366,7 @@ fun SkyScreen(
                 transitionSpec = {
                 (slideInVertically(tween(300)) { it / 2 } + fadeIn(tween(220))) togetherWith (slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160)))
             }) { selected ->
-                if (selected) ObjectCard(sky, onClose = { sky.select(null); touched++ }) else BottomBar(
+                if (selected) ObjectCard(sky, onClose = { sky.close(); touched++ }) else BottomBar(
                     onSearch = { page = Page.SEARCH }, onTonight = { page = Page.TONIGHT },
                     onTime = { panel = Panel.TIME }, onLayers = { panel = Panel.LAYERS }, onSettings = { page = Page.SETTINGS },
                     timeActive = !sky.isLive,
@@ -346,14 +382,16 @@ fun SkyScreen(
             TonightPage(sky, onClose = { page = Page.NONE }, onShow = { sky.findAndShow(it); page = Page.NONE; touched++ })
         }
         FullPage(page == Page.SETTINGS) {
-            SettingsPage(store, sky, onClose = { page = Page.NONE }, onLocation = { page = Page.LOCATION }, onAbout = { page = Page.ABOUT })
+            SettingsPage(store, sky, onClose = { page = Page.NONE }, onLocation = { locationFrom = Page.SETTINGS; page = Page.LOCATION },
+                onAbout = { page = Page.ABOUT }, onHelp = { page = Page.HELP })
         }
         FullPage(page == Page.LOCATION) {
-            LocationPage(store, locator, place, onClose = { page = Page.NONE }, onUseDevice = {
-                if (locator.hasPermission()) refreshLocation() else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            LocationPage(store, locator, place, locationDenied, onClose = { page = locationFrom }, onUseDevice = {
+                if (locator.hasPermission()) refreshLocation(asked = true) else askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
             })
         }
         FullPage(page == Page.ABOUT) { AboutPage(onClose = { page = Page.SETTINGS }) }
+        FullPage(page == Page.HELP) { HelpPage(sky.canPoint, onClose = { page = Page.SETTINGS }) }
 
         if (!settings.seenWelcome) {
             Welcome(canPoint = sky.canPoint, onLocation = {
@@ -362,18 +400,20 @@ fun SkyScreen(
                 if (sky.canPoint) sky.switchPointing(true)
             }, onSkip = {
                 store.update { it.copy(seenWelcome = true) }
-                page = Page.LOCATION
+                locationFrom = Page.NONE; page = Page.LOCATION
             })
         } else {
             UpdatePrompt(settings) { store.update { it.copy(checkUpdates = false) } }
         }
 
-        BackHandler(page != Page.NONE || panel != Panel.NONE || sky.selection != null) {
+        BackHandler(page != Page.NONE || panel != Panel.NONE || sky.aligning || sky.selection != null) {
             when {
-                page == Page.ABOUT -> page = Page.SETTINGS
+                page == Page.ABOUT || page == Page.HELP -> page = Page.SETTINGS
+                page == Page.LOCATION -> page = locationFrom
                 page != Page.NONE -> page = Page.NONE
                 panel != Panel.NONE -> panel = Panel.NONE
-                else -> sky.select(null)
+                sky.aligning -> sky.stopAligning()
+                else -> sky.close()
             }
         }
     }
@@ -390,13 +430,14 @@ private fun stillFrame(input: FrameInput, size: IntSize, refraction: Boolean): F
 }
 
 @Composable
-private fun TopBar(sky: SkyController, place: Place, locating: Boolean, onPlace: () -> Unit, onTime: () -> Unit) {
+private fun TopBar(sky: SkyController, place: Place, locating: Boolean, guessed: Boolean, onPlace: () -> Unit, onTime: () -> Unit,
+                   compassHint: Boolean, onDismissHint: () -> Unit, onChange: () -> Unit) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val r = sky.readout
     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Pill(if (locating) "Locating…" else place.name.ifEmpty { "Choose location" }, Icons.Rounded.LocationOn,
+            Pill(if (locating) "Locating…" else if (guessed) "${place.name}?" else place.name.ifEmpty { "Choose location" }, Icons.Rounded.LocationOn,
                 Modifier.weight(1f, fill = false), onClick = onPlace)
             Spacer(Modifier.width(10.dp))
             // Heading and altitude: where the middle of the screen points.
@@ -404,7 +445,7 @@ private fun TopBar(sky: SkyController, place: Place, locating: Boolean, onPlace:
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(SkyObjects.compass(r.heading), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = p.text)
                     Spacer(Modifier.width(6.dp))
-                    Text("${Format.degrees(r.heading)} · ${Format.degrees(r.altitude)}↑", style = MaterialTheme.typography.labelMedium, color = p.textDim)
+                    Text("${Format.degrees(r.heading)} · ${Format.degrees(kotlin.math.abs(r.altitude))}${if (r.altitude < -0.5) "↓" else "↑"}", style = MaterialTheme.typography.labelMedium, color = p.textDim)
                 }
             }
         }
@@ -412,9 +453,46 @@ private fun TopBar(sky: SkyController, place: Place, locating: Boolean, onPlace:
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val t = r.epochMs
                 Pill("${Format.dayShort(t)} · ${Format.time(ctx, t)}" + if (Format.year(t) != Format.year(sky.now())) " · ${Format.year(t)}" else "",
-                    Icons.Rounded.Schedule, accent = true, onClick = onTime)
+                    Icons.Rounded.Schedule, Modifier.weight(1f, fill = false), accent = true, onClick = onTime)
                 Spacer(Modifier.width(8.dp))
-                Pill("Now", onClick = { sky.goLive() })
+                // A running time-lapse can be paused without opening the time panel.
+                if (sky.timeRate != 1.0) {
+                    val stopped = sky.timeRate == 0.0
+                    RoundButton(if (stopped) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (stopped) "Run time" else "Stop time", size = 42.dp) {
+                        sky.setRate(if (stopped) 1.0 else 0.0); onChange()
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                Pill("Now", onClick = { sky.goLive(); onChange() })
+            }
+        }
+        // While following, a small chip says so; tapping it lets go.
+        AnimatedVisibility(sky.following && sky.selection != null, Modifier.align(Alignment.CenterHorizontally),
+            enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f)) {
+            Pill("Following ${sky.selection?.let { sky.objects.name(it) } ?: ""}  ✕", Icons.Rounded.GpsFixed, Modifier.padding(top = 8.dp),
+                accent = true, onClick = { sky.unfollow() })
+        }
+        AnimatedVisibility(compassHint, Modifier.align(Alignment.CenterHorizontally), enter = fadeIn(), exit = fadeOut()) {
+            Pill("Compass is off: wave the phone in a figure 8  ✕", Icons.Rounded.Explore, Modifier.padding(top = 8.dp), accent = true, onClick = onDismissHint)
+        }
+    }
+}
+
+/** Instructions and buttons while lining the sky up by hand in pointing mode. */
+@Composable
+private fun AlignBar(sky: SkyController) {
+    val p = LocalPalette.current
+    Glass(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp), strong = true) {
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp)) {
+            Text("Line up the sky", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text("Point at the Moon or a bright star you know, then drag sideways until Zenith's one sits on top of it. " +
+                "It stays lined up until you close Zenith.", style = MaterialTheme.typography.bodyMedium, color = p.textDim)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                if (sky.aligned) { Pill("Reset", onClick = { sky.resetAlignment() }); Spacer(Modifier.width(8.dp)) }
+                Pill("Done", accent = true, onClick = { sky.stopAligning() })
             }
         }
     }

@@ -38,7 +38,9 @@ For the best results:
 
 - Hold the phone away from metal (railings, car roofs) and magnets (some phone cases).
 - If the sky looks turned to one side, wave the phone in a figure of eight a few times to
-  recalibrate the compass. See [Troubleshooting](Troubleshooting.md).
+  recalibrate the compass. Zenith shows a reminder when the phone says its compass is off.
+- If it's still off, tap **Line up**, point at the Moon or a star you know, and drag sideways
+  until Zenith's one sits on top of it. It stays lined up until you close Zenith.
 
 ## The screen at a glance
 
@@ -48,6 +50,7 @@ For the best results:
 | Top right | Where the middle of the screen points: compass direction, and degrees above the horizon. |
 | Top, under those | The sky's date and time, shown only when you've moved away from "now". Tap **Now** to come back. |
 | Bottom bar | Search, Tonight, Time, Layers, Settings. |
+| Bottom left | Night vision (the eye) and, while pointing, **Line up**. With a card open: Search, Time and Layers. |
 | Bottom right | Pointing on and off, and Reset zoom when you've zoomed in or out. |
 
 Next: [Exploring the sky](Exploring-the-sky.md).
