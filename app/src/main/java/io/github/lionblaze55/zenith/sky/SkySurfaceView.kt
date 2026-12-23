@@ -17,14 +17,10 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 @SuppressLint("ViewConstructor")
-class SkySurfaceView(context: Context, catalog: SkyCatalog, labelScale: Float = 1f) : GLSurfaceView(context) {
+class SkySurfaceView(context: Context, catalog: SkyCatalog, labelScale: Float, private val onFrame: (FrameOutput) -> Unit) : GLSurfaceView(context) {
     @Volatile private var input: FrameInput? = null
-    @Volatile var onFrame: ((FrameOutput) -> Unit)? = null
 
     private val sky = SkyRenderer(AndroidGl(), AndroidSkyPlatform(context.assets), catalog, resources.displayMetrics.density, labelScale)
-
-    /** The renderer's last frame, for tapping and readouts. */
-    val lastFrame: FrameOutput? get() = sky.lastFrame
 
     init {
         setEGLContextClientVersion(3)
@@ -40,7 +36,7 @@ class SkySurfaceView(context: Context, catalog: SkyCatalog, labelScale: Float = 
             override fun onDrawFrame(gl: GL10?) {
                 val i = input ?: return
                 sky.draw(i)
-                sky.lastFrame?.let { onFrame?.invoke(it) }
+                sky.lastFrame?.let { onFrame(it) }
                 // Keep drawing while a large planet map or constellation art is still loading.
                 if (sky.loadingDetail) requestRender()
             }

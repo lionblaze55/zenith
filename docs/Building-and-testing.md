@@ -5,7 +5,8 @@ You need JDK 17 or newer and the Android SDK (`local.properties` with `sdk.dir`,
 
 ```
 ./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
-./gradlew :sky:test              # astronomy, catalog and search tests
+./gradlew :sky:test              # astronomy, catalog, search and renderer tests
+./gradlew testDebugUnitTest      # camera motion and time
 ./gradlew assembleRelease        # signed if the ZENITH_KEYSTORE variables are set (see Releasing)
 ```
 
@@ -27,6 +28,15 @@ python tools/test/make_fixtures.py
 
 `ObjectsTest.kt` checks the catalog loads, search finds things by name, designation and catalog
 number, and the Tonight report makes sense.
+
+## Renderer and camera tests
+
+`RendererTest.kt` runs the renderer with a pretend GPU (`RecordingGl.kt`) that remembers each draw
+call. It needs no graphics support. It checks that the ground covers the sky in every direction,
+and that no pass depends on blending left over from the one before.
+
+`app/src/test/` has `SkyCameraTest.kt` (flights land on their target and never jump, pinching keeps
+what's under your fingers in place, flings stop) and `SkyClockTest.kt`.
 
 ## Sky renders
 

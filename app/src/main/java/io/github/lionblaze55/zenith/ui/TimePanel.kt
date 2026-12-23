@@ -78,11 +78,11 @@ private enum class Picking { NOTHING, DATE, TIME }
 private fun DateOrTimePicker(picking: Picking, sky: SkyController, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val shown = remember(picking) { Instant.ofEpochMilli(sky.skyTime()).atZone(zone) }
+    val shown = remember(picking) { Instant.ofEpochMilli(sky.clock.now()).atZone(zone) }
     fun go(to: ZonedDateTime) {
         // Choosing a moment stops a running time-lapse, so you stay at it.
-        if (sky.timeRate != 1.0 && sky.timeRate != 0.0) sky.setRate(1.0)
-        sky.setSkyTime(to.toInstant().toEpochMilli())
+        if (sky.clock.rate != 1.0 && sky.clock.rate != 0.0) sky.clock.runAt(1.0)
+        sky.clock.jumpTo(to.toInstant().toEpochMilli())
         onDone()
     }
     if (picking == Picking.DATE) {
@@ -127,7 +127,7 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
     var picking by remember { mutableStateOf(Picking.NOTHING) }
     BottomSheet(visible, onDismiss, dim = 0.1f) {
         val t = sky.readout.epochMs
-        val offset = Format.offset(t - sky.now())
+        val offset = Format.offset(t - sky.clock.realNow())
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 // Tap either to choose it exactly.
@@ -144,7 +144,7 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
                     Icon(Icons.Rounded.Edit, "Choose a time", tint = p.accent, modifier = Modifier.size(16.dp))
                 }
             }
-            Text(if (sky.isLive) "Live" else offset, style = MaterialTheme.typography.titleSmall, color = if (sky.isLive) p.good else p.accent,
+            Text(if (sky.clock.isLive) "Live" else offset, style = MaterialTheme.typography.titleSmall, color = if (sky.clock.isLive) p.good else p.accent,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         Spacer(Modifier.height(14.dp))
@@ -157,16 +157,16 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
                     var carry = 0f
                     detectHorizontalDragGestures(onDragEnd = { carry = 0f }) { change, dx ->
                         change.consume()
-                        if (sky.timeRate != 1.0) sky.setRate(1.0)
+                        if (sky.clock.rate != 1.0) sky.clock.runAt(1.0)
                         drift += dx
                         carry -= dx
                         val steps = carry / tickPx
                         val whole = steps.toLong()
                         // Minutes and hours move smoothly; longer steps click from tick to tick.
                         if (stepIndex <= 1) {
-                            sky.shiftTime((steps * step.ms).roundToLong()); carry = 0f
+                            sky.clock.shift((steps * step.ms).roundToLong()); carry = 0f
                         } else if (whole != 0L) {
-                            sky.shiftTime(whole * step.ms); carry -= whole * tickPx
+                            sky.clock.shift(whole * step.ms); carry -= whole * tickPx
                         }
                         onChange()
                     }
@@ -198,7 +198,7 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
                 Box(
                     Modifier.weight(1f).clip(CircleShape).background(if (on) p.accentSoft else Color.Transparent)
                         .border(1.dp, if (on) p.accent.copy(alpha = 0.5f) else p.stroke, CircleShape)
-                        .clickable { stepIndex = i; if (sky.timeRate != 1.0 && sky.timeRate != 0.0) sky.setRate(s.rate * kotlin.math.sign(sky.timeRate)) }
+                        .clickable { stepIndex = i; if (sky.clock.rate != 1.0 && sky.clock.rate != 0.0) sky.clock.runAt(s.rate * kotlin.math.sign(sky.clock.rate)) }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(s.label, style = MaterialTheme.typography.labelMedium, color = if (on) p.text else p.textDim) }
@@ -207,19 +207,19 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
         Spacer(Modifier.height(14.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RoundButton(Icons.Rounded.FastRewind, "Play backwards", active = sky.timeRate < 0) {
-                sky.setRate(if (sky.timeRate < 0) 1.0 else -step.rate); onChange()
+            RoundButton(Icons.Rounded.FastRewind, "Play backwards", active = sky.clock.rate < 0) {
+                sky.clock.runAt(if (sky.clock.rate < 0) 1.0 else -step.rate); onChange()
             }
-            RoundButton(if (sky.timeRate == 0.0) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (sky.timeRate == 0.0) "Run" else "Stop time", size = 54.dp,
-                active = sky.timeRate == 0.0) {
-                sky.setRate(if (sky.timeRate == 0.0) 1.0 else 0.0); onChange()
+            RoundButton(if (sky.clock.rate == 0.0) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (sky.clock.rate == 0.0) "Run" else "Stop time", size = 54.dp,
+                active = sky.clock.rate == 0.0) {
+                sky.clock.runAt(if (sky.clock.rate == 0.0) 1.0 else 0.0); onChange()
             }
-            RoundButton(Icons.Rounded.FastForward, "Play forwards", active = sky.timeRate > 1) {
-                sky.setRate(if (sky.timeRate > 1) 1.0 else step.rate); onChange()
+            RoundButton(Icons.Rounded.FastForward, "Play forwards", active = sky.clock.rate > 1) {
+                sky.clock.runAt(if (sky.clock.rate > 1) 1.0 else step.rate); onChange()
             }
             Spacer(Modifier.weight(1f))
             Row(
-                Modifier.clip(CircleShape).background(p.accent).clickable { sky.goLive(); onChange() }.padding(horizontal = 18.dp, vertical = 12.dp),
+                Modifier.clip(CircleShape).background(p.accent).clickable { sky.clock.goLive(); onChange() }.padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Restore, null, tint = p.onAccent, modifier = Modifier.size(18.dp))

@@ -34,7 +34,6 @@ class AndroidGl : Gl {
     override fun bindBuffer(target: Int, buffer: Int) = glBindBuffer(target, buffer)
     override fun bufferData(target: Int, size: Int, data: Buffer?, usage: Int) = glBufferData(target, size, data, usage)
     override fun bufferSubData(target: Int, offset: Int, size: Int, data: Buffer) = glBufferSubData(target, offset, size, data)
-    override fun deleteBuffer(buffer: Int) { one[0] = buffer; glDeleteBuffers(1, one, 0) }
     override fun genVertexArray(): Int { glGenVertexArrays(1, one, 0); return one[0] }
     override fun bindVertexArray(vao: Int) = glBindVertexArray(vao)
     override fun vertexAttribPointer(index: Int, size: Int, type: Int, normalized: Boolean, stride: Int, offset: Int) =
@@ -63,6 +62,5 @@ class AndroidGl : Gl {
     override fun blendFunc(src: Int, dst: Int) = glBlendFunc(src, dst)
     override fun drawArrays(mode: Int, first: Int, count: Int) = glDrawArrays(mode, first, count)
     override fun getInteger(name: Int): Int { glGetIntegerv(name, one, 0); return one[0] }
-    override fun getError() = glGetError()
     override fun maxPointSize(): Float { val r = FloatArray(2); glGetFloatv(GL_ALIASED_POINT_SIZE_RANGE, r, 0); return r[1] }
 }

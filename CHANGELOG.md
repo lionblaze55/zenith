@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.1
+
+Fixed
+
+- The ground went see-through and came back as you looked up and down. It depended on whether the
+  Sun or Moon happened to be near the screen.
+- While pinching, the spot under your fingers slowly slid to one side. It now stays put.
+
+Better
+
+- Smoother, and easier on the battery: the sky takes about a third less work to draw. It also stops
+  redrawing constantly behind Search, Settings and the other full pages.
+- A smaller download.
+- The code is reorganised so it's easier to follow and change.
+
 ## 1.5.0
 
 New

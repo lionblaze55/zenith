@@ -304,12 +304,36 @@ def build_art(modern, hip_pos):
         meshes.append({"abbr": abbr, "page": page, "grid": ART_GRID, "vertices": verts})
 
     for i, p in enumerate(pages):
-        # Raw one-channel bytes: uploads straight to a GL_R8 texture with no decoding.
-        (art_dir / f"page{i}.r8").write_bytes(p.tobytes())
+        p.save(art_dir / f"page{i}.jpg", "JPEG", quality=85, optimize=True)
     (OUT / "art.json").write_text(json.dumps({
         "note": "Constellation drawings by Johan Meuris, Free Art License, from Stellarium.",
         "pageSize": ART_PAGE, "pages": len(pages), "art": meshes}, separators=(",", ":")))
     print(f"constellation art: {len(meshes)} drawings on {len(pages)} pages")
+
+
+# ---------------------------------------------------------------------------------------------
+# Font
+
+def build_font():
+    """Inter with only the characters Zenith can need (Latin, Greek, Cyrillic, symbols) and only the
+    weight axis. Android falls back to the phone's own font for anything else."""
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib import instancer
+    raw = fetch("inter-full.ttf", "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf")
+    font = TTFont(io.BytesIO(raw))
+    keep = [*range(0x20, 0x530), *range(0x1E00, 0x1F00), *range(0x2000, 0x20C0), 0x2122, *range(0x2190, 0x2194),
+            0x2212, 0x221A, 0x221E, 0x2248, 0x2260, 0x2264, 0x2265, 0x2609, 0x2715]
+    opts = subset.Options()
+    opts.layout_features = ["kern", "mark", "mkmk", "ccmp", "locl", "calt"]
+    sub = subset.Subsetter(opts)
+    sub.populate(unicodes=keep)
+    sub.subset(font)
+    small = io.BytesIO()
+    font.save(small)
+    small.seek(0)
+    font = instancer.instantiateVariableFont(TTFont(small), {"opsz": 14})
+    font.save(OUT / "fonts" / "Inter.ttf")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -438,6 +462,7 @@ def main():
     build_art(modern, hip_pos)
     build_dsos()
     build_textures()
+    build_font()
 
 
 if __name__ == "__main__":

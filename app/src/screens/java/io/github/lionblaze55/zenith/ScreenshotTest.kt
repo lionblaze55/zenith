@@ -71,9 +71,9 @@ class ScreenshotTest {
         rule.setContent {
             ZenithTheme(night) {
                 SkyScreen(app, catalog, Backdrop(image), page, panel) { sky ->
-                    sky.clock = { epoch - timeShiftMs }
-                    if (timeShiftMs != 0L) sky.setSkyTime(epoch)
-                    sky.lookAt(json.getDouble("az"), json.getDouble("alt"), json.getDouble("fov"))
+                    sky.clock.source = { epoch - timeShiftMs }
+                    if (timeShiftMs != 0L) sky.clock.jumpTo(epoch)
+                    sky.camera.lookAt(json.getDouble("az"), json.getDouble("alt"), json.getDouble("fov"))
                     if (pointing) sky.switchPointing(true)
                     if (aligning) sky.startAligning()
                     when {

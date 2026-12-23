@@ -58,7 +58,7 @@ fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> 
     val ctx = LocalContext.current
     val zone = ZoneId.systemDefault()
     // The night that's coming (or under way): before noon, that's last night.
-    val t = sky.skyTime()
+    val t = sky.clock.now()
     val local = Instant.ofEpochMilli(t).atZone(zone)
     val date = if (local.hour < 12) local.toLocalDate().minusDays(1) else local.toLocalDate()
     val report by produceState<TonightReport?>(null, date, sky.place) {
