@@ -12,23 +12,27 @@
 package io.github.lionblaze55.zenith
 
 import android.graphics.Bitmap
-import android.view.View
-import io.github.lionblaze55.zenith.report.BugReport
-import io.github.lionblaze55.zenith.ui.ProblemScreen
 import android.graphics.BitmapFactory
 import android.hardware.Sensor
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.data.Place
 import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.report.BugReport
 import io.github.lionblaze55.zenith.ui.Backdrop
 import io.github.lionblaze55.zenith.ui.Page
 import io.github.lionblaze55.zenith.ui.Panel
+import io.github.lionblaze55.zenith.ui.ProblemScreen
 import io.github.lionblaze55.zenith.ui.SkyScreen
 import io.github.lionblaze55.zenith.ui.ZenithTheme
 import java.io.File
@@ -53,7 +57,7 @@ class ScreenshotTest {
     private val app get() = ApplicationProvider.getApplicationContext<ZenithApp>()
 
     private fun shoot(name: String, scene: String, page: Page = Page.NONE, panel: Panel = Panel.NONE, timeShiftMs: Long = 0,
-                      pointing: Boolean = false, aligning: Boolean = false, click: String? = null) {
+                      pointing: Boolean = false, aligning: Boolean = false, click: String? = null, type: String? = null) {
         val json = JSONObject(javaClass.classLoader!!.getResource("scene-$scene.json")!!.readText())
         val image = BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream("scene-$scene.png")).asImageBitmap()
         val night = json.getBoolean("night")
@@ -99,6 +103,11 @@ class ScreenshotTest {
             rule.onNodeWithContentDescription(click).performClick()
             repeat(10) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle() }
         }
+        if (type != null) {
+            // The page opens ready to type in.
+            rule.onNode(hasSetTextAction()).assertIsFocused().performTextInput(type)
+            repeat(10) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle(); Thread.sleep(50) }
+        }
         // A dialog has a window of its own.
         val dialog = if (click != null) ShadowDialog.getLatestDialog()?.window else null
         val view = (dialog ?: rule.activity.window).decorView
@@ -121,6 +130,11 @@ class ScreenshotTest {
     @Test fun time() = shoot("time", "home", panel = Panel.TIME, timeShiftMs = 3 * 3_600_000L)
     @Test fun layers() = shoot("layers", "home", panel = Panel.LAYERS)
     @Test fun search() = shoot("search", "home", page = Page.SEARCH)
+    @Test fun searchForVega() {
+        shoot("search-vega", "home", page = Page.SEARCH, type = "vega")
+        rule.onNodeWithText("Vega").assertExists()
+        rule.onNodeWithText("Jupiter").assertDoesNotExist()
+    }
     @Test fun tonight() = shoot("tonight", "home", page = Page.TONIGHT)
     @Test fun settings() = shoot("settings", "home", page = Page.SETTINGS)
     @Test fun star() = shoot("star", "star")
