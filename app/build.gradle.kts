@@ -56,7 +56,7 @@ android {
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     if (screens) {
-        sourceSets["test"].java.directories += "src/screens/java"
+        sourceSets["test"].kotlin.directories += "src/screens/java"
         sourceSets["test"].resources.directories += "src/screens/resources"
     }
 }
