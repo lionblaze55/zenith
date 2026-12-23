@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -69,7 +70,7 @@ fun SearchPage(sky: SkyController, onClose: () -> Unit, onPick: (SkyObject) -> U
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp).imePadding()) {
         Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", size = 42.dp, onClick = onClose)
+            RoundButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", size = 48.dp, onClick = onClose)
             Spacer(Modifier.width(10.dp))
             Glass(Modifier.weight(1f), CircleShape) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -81,11 +82,13 @@ fun SearchPage(sky: SkyController, onClose: () -> Unit, onPick: (SkyObject) -> U
                             query, { query = it }, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = p.text),
                             cursorBrush = SolidColor(p.accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+                            // The keyboard's search key opens the best match.
+                            keyboardActions = KeyboardActions { if (query.isNotBlank()) sky.objects.search(query, 1).firstOrNull()?.let { onPick(it.obj) } },
                             modifier = Modifier.fillMaxWidth().focusRequester(focus),
                         )
                     }
-                    if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "Clear", tint = p.textDim, modifier = Modifier.size(20.dp).clip(CircleShape).clickable { query = "" })
+                    if (query.isNotEmpty()) Icon(Icons.Rounded.Close, "Clear", tint = p.textDim, modifier = Modifier.clip(CircleShape).clickable { query = ""; runCatching { focus.requestFocus() } }.padding(6.dp).size(20.dp))
                 }
             }
         }
@@ -109,7 +112,11 @@ private fun ResultRow(sky: SkyController, hit: SkyObjects.Hit, onClick: () -> Un
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ObjectIcon(hit.obj, null, 40.dp)
+        val obj = hit.obj
+        // Each star in its own colour, and the Moon with its phase.
+        val kelvin = remember(obj) { (obj as? SkyObject.Star)?.let { sky.objects.starPhysics(it.index).temperature } }
+        val moon = if (obj == SkyObject.Planet(Body.MOON)) sky.lastFrame?.bodies?.firstOrNull { it.body == Body.MOON } else null
+        ObjectIcon(obj, null, 40.dp, kelvin, moon?.let { it.illuminated to moonElongation(sky, it) })
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(hit.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -127,6 +134,14 @@ private fun ResultRow(sky: SkyController, hit: SkyObjects.Hit, onClick: () -> Un
             }
         }
     }
+}
+
+/** Degrees the Moon is ahead of the Sun (under 180: waxing), for drawing its phase. */
+private fun moonElongation(sky: SkyController, moon: io.github.lionblaze55.zenith.astro.BodyState): Double {
+    val sun = sky.lastFrame?.bodies?.firstOrNull { it.body == Body.SUN } ?: return moon.elongation
+    // East of the Sun means waxing: the Moon's right ascension is larger.
+    val ahead = io.github.lionblaze55.zenith.astro.norm180(Math.toDegrees(moon.dir.lon() - sun.dir.lon())) > 0
+    return if (ahead) 90.0 else 270.0
 }
 
 /** What's worth looking at right now: the Moon and planets above the horizon, then bright stars and constellations. */

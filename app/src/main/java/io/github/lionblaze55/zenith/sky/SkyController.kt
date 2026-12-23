@@ -59,6 +59,8 @@ data class Readout(
     val centreKind: String = "",
     val epochMs: Long = System.currentTimeMillis(),
     val sunAlt: Double = 0.0,
+    /** While pointing: the phone says its compass needs calibrating. */
+    val compassOff: Boolean = false,
 )
 
 class SkyController(
@@ -201,10 +203,22 @@ class SkyController(
 
     val canPoint get() = orientation.available
 
+    /** While pointing: dragging turns the sky to line it up with the real one, instead of leaving pointing. */
+    var aligning by mutableStateOf(false)
+        private set
+    /** True if the heading has been corrected by hand. */
+    var aligned by mutableStateOf(false)
+        private set
+
+    fun startAligning() { if (pointing) aligning = true }
+    fun stopAligning() { aligning = false }
+    fun resetAlignment() { orientation.headingOffset = 0.0; aligned = false }
+
     fun switchPointing(on: Boolean) {
         if (on == pointing) return
         if (on && !orientation.available) return
         pointing = on
+        aligning = false
         blendFrom = view; blendT = 0.0
         if (on) following = false
         if (on) { orientation.start(); goto = null; flight = null; vAz = 0.0; vAlt = 0.0; vZoom = 0.0 } else orientation.stop()
@@ -229,6 +243,13 @@ class SkyController(
 
     /** Finger moved by (dx, dy) pixels: the sky follows it. */
     fun drag(dx: Float, dy: Float) {
+        if (pointing && aligning) {
+            // Sideways only: gravity already gets the height right, it's the compass that's off.
+            val turn = dx * RAD / pxPerRadian() / max(cos(alt * DEG), 0.25)
+            orientation.headingOffset = norm180(orientation.headingOffset - turn)
+            aligned = true
+            return
+        }
         if (pointing) switchPointing(false)
         goto = null
         flight = null
@@ -297,27 +318,46 @@ class SkyController(
         az = naz; alt = nalt.coerceIn(-89.9, 89.9)
     }
 
-    /** Smoothly zooms to [target] degrees. */
     /** True when the zoom is noticeably away from [defaultFov] (the Reset button shows). */
     val zoomedAway: Boolean get() = abs(ln(fov / defaultFov)) > 0.12
 
     /** Glides back to the default zoom. The view keeps following whatever it was following. */
     fun resetZoom() {
         vZoom = 0.0
+        goto = null
+        // Reset during a flight: stop zooming in, but still end up following the object.
+        flight?.let { if (selection == it.target) following = true }
         flight = null
         zoomTo(defaultFov)
     }
 
+    /** Smoothly zooms to [target] degrees. */
     fun zoomTo(target: Double) {
         zoomAnim = fov to target.coerceIn(MIN_FOV, MAX_FOV)
         zoomT = 0.0
     }
 
+    private fun pick(f: FrameOutput, x: Float, y: Float, density: Float) = settings.value.layers.let {
+        objects.pick(f, x.toDouble(), y.toDouble(), density, it.deepSky, it.planets)
+    }
+
+    /** True when zoomed so far into the selected star that the rest of the sky has faded. */
+    private val inStarCloseUp get() = selection is SkyObject.Star && !pointing && fov < 0.4
+
+    /** Closes the object card. From deep inside a star, also zooms back out to the sky. */
+    fun close() {
+        if (inStarCloseUp) resetZoom()
+        select(null)
+    }
+
     /** Selects whatever is under a tap at (x, y) pixels, or clears the selection. */
     fun tap(x: Float, y: Float, density: Float) {
         val f = lastFrame ?: return
-        val hit = objects.pick(f, x.toDouble(), y.toDouble(), density, settings.value.layers.deepSky)
-        select(if (hit == selection) null else hit)
+        // Right up close to a star, there's nothing else to tap: keep it.
+        if (inStarCloseUp && following) return
+        val hit = pick(f, x, y, density)
+        // Tapping the selected thing again keeps it (it may be the first half of a double tap).
+        if (hit != selection) select(hit)
     }
 
     /**
@@ -325,7 +365,7 @@ class SkyController(
      */
     fun doubleTap(x: Float, y: Float, density: Float) {
         val f = lastFrame ?: return
-        val hit = objects.pick(f, x.toDouble(), y.toDouble(), density, settings.value.layers.deepSky)
+        val hit = if (inStarCloseUp && following) selection else pick(f, x, y, density)
         if (hit != null && hit !is SkyObject.ConstellationObj) {
             if (selection != hit) select(hit)
             follow(hit, zoom = true)
@@ -352,15 +392,18 @@ class SkyController(
      * a planet or the Moon fills part of the screen, a constellation fits, a star or deep-sky
      * object gets a close view. While pointing, this just selects it and the arrow shows the way.
      */
-    fun follow(obj: SkyObject, zoom: Boolean) {
+    fun follow(obj: SkyObject, zoom: Boolean, fromAfar: Boolean = false) {
         if (selection != obj) select(obj)
         if (pointing) return
+        zoomAnim = null
         val bodies = lastFrame?.bodies ?: Ephemeris.all(Time.jdUt(skyTime()), observer())
         val dir = objects.directionOf(obj, bodies) ?: return
         val (taz, talt) = aimFor(apparent(dir))
         val toFov = if (zoom) frameFov(obj, bodies) else when (obj) {
             is SkyObject.ConstellationObj -> frameFov(obj, bodies)
-            else -> if (fov > 100) 70.0 else fov
+            // Coming from somewhere else in the sky (Search, Tonight): don't arrive at the deep
+            // zoom left over from the last thing you looked at.
+            else -> if (fov > 100 || (fromAfar && fov < 20)) defaultFov else fov
         }
         val dist = angleBetween(Camera.forward(view), Camera.forward(Camera.lookAt(taz, talt))) * RAD
         // Far off screen: pull back while turning, so you see where you're going.
@@ -406,7 +449,38 @@ class SkyController(
     }
 
     /** Selects [obj] and turns the view to it, then follows it (while pointing, an arrow shows the way). */
-    fun findAndShow(obj: SkyObject) = follow(obj, zoom = false)
+    fun findAndShow(obj: SkyObject) = follow(obj, zoom = false, fromAfar = true)
+
+    /** Leaves pointing mode and flies to the selection. */
+    fun flyToSelection() {
+        val obj = selection ?: return
+        switchPointing(false)
+        follow(obj, zoom = false)
+    }
+
+    /** Moves the sky to [epochMs] and turns to the selection, to see it rise, set or at its highest. */
+    fun showSelectionAt(epochMs: Long) {
+        if (timeRate != 1.0) setRate(1.0)
+        setSkyTime(epochMs)
+        refreshInfo()
+        selection?.let { follow(it, zoom = false) }
+    }
+
+    /**
+     * While pointing: how to turn the phone to reach the selection, like "Turn left 40° and tilt
+     * up 10°". Null when it's already in view (or there's nothing to find).
+     */
+    fun guidance(): String? {
+        val obj = selection ?: return null
+        val h = horizonOf(obj) ?: return null
+        if (angleBetween(Camera.forward(view), h) * RAD < fov * 0.3) return null
+        val (taz, talt) = Camera.azAlt(h)
+        val dAz = norm180(taz - az); val dAlt = talt - alt
+        fun round5(x: Double) = (Math.round(abs(x) / 5) * 5).toInt()
+        val turn = round5(dAz).takeIf { it > 0 }?.let { "turn ${if (dAz < 0) "left" else "right"} $it°" }
+        val tilt = round5(dAlt).takeIf { it > 0 }?.let { "tilt ${if (dAlt < 0) "down" else "up"} $it°" }
+        return listOfNotNull(turn, tilt).joinToString(" and ").replaceFirstChar { it.uppercase() }.ifEmpty { null }
+    }
 
     /** Zooms in on the selection and follows it. */
     fun zoomOnSelection() { selection?.let { follow(it, zoom = true) } }
@@ -586,7 +660,8 @@ class SkyController(
             val (c, n, k) = centreObject(f)
             centre = c; name = n; kind = k
         }
-        readout = Readout(az, alt, fov, centre, name, kind, skyTime(), f?.sunAlt ?: 0.0)
+        readout = Readout(az, alt, fov, centre, name, kind, skyTime(), f?.sunAlt ?: 0.0,
+            compassOff = pointing && orientation.accuracy <= 1)
         // Keep the card's rise/set and altitude current while time runs on.
         if (selection != null && abs(skyTime() - infoTime) > (if (timeRate == 1.0) 60_000 else 5 * 60_000)) refreshInfo()
     }

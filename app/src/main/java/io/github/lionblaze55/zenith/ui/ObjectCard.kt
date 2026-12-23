@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.Body
+import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.objects.ObjectInfo
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.render.SkyObject
@@ -84,13 +86,13 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
     Glass(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 8.dp).animateContentSize(), RoundedCornerShape(30.dp), strong = true) {
         Column(Modifier.padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ObjectIcon(obj, info, 46.dp)
+                ObjectIcon(obj, info, 46.dp, (obj as? SkyObject.Star)?.let { sky.objects.starPhysics(it.index).temperature })
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(info?.title ?: sky.objects.name(obj), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(info?.subtitle ?: " ", style = MaterialTheme.typography.bodyMedium, color = p.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                RoundButton(Icons.Rounded.Close, "Close", size = 38.dp, onClick = onClose)
+                RoundButton(Icons.Rounded.Close, "Close", size = 44.dp, onClick = onClose)
             }
             Spacer(Modifier.height(14.dp))
 
@@ -102,9 +104,10 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                     rs.alwaysUp == true -> Fact("Visibility", "Up all day and night")
                     rs.alwaysUp == false -> Fact("Visibility", "Doesn't rise today")
                     else -> {
-                        Fact("Rises", Format.timeJd(ctx, rs.rise))
-                        Fact("Highest", rs.transit?.let { "${Format.timeJd(ctx, it)} · ${Format.degrees(rs.transitAlt ?: 0.0)}" } ?: "—")
-                        Fact("Sets", Format.timeJd(ctx, rs.set))
+                        // Tap a time to see the sky then.
+                        TimeFact("Rises", rs.rise, Format.timeJd(ctx, rs.rise), sky)
+                        TimeFact("Highest", rs.transit, rs.transit?.let { "${Format.timeJd(ctx, it)} · ${Format.degrees(rs.transitAlt ?: 0.0)}" } ?: "—", sky)
+                        TimeFact("Sets", rs.set, Format.timeJd(ctx, rs.set), sky)
                     }
                 }
             }
@@ -117,6 +120,9 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                     if (alt >= 0) "Now ${Format.degrees(alt)} up in the ${SkyObjects.compass(az)}" else "Now below the horizon, ${Format.degrees(-alt)} down in the ${SkyObjects.compass(az)}",
                     style = MaterialTheme.typography.bodyMedium, color = if (alt >= 0) p.good else p.textDim,
                 )
+                // While pointing, say which way to turn (the arrow on the sky shows it too).
+                if (sky.pointing) Text(remember(sky.readout) { sky.guidance() } ?: "It's in view", style = MaterialTheme.typography.titleSmall,
+                    color = p.accent, modifier = Modifier.padding(top = 6.dp))
             }
 
             if (expanded && info != null) {
@@ -137,7 +143,7 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sky.pointing) {
-                    CardButton(Icons.Rounded.CenterFocusStrong, "Show me") { sky.findAndShow(obj) }
+                    CardButton(Icons.Rounded.CenterFocusStrong, "Take me there") { sky.flyToSelection() }
                 } else {
                     // Follow keeps it centred as the sky turns; tap again to let go.
                     CardButton(Icons.Rounded.GpsFixed, if (sky.following) "Following" else "Follow", active = sky.following) {
@@ -145,11 +151,21 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                     }
                     CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") { sky.zoomOnSelection() }
                 }
+                // Down below the horizon: offer the time it's best seen.
+                val best = info?.riseSet?.takeIf { it.alwaysUp != false && (it.transitAlt ?: -1.0) > 0 }?.transit
+                if (best != null && now != null && now.z < 0) CardButton(Icons.Rounded.Schedule, "See it up") { sky.showSelectionAt(Time.epochMs(best)) }
                 Spacer(Modifier.weight(1f))
-                RoundButton(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (expanded) "Fewer details" else "More details", size = 38.dp) { expanded = !expanded }
+                RoundButton(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (expanded) "Fewer details" else "More details", size = 44.dp) { expanded = !expanded }
             }
         }
     }
+}
+
+/** A [Fact] whose value is a time you can tap to move the sky there. */
+@Composable
+private fun TimeFact(label: String, jd: Double?, value: String, sky: SkyController) {
+    Fact(label, value, if (jd == null) Modifier else Modifier.clip(RoundedCornerShape(8.dp))
+        .clickable(onClickLabel = "See the sky then") { sky.showSelectionAt(Time.epochMs(jd)) }.padding(vertical = 4.dp))
 }
 
 @Composable
@@ -170,14 +186,14 @@ private fun CardButton(icon: ImageVector, label: String, quiet: Boolean = false,
 
 /** A small picture for an object: the real surface of planets and the Moon (with its phase), or a symbol. */
 @Composable
-fun ObjectIcon(obj: SkyObject, info: ObjectInfo?, size: Dp) {
+fun ObjectIcon(obj: SkyObject, info: ObjectInfo?, size: Dp, kelvin: Double? = null, moonPhase: Pair<Double, Double>? = null) {
     val p = LocalPalette.current
     when (obj) {
         is SkyObject.Planet -> {
-            val phase = info?.moonPhase
+            val phase = info?.moonPhase ?: moonPhase
             BodyPicture(obj.body, size, phase?.first ?: 1.0, phase?.second ?: 180.0)
         }
-        is SkyObject.Star -> StarPicture(info?.kelvin ?: 5800.0, size)
+        is SkyObject.Star -> StarPicture(info?.kelvin ?: kelvin ?: 5800.0, size)
         else -> {
             val icon = when (obj) {
                 is SkyObject.Star -> Icons.Rounded.AutoAwesome

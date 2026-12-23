@@ -16,6 +16,8 @@ import android.graphics.BitmapFactory
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.data.Place
@@ -43,7 +45,8 @@ class ScreenshotTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<ZenithApp>()
 
-    private fun shoot(name: String, scene: String, page: Page = Page.NONE, panel: Panel = Panel.NONE, timeShiftMs: Long = 0) {
+    private fun shoot(name: String, scene: String, page: Page = Page.NONE, panel: Panel = Panel.NONE, timeShiftMs: Long = 0,
+                      pointing: Boolean = false, aligning: Boolean = false, click: String? = null) {
         val json = JSONObject(javaClass.classLoader!!.getResource("scene-$scene.json")!!.readText())
         val image = BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream("scene-$scene.png")).asImageBitmap()
         val night = json.getBoolean("night")
@@ -60,12 +63,19 @@ class ScreenshotTest {
         rule.mainClock.autoAdvance = false
         val epoch = json.getLong("epochMs")
         val sel = json.getString("selection")
+        if (pointing) {
+            // Give the pretend phone a rotation sensor, so pointing mode is available.
+            val sm = app.getSystemService(android.hardware.SensorManager::class.java)
+            org.robolectric.Shadows.shadowOf(sm).addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_ROTATION_VECTOR))
+        }
         rule.setContent {
             ZenithTheme(night) {
                 SkyScreen(app, catalog, Backdrop(image), page, panel) { sky ->
                     sky.clock = { epoch - timeShiftMs }
                     if (timeShiftMs != 0L) sky.setSkyTime(epoch)
                     sky.lookAt(json.getDouble("az"), json.getDouble("alt"), json.getDouble("fov"))
+                    if (pointing) sky.switchPointing(true)
+                    if (aligning) sky.startAligning()
                     when {
                         sel.startsWith("con:") -> sky.select(SkyObject.ConstellationObj(sel.drop(4)))
                         sel.startsWith("planet:") -> sky.select(SkyObject.Planet(Body.valueOf(sel.drop(7))))
@@ -78,7 +88,12 @@ class ScreenshotTest {
         repeat(40) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle(); Thread.sleep(50) }
         rule.mainClock.advanceTimeBy(1000)
         rule.waitForIdle()
-        val view = rule.activity.window.decorView
+        if (click != null) {
+            rule.onNodeWithContentDescription(click).performClick()
+            repeat(10) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle() }
+        }
+        // A dialog has a window of its own.
+        val view = (if (click != null) org.robolectric.shadows.ShadowDialog.getLatestDialog()?.window else null)?.decorView ?: rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bmp))
         val dir = File("build/screens").apply { mkdirs() }
@@ -97,4 +112,12 @@ class ScreenshotTest {
     @Test fun tonight() = shoot("tonight", "home", page = Page.TONIGHT)
     @Test fun settings() = shoot("settings", "home", page = Page.SETTINGS)
     @Test fun star() = shoot("star", "star")
+    @Test fun pointing() = shoot("pointing", "home", pointing = true)
+    @Test fun pointingFind() = shoot("pointing-find", "orion", pointing = true)
+    @Test fun lineUp() = shoot("line-up", "home", pointing = true, aligning = true)
+    @Test fun pickDate() = shoot("pick-date", "home", panel = Panel.TIME, click = "Choose a date")
+    @Test fun pickTime() = shoot("pick-time", "home", panel = Panel.TIME, click = "Choose a time")
+    @Test fun help() = shoot("help", "home", page = Page.HELP)
+    @Test fun location() = shoot("location", "home", page = Page.LOCATION)
+    @Test fun jupiterLater() = shoot("card-later", "jupiter", timeShiftMs = 3 * 3_600_000L)
 }

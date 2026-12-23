@@ -28,6 +28,8 @@ class Orientation(context: Context) : SensorEventListener {
     /** True if the phone has the sensors for pointing mode. */
     val available get() = rotation != null
 
+    private val compass: Sensor? = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+
     /** Compass accuracy as Android reports it (0 = unreliable .. 3 = high). */
     @Volatile var accuracy = 3
         private set
@@ -36,7 +38,14 @@ class Orientation(context: Context) : SensorEventListener {
     private var smooth: DoubleArray? = null
     private var declination = 0.0
 
-    fun start() { rotation?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) } }
+    /** Degrees added to the heading by hand, to line the sky up when the compass is off. */
+    var headingOffset = 0.0
+
+    fun start() {
+        rotation?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+        // Only for its accuracy: the rotation sensor doesn't reliably say when the compass is off.
+        compass?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+    }
     fun stop() { sm.unregisterListener(this); smooth = null }
 
     /** Sets the place, so azimuths are measured from true north. */
@@ -45,12 +54,15 @@ class Orientation(context: Context) : SensorEventListener {
     }
 
     override fun onSensorChanged(e: SensorEvent) {
+        if (e.sensor.type != Sensor.TYPE_ROTATION_VECTOR) return
         val q = FloatArray(4)
         SensorManager.getQuaternionFromVector(q, e.values)   // w, x, y, z
         target = doubleArrayOf(q[0].toDouble(), q[1].toDouble(), q[2].toDouble(), q[3].toDouble())
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, acc: Int) { accuracy = acc }
+    override fun onAccuracyChanged(sensor: Sensor?, acc: Int) {
+        if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD) accuracy = acc
+    }
 
     /**
      * The view matrix (horizon -> camera) for this frame, or null before the first reading.
@@ -68,7 +80,7 @@ class Orientation(context: Context) : SensorEventListener {
         val r = matrix(smooth!!)     // device -> magnetic east/north/up
         // Camera axes are the device axes (x right, y up, z out of the screen), so horizon ->
         // camera is the transpose, after turning magnetic north to true north.
-        return r.transposed() * Mat3.rotZ(declination * DEG)
+        return r.transposed() * Mat3.rotZ((declination + headingOffset) * DEG)
     }
 
     private fun matrix(q: DoubleArray): Mat3 {

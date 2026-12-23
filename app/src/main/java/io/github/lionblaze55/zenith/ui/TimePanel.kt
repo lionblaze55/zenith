@@ -5,6 +5,7 @@
  */
 package io.github.lionblaze55.zenith.ui
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,18 +24,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,7 +59,50 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.sky.SkyController
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToLong
+
+private enum class Picking { NOTHING, DATE, TIME }
+
+/** Calendar and clock pickers for jumping straight to a date or time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateOrTimePicker(picking: Picking, sky: SkyController, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val zone = ZoneId.systemDefault()
+    val shown = remember(picking) { Instant.ofEpochMilli(sky.skyTime()).atZone(zone) }
+    fun go(to: ZonedDateTime) {
+        // Choosing a moment stops a running time-lapse, so you stay at it.
+        if (sky.timeRate != 1.0 && sky.timeRate != 0.0) sky.setRate(1.0)
+        sky.setSkyTime(to.toInstant().toEpochMilli())
+        onDone()
+    }
+    if (picking == Picking.DATE) {
+        // The picker counts days in UTC.
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = shown.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = min(1800, shown.year)..max(2200, shown.year),
+        )
+        DatePickerDialog(onDismissRequest = onDone,
+            confirmButton = {
+                TextButton({ state.selectedDateMillis?.let { go(shown.with(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())) } }) { Text("Go") }
+            },
+            dismissButton = { TextButton(onDone) { Text("Cancel") } },
+        ) { DatePicker(state) }
+    } else if (picking == Picking.TIME) {
+        val state = rememberTimePickerState(shown.hour, shown.minute, DateFormat.is24HourFormat(ctx))
+        AlertDialog(onDismissRequest = onDone,
+            confirmButton = { TextButton({ go(shown.withHour(state.hour).withMinute(state.minute).withSecond(0)) }) { Text("Go") } },
+            dismissButton = { TextButton(onDone) { Text("Cancel") } },
+            text = { TimePicker(state) },
+        )
+    }
+}
 
 private data class Step(val label: String, val ms: Long, val rate: Double)
 
@@ -66,13 +121,25 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
     var stepIndex by remember { mutableIntStateOf(1) }
     var drift by remember { mutableFloatStateOf(0f) }   // dial offset in pixels, for drawing
     val step = STEPS[stepIndex]
-    BottomSheet(visible, onDismiss) {
+    var picking by remember { mutableStateOf(Picking.NOTHING) }
+    BottomSheet(visible, onDismiss, dim = 0.1f) {
         val t = sky.readout.epochMs
         val offset = Format.offset(t - sky.now())
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(Format.dayLong(t), style = MaterialTheme.typography.titleSmall, color = p.textDim)
-                Text(Format.time(ctx, t), style = MaterialTheme.typography.displaySmall)
+                // Tap either to choose it exactly.
+                Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Choose a date") { picking = Picking.DATE }.padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(Format.dayLong(t), style = MaterialTheme.typography.titleSmall, color = p.textDim)
+                    Spacer(Modifier.width(7.dp))
+                    Icon(Icons.Rounded.CalendarMonth, "Choose a date", tint = p.accent, modifier = Modifier.size(16.dp))
+                }
+                Row(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Choose a time") { picking = Picking.TIME },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(Format.time(ctx, t), style = MaterialTheme.typography.displaySmall)
+                    Spacer(Modifier.width(9.dp))
+                    Icon(Icons.Rounded.Edit, "Choose a time", tint = p.accent, modifier = Modifier.size(16.dp))
+                }
             }
             Text(if (sky.isLive) "Live" else offset, style = MaterialTheme.typography.titleSmall, color = if (sky.isLive) p.good else p.accent,
                 modifier = Modifier.padding(bottom = 8.dp))
@@ -158,4 +225,5 @@ fun TimePanel(visible: Boolean, sky: SkyController, onDismiss: () -> Unit, onCha
             }
         }
     }
+    if (picking != Picking.NOTHING) DateOrTimePicker(picking, sky) { picking = Picking.NOTHING; onChange() }
 }

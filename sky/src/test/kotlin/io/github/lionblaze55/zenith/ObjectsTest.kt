@@ -53,4 +53,11 @@ class ObjectsTest {
         assertEquals(4, r.nextPhases.size)
         println(r.planets.joinToString("\n") { "${it.body} ${it.visible} mag ${it.magnitude} in ${it.constellation}" })
     }
+
+    /** Pointing mode corrects its heading this way (magnetic declination and lining up by hand). */
+    @Test fun turningTheWorldAddsToTheHeading() {
+        val view = io.github.lionblaze55.zenith.render.Camera.lookAt(100.0, 20.0)
+        val turned = view * io.github.lionblaze55.zenith.astro.Mat3.rotZ(10 * io.github.lionblaze55.zenith.astro.DEG)
+        org.junit.Assert.assertEquals(110.0, io.github.lionblaze55.zenith.render.Camera.azimuth(turned), 1e-6)
+    }
 }

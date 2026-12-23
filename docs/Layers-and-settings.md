@@ -35,13 +35,16 @@ Sliders under the tiles:
 - **Twinkling stars**: a gentle shimmer, strongest near the horizon. It redraws the sky every
   frame, so it uses a little more battery.
 
+**Reset layers and look**, at the bottom, puts everything here back to how Zenith came.
+
 ## Settings
 
 - **Location**: your phone's location, or a place you choose.
 - **Night vision**: turns the sky and every control red. Red light keeps your eyes adapted to the
-  dark, so turn it on before you go outside. Also in the Layers panel.
+  dark, so turn it on before you go outside. The eye button on the main screen does the same.
 - **Start by pointing**: open in pointing mode.
 - **Keep the screen on**: while Zenith is open.
 - **Battery saver**: draws half as often. Handy on long sessions or older phones.
-- **Label size**: bigger or smaller names on the sky. Takes effect the next time Zenith opens.
+- **Label size**: bigger or smaller names on the sky.
+- **Gestures and tips**: how to get around, on one page.
 - **App updates**: see [Releasing](Releasing.md#the-built-in-updater).

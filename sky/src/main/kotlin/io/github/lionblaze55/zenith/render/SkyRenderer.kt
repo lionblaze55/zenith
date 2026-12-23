@@ -61,7 +61,8 @@ class SkyRenderer(
     /** Screen density: pixels per dp. */
     private val density: Float,
     /** Label size multiplier (the "Label size" setting). */
-    private val labelScale: Float = 1f,
+    /** Label size to start with; later changes come in with Look.labelScale. */
+    private var labelScale: Float = 1f,
 ) {
     @Volatile var lastFrame: FrameOutput? = null
         private set
@@ -133,7 +134,20 @@ class SkyRenderer(
 
     /** True while a large map is still being loaded (the screenshot tests wait for it). */
     val loadingDetail: Boolean get() = hdLoading.isNotEmpty() || hdReady.isNotEmpty() || nextArtPage < catalog.artPages ||
-        hdReadyAt.values.any { System.nanoTime() - it < 600_000_000L }
+        hdReadyAt.values.any { System.nanoTime() - it < 600_000_000L } || wantedLabelScale != labelScale
+
+    // A new label size is applied once the slider has been still for a moment, because every
+    // name has to be drawn again.
+    private var wantedLabelScale = labelScale
+    private var wantedLabelSince = 0L
+
+    private fun applyLabelScale(scale: Float) {
+        if (scale != wantedLabelScale) { wantedLabelScale = scale; wantedLabelSince = System.nanoTime() }
+        if (wantedLabelScale == labelScale || System.nanoTime() - wantedLabelSince < 250_000_000L) return
+        labelScale = wantedLabelScale
+        gl.deleteTexture(atlasTex)
+        buildAtlas()
+    }
 
     // Cached ephemeris, recomputed when the time or place changes.
     private var cacheKey = ""
@@ -349,6 +363,7 @@ class SkyRenderer(
     fun draw(input: FrameInput) {
         if (nextArtPage < catalog.artPages && lastFrame != null) loadNextArtPage()
         uploadDetail()
+        applyLabelScale(input.look.labelScale)
         val jd = Time.jdUt(input.epochMs)
         val key = "${input.epochMs}/${input.observer}"
         if (key != cacheKey) {
