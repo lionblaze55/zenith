@@ -80,7 +80,7 @@ fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
     val k = s.look
     BottomSheet(visible, onDismiss, dim = 0.1f) {
         Text("Sky layers", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 2.dp))
-        val height = min(520, (LocalConfiguration.current.screenHeightDp * 0.62f).toInt()).dp
+        val height = min(560, (LocalConfiguration.current.screenHeightDp * 0.66f).toInt()).dp
         Column(Modifier.heightIn(max = height).verticalScroll(rememberScrollState())) {
             for ((heading, tiles) in TILES) {
                 SectionLabel(heading)
