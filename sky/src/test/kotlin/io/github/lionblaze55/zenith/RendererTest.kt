@@ -100,6 +100,55 @@ class RendererTest {
         assertEquals("one note for each picture: ${broken.notes}", catalog.artPages + 1, broken.notes.size)
     }
 
+    /**
+     * Names take up more room the sharper the screen is. They used to be fitted into a texture all
+     * together, and on many phones the constellations' names were left out.
+     */
+    @Test fun `every name can be shown on any screen`() {
+        for ((density, labelScale) in listOf(1.5f to 0.8f, 2f to 1f, 2.625f to 1f, 2.8125f to 1f, 3.5f to 1f, 4f to 1.4f)) {
+            val r = SkyRenderer(gl, platform, catalog, density, labelScale)
+            r.init()
+            r.resize((400 * density).toInt(), (860 * density).toInt())
+            fun namesAt(dir: Vec3, fov: Double, selection: SkyObject? = null): Set<String> {
+                val (az, alt) = placeOf(dir)
+                val layers = Layers(ground = false, compass = false)
+                val input = FrameInput(Camera.lookAt(az, alt), fov, night, newYork, layers, Look(labelScale = labelScale), selection)
+                r.draw(input)
+                if (r.namesWaiting) r.draw(input)   // it filled up, and starts over
+                return r.namesShown
+            }
+            val on = "at density $density and label size $labelScale"
+            val constellations = catalog.constellations.filter { it.name !in namesAt(it.label, 20.0) }
+            assertEquals("constellations without a name $on", emptyList<String>(), constellations.map { it.name })
+            val stars = catalog.namedStars.filter { (i, name) -> name !in namesAt(catalog.stars.dir(i), 3.0, SkyObject.Star(i)) }
+            assertEquals("stars without a name $on", emptyList<String>(), stars.map { it.second })
+        }
+    }
+
+    @Test fun `a constellation in view has its name on screen`() {
+        for (fov in listOf(45.0, 55.0, 70.0)) {
+            var visible = 0
+            var named = 0
+            for (hours in 0..21 step 3) for (altitude in listOf(10.0, 35.0, 60.0)) for (azimuth in 0..315 step 45) {
+                val time = night + hours * 3_600_000L
+                val view = Camera.lookAt(azimuth.toDouble(), altitude)
+                renderer.draw(FrameInput(view, fov, time, newYork, Layers(starNames = false, deepSky = false), Look()))
+                val p = renderer.lastFrame!!.projector
+                for (c in catalog.constellations) {
+                    val inView = c.points.count { point ->
+                        val at = p.screen(point)
+                        at != null && at.x in 80.0..1000.0 && at.y in 270.0..2000.0 && p.horizon(point).z > 0
+                    }
+                    if (inView < 2 || inView < c.points.size * 0.5) continue
+                    visible++
+                    if (c.name in renderer.namesShown) named++
+                }
+            }
+            // A few are too close to others, or have their middle below the horizon.
+            assertTrue("$named of $visible constellations named at $fov degrees", named > visible * 0.97)
+        }
+    }
+
     @Test fun `no ground is drawn when it is off or out of view`() {
         assertTrue(draws(layers = Layers(ground = false)).none(::isGround))
         assertTrue(draws(altitude = 85.0).none(::isGround))

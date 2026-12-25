@@ -36,6 +36,7 @@ class RecordingGl : Gl {
     override fun bindTexture(target: Int, texture: Int) {}
     override fun activeTexture(unit: Int) {}
     override fun texImage2D(target: Int, level: Int, internalFormat: Int, width: Int, height: Int, format: Int, type: Int, data: Buffer?) {}
+    override fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, width: Int, height: Int, format: Int, type: Int, data: Buffer) {}
     override fun texParameteri(target: Int, name: Int, value: Int) {}
     override fun generateMipmap(target: Int) {}
     override fun pixelStorei(name: Int, value: Int) {}

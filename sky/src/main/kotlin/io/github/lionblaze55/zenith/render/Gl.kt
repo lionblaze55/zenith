@@ -28,6 +28,7 @@ interface Gl {
     fun bindTexture(target: Int, texture: Int)
     fun activeTexture(unit: Int)
     fun texImage2D(target: Int, level: Int, internalFormat: Int, width: Int, height: Int, format: Int, type: Int, data: Buffer?)
+    fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, width: Int, height: Int, format: Int, type: Int, data: Buffer)
     fun texParameteri(target: Int, name: Int, value: Int)
     fun generateMipmap(target: Int)
     fun pixelStorei(name: Int, value: Int)
@@ -108,5 +109,5 @@ class DecodedImage(val width: Int, val height: Int, val rgba: java.nio.ByteBuffe
 
 class AlphaBitmap(val width: Int, val height: Int, val pixels: ByteArray)
 
-/** How a label is drawn into the atlas. Sizes in pixels (already scaled for the screen). */
+/** How a label is drawn (see LabelAtlas). Sizes in pixels (already scaled for the screen). */
 data class LabelStyle(val sizePx: Float, val weight: Int, val letterSpacingEm: Float = 0f, val uppercase: Boolean = false)

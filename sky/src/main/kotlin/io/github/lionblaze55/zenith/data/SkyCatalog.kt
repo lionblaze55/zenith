@@ -18,6 +18,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.max
 
 /** Star positions and brightness, brightest first. */
 class Stars(
@@ -59,12 +60,13 @@ data class Constellation(
     val lines: List<FloatArray>,
     val about: String,
 ) {
+    /** Every point of the stick figure. */
+    val points: List<Vec3> by lazy {
+        lines.flatMap { l -> (0 until l.size / 3).map { Vec3(l[it * 3].toDouble(), l[it * 3 + 1].toDouble(), l[it * 3 + 2].toDouble()) } }
+    }
+
     /** Degrees from [label] to the furthest end of the figure, at least 5. */
-    val reach: Double get() = lines.maxOfOrNull { chain ->
-        (0 until chain.size / 3).maxOf { i ->
-            angleBetween(Vec3(chain[i * 3].toDouble(), chain[i * 3 + 1].toDouble(), chain[i * 3 + 2].toDouble()), label) * RAD
-        }
-    }?.coerceAtLeast(5.0) ?: 5.0
+    val reach: Double by lazy { max(5.0, points.maxOfOrNull { angleBetween(it, label) * RAD } ?: 0.0) }
 }
 
 /** A constellation drawing: a [grid] x [grid] mesh of (x, y, z, u, v) vertices on atlas [page]. */
