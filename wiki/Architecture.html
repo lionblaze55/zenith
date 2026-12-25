@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Zenith wiki</title>
+<meta name="description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<meta name="theme-color" content="#060911">
+<meta property="og:title" content="Architecture · Zenith wiki">
+<meta property="og:description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28"><span>Zenith</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/zenith" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Exploring-the-sky.html">Exploring the sky</a>
+<a href="Time-travel.html">Time travel</a>
+<a href="Tonight.html">Tonight</a>
+<a href="Layers-and-settings.html">Layers and settings</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Accuracy.html">Accuracy</a>
+<a href="Architecture.html" aria-current="page">Architecture</a>
+<a href="Sky-data.html">Sky data</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+<a href="Keeping-up-to-date.html">Keeping up to date</a>
+<a href="Credits.html">Credits</a>
+  </nav>
+  <article class="prose">
+    <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">#</a></h1>
+<p>Zenith is two Gradle modules.</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>What's in it</th>
+<th>Depends on Android?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sky/</code></td>
+<td>Astronomy, the catalogs, the OpenGL ES renderer, search, object cards and the Tonight report</td>
+<td>No: plain Kotlin</td>
+</tr>
+<tr>
+<td><code>app/</code></td>
+<td>The Android app: GL view, sensors, location, settings, updater and the Compose UI</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p>Keeping the engine free of Android means its tests run on any computer. That includes drawing
+real frames of the sky through Mesa's software OpenGL, which is how the website's sky pictures
+are made (see <a href="Building-and-testing.html">Building and testing</a>).</p>
+<h2 id="sky">sky/<a class="headerlink" href="#sky" title="Permanent link">#</a></h2>
+<pre><code>astro/     Vec.kt        vectors and 3x3 rotations
+           Time.kt       Julian days, ΔT, sidereal time
+           Frames.kt     precession, nutation, horizon frame, refraction
+           Ephemeris.kt  Sun, Moon and planets
+           Events.kt     rising, setting, twilight, Moon phases
+data/      SkyCatalog.kt loads stars.bin, constellations.json, art.json, dso.json
+render/    Gl.kt         the GL calls the renderer needs (an interface)
+           SkyRenderer.kt draws a frame: the list of passes, back to front
+           pass/         one file for each layer of the sky (see below)
+           Frame.kt      everything the passes need to know about the frame being drawn
+           Framing.kt    how large stars and planets appear, and the zoom that frames them
+           Textures.kt   pictures on the GPU, and the large maps loaded when you zoom in
+           GlKit.kt      small helpers over Gl: shaders, meshes, textures
+           Projector.kt  the same projection on the CPU (labels, tapping)
+           Camera.kt     view matrices from azimuth and altitude
+           LabelAtlas.kt the text of labels, drawn when first needed and kept in one texture
+           FrameInput.kt what a frame needs: view, time, place, layers, look, selection
+           StarColour.kt one temperature-to-colour scale for every star drawn anywhere
+           BodyLighting.kt how planets and the Moon are lit (GLSL for the body shader)
+objects/   StarPhysics.kt temperature, luminosity, radius and kind of star from the catalog
+           Objects.kt    tapping, search, names
+           Describe.kt   the object card's facts
+           Tonight.kt    the Tonight report and meteor showers
+</code></pre>
+<h2 id="app">app/<a class="headerlink" href="#app" title="Permanent link">#</a></h2>
+<pre><code>ZenithApp.kt        starts loading the catalog when the app starts
+MainActivity.kt     edge-to-edge, theme, splash until the catalog is ready
+sky/AndroidGl.kt    Gl over android.opengl.GLES30
+sky/AndroidSkyPlatform.kt  assets, images, label text in Inter
+sky/SkySurfaceView.kt      the GLSurfaceView, drawing only when asked
+sky/Orientation.kt  rotation-vector sensor, smoothing, true north
+sky/SkyController.kt  what's selected, pointing, and what gestures and buttons do
+sky/SkyCamera.kt    where you're looking, and every way that moves: drags, flings, pinches,
+                    flights, following
+sky/SkyClock.kt     what time the sky shows
+data/Settings.kt    every setting, saved as JSON in SharedPreferences
+data/Locator.kt     location without Play Services, Geocoder names, time-zone guess
+report/BugReport.kt what goes in a bug report, and writing down crashes
+update/AppUpdater.kt  the updater shared with Aquilo and Vigil
+ui/SkyScreen.kt     the main screen: the sky, and which page or panel is open
+ui/SkyOverlay.kt    the controls floating over the sky
+ui/SkyGestures.kt   what fingers do on the sky
+ui/PhoneLocation.kt asking for the location and keeping it fresh
+ui/                 the rest: ObjectCard, TimePanel, LayersSheet, the full pages (Search, Tonight,
+                    Settings, Location, Help, About, Report a problem), Welcome, UpdateDialog, Theme, Components
+</code></pre>
+<h2 id="coordinate-frames">Coordinate frames<a class="headerlink" href="#coordinate-frames" title="Permanent link">#</a></h2>
+<p>Everything on the sky is stored as a unit vector in the <strong>J2000 equatorial</strong> frame: stars,
+constellation lines and drawings, deep-sky objects and the Milky Way. The Sun, Moon and planets
+are converted into the same frame each frame. So the GPU needs just two matrices:</p>
+<ol>
+<li><code>uWorld</code>: J2000 → horizon (east, north, up). This is precession and nutation, then the
+   rotation for your latitude and sidereal time. It changes with time and place.</li>
+<li><code>uView</code>: horizon → camera. This comes from the sensors, or from where you've dragged to.</li>
+</ol>
+<p>Between the two, the shaders lift directions by refraction. Then comes the <strong>stereographic
+projection</strong>, which planetarium software uses because it keeps shapes true across very wide
+views. <code>Projector.kt</code> repeats exactly the same steps on the CPU.</p>
+<h2 id="a-frame">A frame<a class="headerlink" href="#a-frame" title="Permanent link">#</a></h2>
+<p><code>SkyScreen</code> runs a loop on the display's frame clock. When something is moving (pointing,
+a fling, time-lapse, an animation) it asks <code>SkyController</code> for a <code>FrameInput</code> every frame;
+otherwise, or while a full page covers the sky, once a second, so it costs little battery. The
+GL thread draws it:</p>
+<ol>
+<li><strong>Sky</strong>: one full-screen pass. For each pixel it works out the direction, its altitude and
+   angle from the Sun and Moon, and colours it (night, moonlight, twilight, day, light
+   pollution). It then adds the Milky Way photograph, faded by haze, moonlight and twilight.</li>
+<li><strong>Drawings and lines</strong>: drawings are textured meshes from a one-channel atlas. Lines are
+   screen-space quads, so they're anti-aliased at any width and stop short of the stars.</li>
+<li><strong>Deep-sky symbols</strong>: drawn by the fragment shader from signed distances, so they're crisp.</li>
+<li><strong>Stars</strong>: one draw call. Stars are sorted brightest first, so the renderer draws only the
+   first N, where N is set by the zoom and how bright the sky is. Each point sprite has a sharp
+   core and a soft halo, sized by magnitude and coloured by temperature.</li>
+<li><strong>Sun, Moon, planets</strong>: a quad each. The fragment shader ray-casts a sphere, looks up the
+   surface map by planetographic longitude and latitude, and lights it from the Sun. For Saturn
+   it also intersects the ring plane, with the planet's shadow on the rings and the rings'
+   shadow on the planet.</li>
+<li><strong>Ground</strong>: a full-screen pass that keeps pixels below a gently uneven skyline.</li>
+<li><strong>Selection, arrow and labels</strong>: labels are chosen and placed on the CPU each frame
+   (selection first, then planets, compass points, constellations, stars and deep-sky objects,
+   skipping any that would overlap), then drawn from the label atlas.</li>
+</ol>
+<p>Each of these is a class in <code>render/pass/</code>, with its shader, its buffers and its colours in one
+file. To change how something looks, open its pass. To add a layer, write a pass and add it to the
+list in <code>SkyRenderer</code>.</p>
+<p>OpenGL keeps its settings from one draw to the next, so a pass must call <code>Painter.blend</code> itself
+just before it draws, and never count on what the last one left behind. <code>RendererTest</code> checks
+this.</p>
+<h2 id="when-something-fails">When something fails<a class="headerlink" href="#when-something-fails" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>The sky can't be drawn</strong> (no OpenGL ES 3, a shader the driver won't compile, out of memory):
+  <code>SkySurfaceView</code> catches it on the GL thread and <code>SkyScreen</code> shows <code>ProblemScreen</code>.</li>
+<li><strong>The star data can't be read</strong>: <code>MainActivity</code> shows the same screen.</li>
+<li><strong>One picture can't be read</strong> (a drawing, a large map): the sky goes on without it, and it's
+  noted for the bug report.</li>
+<li><strong>Anything else</strong> crashes as usual, but <code>BugReport</code> writes down where first, and the next start
+  shows it before trying the sky again.</li>
+</ul>
+<p>Nothing is sent anywhere. The screen has a button to copy the details.</p>
+<h2 id="adding-a-setting">Adding a setting<a class="headerlink" href="#adding-a-setting" title="Permanent link">#</a></h2>
+<p>Add a property with a default to <code>AppSettings</code> (or <code>Layers</code> or <code>Look</code>) and a row for it in
+<code>SettingsPage</code> or <code>LayersSheet</code>. Saving and loading need nothing more.</p>
+<h2 id="zooming-into-a-star">Zooming into a star<a class="headerlink" href="#zooming-into-a-star" title="Permanent link">#</a></h2>
+<p>When a selected star is near the middle of the screen and the field of view drops below 0.4°,
+the rest of the sky starts fading (sky glow, Milky Way, other stars,
+lines, labels; see <code>Frame.closeUp</code>) and <code>StarSpherePass</code> draws the star as a sphere: cellular-noise granulation, starspots, limb darkening and reddening,
+a corona and prominences, all set from <code>StarPhysics</code>. By 0.02° only the star is left. The
+disc's size follows <code>Framing.starDiscFraction</code>. The Zoom button frames a star at
+<code>Framing.starFrameFov</code> and a planet at <code>Framing.bodyFrameFov</code>, which leave larger objects
+larger on screen, growing with the
+object's real radius. The Sun, zoomed in, is drawn by
+the same star shader.</p>
+<p>The Milky Way photograph is only 2048×1024. <code>milkyWay()</code> in <code>SkyPass</code> sharpens it against a
+blurrier mip level and, where it's magnified, adds fine dust and faint-star grain that follow
+its own brightness.</p>
+<p>The star's dot, its card picture and its sphere all take their colour from <code>StarColour</code>, and
+the card's description, temperature and size come from the same <code>StarPhysics</code> numbers.</p>
+<h2 id="flights">Flights<a class="headerlink" href="#flights" title="Permanent link">#</a></h2>
+<p><code>SkyCamera.flyTo</code> makes a <code>Flight</code>: pull back while turning (if the target is far off),
+then a dive (cubic speed-up, cubic braking) to a little past the target zoom, then a settle.
+The target is re-aimed every frame. During the dive the camera sets <code>FrameInput.warp</code>, and
+the renderer draws the brightest stars as streaks towards the centre (<code>StreakPass</code>).</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/zenith/edit/main/docs/Architecture.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Zenith is free software under the <a href="https://github.com/lionblaze55/zenith/blob/main/LICENSE">GPL-3.0</a>. Star data, pictures and fonts are by the people in the <a href="../wiki/Credits.html">credits</a>.</p>
+    <p><a href="https://github.com/lionblaze55/zenith">Source</a> · <a href="https://github.com/lionblaze55/zenith/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

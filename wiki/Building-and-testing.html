@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building and testing · Zenith wiki</title>
+<meta name="description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<meta name="theme-color" content="#060911">
+<meta property="og:title" content="Building and testing · Zenith wiki">
+<meta property="og:description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28"><span>Zenith</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/zenith" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Exploring-the-sky.html">Exploring the sky</a>
+<a href="Time-travel.html">Time travel</a>
+<a href="Tonight.html">Tonight</a>
+<a href="Layers-and-settings.html">Layers and settings</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Accuracy.html">Accuracy</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Sky-data.html">Sky data</a>
+<a href="Building-and-testing.html" aria-current="page">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+<a href="Keeping-up-to-date.html">Keeping up to date</a>
+<a href="Credits.html">Credits</a>
+  </nav>
+  <article class="prose">
+    <h1 id="building-and-testing">Building and testing<a class="headerlink" href="#building-and-testing" title="Permanent link">#</a></h1>
+<p>You need JDK 17 or newer and the Android SDK (<code>local.properties</code> with <code>sdk.dir</code>, or
+<code>ANDROID_HOME</code>).</p>
+<pre><code>./gradlew assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :sky:test              # astronomy, catalog, search and renderer tests
+./gradlew testDebugUnitTest      # camera motion, time and saved settings
+./gradlew assembleRelease        # signed if the ZENITH_KEYSTORE variables are set (see Releasing)
+</code></pre>
+<p>Library versions are in <code>gradle/libs.versions.toml</code> (see <a href="Keeping-up-to-date.html">Keeping up to date</a>).
+The Build workflow also fails if a line of Kotlin is over 140 characters, so diffs stay readable.</p>
+<h2 id="astronomy-tests">Astronomy tests<a class="headerlink" href="#astronomy-tests" title="Permanent link">#</a></h2>
+<p><code>sky/src/test/.../AstroTest.kt</code> checks:</p>
+<ul>
+<li>the Moon, sidereal time and precession against worked examples in Meeus;</li>
+<li>positions, altitudes and magnitudes of the Sun, Moon and all planets for three places and five
+  dates against PyEphem;</li>
+<li>rising, transit and setting, twilight and Moon phases against PyEphem.</li>
+</ul>
+<p>The PyEphem numbers are in <code>sky/src/test/resources/ephem.txt</code>. To regenerate them:</p>
+<pre><code>pip install ephem
+python tools/test/make_fixtures.py
+</code></pre>
+<p><code>ObjectsTest.kt</code> checks the catalog loads, search finds things by name, designation and catalog
+number, and the Tonight report makes sense.</p>
+<h2 id="renderer-and-camera-tests">Renderer and camera tests<a class="headerlink" href="#renderer-and-camera-tests" title="Permanent link">#</a></h2>
+<p><code>RendererTest.kt</code> runs the renderer with a pretend GPU (<code>RecordingGl.kt</code>) that remembers each draw
+call. It needs no graphics support. It checks that the ground covers the sky in every direction,
+that no pass depends on blending left over from the one before, and that a picture that can't be
+read is left out instead of stopping the sky. It also checks that every star and constellation name
+can be shown at any screen sharpness and label size.</p>
+<p><code>app/src/test/</code> has <code>SkyCameraTest.kt</code> (flights land on their target and never jump, pinching keeps
+what's under your fingers in place, flings stop), <code>SkyClockTest.kt</code>, and <code>SettingsTest.kt</code> (settings saved by older versions still load).</p>
+<h2 id="sky-renders">Sky renders<a class="headerlink" href="#sky-renders" title="Permanent link">#</a></h2>
+<pre><code>./gradlew :sky:test -Psky
+</code></pre>
+<p>This runs the real renderer on your computer through Mesa's OpenGL ES (software rendering, no
+display needed: on Debian or Ubuntu, <code>apt install libegl1 libgles2 libegl-mesa0</code>). It writes:</p>
+<ul>
+<li><code>sky/build/screens/sky-*.png</code>: phone-sized views (Orion, the Milky Way, twilight, the Moon,
+  Saturn, Jupiter, Mars, daytime, night vision) for checking the look after changing shaders;</li>
+<li><code>app/src/screens/resources/scene-*.png</code> and <code>.json</code>: stills used behind the app screenshots.</li>
+</ul>
+<h2 id="app-screenshots">App screenshots<a class="headerlink" href="#app-screenshots" title="Permanent link">#</a></h2>
+<pre><code>./gradlew testDebugUnitTest -Pscreens --tests '*ScreenshotTest*'
+</code></pre>
+<p>Robolectric draws each screen (sky, object cards, time, layers, search, Tonight, settings) over
+the matching still and saves it in <code>app/build/screens/</code>. Robolectric's native graphics are a
+large download from Maven Central, so the <strong>Screenshots</strong> workflow on GitHub runs this and
+publishes the pictures to the <code>screenshots</code> branch.</p>
+<h2 id="continuous-integration">Continuous integration<a class="headerlink" href="#continuous-integration" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th>When</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Build</td>
+<td>every push to <code>main</code> and every pull request</td>
+<td>builds the debug APK and runs all tests</td>
+</tr>
+<tr>
+<td>Screenshots</td>
+<td>changes to the app</td>
+<td>renders the screens to the <code>screenshots</code> branch</td>
+</tr>
+<tr>
+<td>Release</td>
+<td><code>versionName</code> changes on <code>main</code></td>
+<td>builds, signs and publishes a release, if the signing secrets are set</td>
+</tr>
+<tr>
+<td>Publish APK</td>
+<td>push to <code>apk-drop</code></td>
+<td>publishes a release from an APK signed elsewhere</td>
+</tr>
+<tr>
+<td>Website</td>
+<td>changes to <code>site/</code>, <code>docs/</code>, the changelog or README, and after releases</td>
+<td>builds and publishes this site</td>
+</tr>
+</tbody>
+</table>
+    <p class="edit"><a href="https://github.com/lionblaze55/zenith/edit/main/docs/Building-and-testing.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Zenith is free software under the <a href="https://github.com/lionblaze55/zenith/blob/main/LICENSE">GPL-3.0</a>. Star data, pictures and fonts are by the people in the <a href="../wiki/Credits.html">credits</a>.</p>
+    <p><a href="https://github.com/lionblaze55/zenith">Source</a> · <a href="https://github.com/lionblaze55/zenith/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

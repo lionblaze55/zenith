@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · Zenith wiki</title>
+<meta name="description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<meta name="theme-color" content="#060911">
+<meta property="og:title" content="Troubleshooting · Zenith wiki">
+<meta property="og:description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28"><span>Zenith</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/zenith" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Exploring-the-sky.html">Exploring the sky</a>
+<a href="Time-travel.html">Time travel</a>
+<a href="Tonight.html">Tonight</a>
+<a href="Layers-and-settings.html">Layers and settings</a>
+<a href="Troubleshooting.html" aria-current="page">Troubleshooting</a>
+<a href="Accuracy.html">Accuracy</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Sky-data.html">Sky data</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+<a href="Keeping-up-to-date.html">Keeping up to date</a>
+<a href="Credits.html">Credits</a>
+  </nav>
+  <article class="prose">
+    <h1 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">#</a></h1>
+<h2 id="in-pointing-mode-the-sky-doesnt-line-up">In pointing mode the sky doesn't line up<a class="headerlink" href="#in-pointing-mode-the-sky-doesnt-line-up" title="Permanent link">#</a></h2>
+<p>The phone's compass is the usual cause. To fix it:</p>
+<ol>
+<li>Move away from metal and magnets: cars, railings, speakers, magnetic phone mounts and some
+   cases with magnetic clasps.</li>
+<li>Wave the phone in a slow figure of eight a few times. This recalibrates the compass.</li>
+<li>If it's still off, tap <strong>Line up</strong>, point at the Moon or a bright star you know, and drag
+   sideways until Zenith's one sits on top of the real one. Tap <strong>Done</strong>.</li>
+</ol>
+<p>Small errors of a few degrees are normal for phone compasses. Lining up lasts until you close
+Zenith, because the error changes from place to place.</p>
+<h2 id="the-view-shakes-or-lags-in-pointing-mode">The view shakes or lags in pointing mode<a class="headerlink" href="#the-view-shakes-or-lags-in-pointing-mode" title="Permanent link">#</a></h2>
+<p>Zenith smooths the sensors so the sky stays still when you do. If it feels slow to follow, it
+usually means the phone is reporting jumpy readings. Calibrating (above) helps. Battery saver
+halves the frame rate, so turn it off for the smoothest movement.</p>
+<h2 id="theres-no-compass-button">There's no compass button<a class="headerlink" href="#theres-no-compass-button" title="Permanent link">#</a></h2>
+<p>Your phone doesn't have the rotation sensor that pointing mode needs. Drag and pinch to explore
+instead; everything else works the same.</p>
+<h2 id="no-location-locating-doesnt-finish">No location / "Locating…" doesn't finish<a class="headerlink" href="#no-location-locating-doesnt-finish" title="Permanent link">#</a></h2>
+<ul>
+<li>Check that location is turned on in Android's quick settings.</li>
+<li>Indoors, a fix can take a while. Zenith waits 15 seconds and then uses the last known location.</li>
+<li>If your phone has no network location (some de-Googled phones), choose a place by hand in
+  <strong>Location</strong> or type in coordinates. Place search uses Android's Geocoder, which some phones
+  don't have; coordinates always work.</li>
+</ul>
+<h2 id="zenith-cant-draw-the-sky-or-zenith-stopped-working">"Zenith can't draw the sky" or "Zenith stopped working"<a class="headerlink" href="#zenith-cant-draw-the-sky-or-zenith-stopped-working" title="Permanent link">#</a></h2>
+<p>Zenith needs OpenGL ES 3.0, which very old or unusual devices may not have. If you see one of these
+messages, tap <strong>Copy details</strong>, then <strong>Open GitHub</strong>, and paste them into the issue. They name your
+phone, its Android version and graphics chip, and what went wrong. Your location isn't in them.</p>
+<h2 id="reporting-anything-else">Reporting anything else<a class="headerlink" href="#reporting-anything-else" title="Permanent link">#</a></h2>
+<p><strong>Settings › Report a problem</strong> gives you the same details to copy. Nothing is sent by itself.</p>
+<h2 id="a-planet-isnt-exactly-where-another-app-says">A planet isn't exactly where another app says<a class="headerlink" href="#a-planet-isnt-exactly-where-another-app-says" title="Permanent link">#</a></h2>
+<p>Zenith's positions are good to a few arcseconds for the Moon and Sun and a few
+arcminutes at worst for Jupiter and Saturn (see <a href="Accuracy.html">Accuracy</a>). That's far closer than
+you can see by eye, but you might notice it at the deepest zoom.</p>
+<h2 id="updates-wont-install">Updates won't install<a class="headerlink" href="#updates-wont-install" title="Permanent link">#</a></h2>
+<ul>
+<li>"App not installed": the APK was signed with a different key (for example, a build you made
+  yourself). Uninstall Zenith and install the release.</li>
+<li>The update button does nothing: allow Zenith to install apps in <strong>Settings › App updates ›
+  Allow Zenith to install updates</strong>.</li>
+</ul>
+    <p class="edit"><a href="https://github.com/lionblaze55/zenith/edit/main/docs/Troubleshooting.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Zenith is free software under the <a href="https://github.com/lionblaze55/zenith/blob/main/LICENSE">GPL-3.0</a>. Star data, pictures and fonts are by the people in the <a href="../wiki/Credits.html">credits</a>.</p>
+    <p><a href="https://github.com/lionblaze55/zenith">Source</a> · <a href="https://github.com/lionblaze55/zenith/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

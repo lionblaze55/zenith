@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · Zenith wiki</title>
+<meta name="description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<meta name="theme-color" content="#060911">
+<meta property="og:title" content="Getting started · Zenith wiki">
+<meta property="og:description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28"><span>Zenith</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/zenith" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html" aria-current="page">Getting started</a>
+<a href="Exploring-the-sky.html">Exploring the sky</a>
+<a href="Time-travel.html">Time travel</a>
+<a href="Tonight.html">Tonight</a>
+<a href="Layers-and-settings.html">Layers and settings</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Accuracy.html">Accuracy</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Sky-data.html">Sky data</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Releasing.html">Releasing</a>
+<a href="Keeping-up-to-date.html">Keeping up to date</a>
+<a href="Credits.html">Credits</a>
+  </nav>
+  <article class="prose">
+    <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">#</a></h1>
+<h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">#</a></h2>
+<ol>
+<li>On your phone, download the latest <code>Zenith-x.y.z.apk</code> from the
+   <a href="https://github.com/lionblaze55/zenith/releases/latest">releases page</a> or the
+   <a href="https://lionblaze55.github.io/zenith/download.html">website</a>.</li>
+<li>Open it. The first time, Android asks whether your browser may install apps; allow it.</li>
+<li>Open Zenith.</li>
+</ol>
+<p>Zenith needs Android 8.0 or newer and a phone with OpenGL ES 3.0, which is nearly every phone
+made since 2014. Updates install over the top and keep your settings (see
+<a href="Releasing.html#the-built-in-updater">Releasing</a>).</p>
+<h2 id="your-location">Your location<a class="headerlink" href="#your-location" title="Permanent link">#</a></h2>
+<p>The sky depends on where you are, so the first screen asks to use your location. Zenith only
+asks for <em>approximate</em> location (accurate to a few kilometres), which is all the sky needs.
+It never leaves your phone.</p>
+<p>If you'd rather not share it, tap <strong>Choose a place instead</strong> and search for a town, or type in
+latitude and longitude. You can change this any time by tapping the place name at the top of
+the screen.</p>
+<p>Until it knows better, Zenith guesses from your phone's time zone, so the sky is roughly
+right even before you choose.</p>
+<h2 id="point-at-the-sky">Point at the sky<a class="headerlink" href="#point-at-the-sky" title="Permanent link">#</a></h2>
+<p>If your phone has a compass and gyroscope, Zenith starts in pointing mode: hold the phone up
+and the screen shows the part of the sky behind it. The ring in the middle names whatever is
+inside it; tap the name to open its card.</p>
+<p>The round compass button at the bottom right turns pointing on and off. Dragging the sky with
+your finger also turns it off, so you can explore. Tap the button to go back.</p>
+<p>For the best results:</p>
+<ul>
+<li>Hold the phone away from metal (railings, car roofs) and magnets (some phone cases).</li>
+<li>If the sky looks turned to one side, wave the phone in a figure of eight a few times to
+  recalibrate the compass. Zenith shows a reminder when the phone says its compass is off.</li>
+<li>If it's still off, tap <strong>Line up</strong>, point at the Moon or a star you know, and drag sideways
+  until Zenith's one sits on top of it. It stays lined up until you close Zenith.</li>
+</ul>
+<h2 id="the-screen-at-a-glance">The screen at a glance<a class="headerlink" href="#the-screen-at-a-glance" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Top left</td>
+<td>Your location. Tap to change it.</td>
+</tr>
+<tr>
+<td>Top right</td>
+<td>Where the middle of the screen points: compass direction, and degrees above the horizon.</td>
+</tr>
+<tr>
+<td>Top, under those</td>
+<td>The sky's date and time, shown only when you've moved away from "now". Tap <strong>Now</strong> to come back.</td>
+</tr>
+<tr>
+<td>Bottom bar</td>
+<td>Search, Tonight, Time, Layers, Settings.</td>
+</tr>
+<tr>
+<td>Bottom left</td>
+<td>Night vision (the eye) and, while pointing, <strong>Line up</strong>. With a card open: Search, Time and Layers.</td>
+</tr>
+<tr>
+<td>Bottom right</td>
+<td>Pointing on and off, and Reset zoom when you've zoomed in or out.</td>
+</tr>
+</tbody>
+</table>
+<p>Next: <a href="Exploring-the-sky.html">Exploring the sky</a>.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/zenith/edit/main/docs/Getting-started.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Zenith is free software under the <a href="https://github.com/lionblaze55/zenith/blob/main/LICENSE">GPL-3.0</a>. Star data, pictures and fonts are by the people in the <a href="../wiki/Credits.html">credits</a>.</p>
+    <p><a href="https://github.com/lionblaze55/zenith">Source</a> · <a href="https://github.com/lionblaze55/zenith/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
