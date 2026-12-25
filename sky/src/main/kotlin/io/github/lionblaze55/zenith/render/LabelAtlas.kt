@@ -1,54 +1,80 @@
 /*
- * Every label the sky can show, drawn once into a single texture. Each frame the renderer
- * picks which labels fit (see pass/LabelPass) and draws them as small quads cut out of
- * this atlas, so text costs almost nothing per frame.
+ * The text on the sky. A name is drawn the first time it's needed and kept in one shared texture
+ * (the atlas), which LabelPass cuts it out of from then on, so text costs almost nothing per frame.
+ *
+ * Only names that have been on screen take up room. That matters because the size of each one goes
+ * up with the sharpness of the screen: all 1,400 at once don't fit on many phones.
  */
 package io.github.lionblaze55.zenith.render
 
 /** Where one label sits in the atlas (texture coordinates) and its size in pixels. */
 class AtlasRect(val u0: Float, val v0: Float, val u1: Float, val v1: Float, val w: Int, val h: Int)
 
-class LabelAtlas private constructor(val width: Int, val height: Int, val pixels: ByteArray, private val rects: Map<String, AtlasRect>) {
+/** Some text in some style. */
+data class Label(val text: String, val style: LabelStyle)
 
-    operator fun get(key: String): AtlasRect? = rects[key]
+internal class LabelAtlas(
+    private val gl: Gl, textures: Textures, private val platform: SkyPlatform, private val width: Int, private val height: Int,
+) {
+    val texture = textures.uploadGrey(ByteArray(width * height), width, height, mipmaps = false)
 
-    /** One label to draw into the atlas. [key] is how the renderer finds it again. */
-    data class Entry(val key: String, val text: String, val style: LabelStyle)
+    /** Labels are packed in rows, each as high as the first label put in it. */
+    private class Row(val y: Int, val height: Int) { var x = 0 }
+    private val rows = ArrayList<Row>()
+    private var bottom = 0
+    private val rects = HashMap<Label, AtlasRect>()
 
-    companion object {
-        /**
-         * Draws [entries] with [platform] and packs them into rows ("shelves"). The atlas is
-         * [width] wide and as tall as it needs to be, up to [maxHeight]; labels that don't fit are
-         * skipped.
-         */
-        fun build(platform: SkyPlatform, entries: List<Entry>, width: Int = 2048, maxHeight: Int = 4096): LabelAtlas {
-            val bitmaps = entries.map { it to platform.rasterizeText(it.text, it.style) }
-                .sortedByDescending { it.second.height }
-            val pad = 2
-            var x = pad; var y = pad; var rowH = 0
-            val places = ArrayList<Triple<Entry, AlphaBitmap, IntArray>>()
-            for ((e, b) in bitmaps) {
-                if (b.width == 0 || b.height == 0) continue
-                if (x + b.width + pad > width) { x = pad; y += rowH + pad; rowH = 0 }
-                if (y + b.height + pad > maxHeight) break
-                places += Triple(e, b, intArrayOf(x, y))
-                x += b.width + pad
-                rowH = maxOf(rowH, b.height)
-            }
-            var height = 64
-            while (height < y + rowH + pad) height *= 2
-            val pixels = ByteArray(width * height)
-            val rects = HashMap<String, AtlasRect>()
-            for ((e, b, p) in places) {
-                for (row in 0 until b.height) {
-                    System.arraycopy(b.pixels, row * b.width, pixels, (p[1] + row) * width + p[0], b.width)
-                }
-                rects[e.key] = AtlasRect(
-                    p[0].toFloat() / width, p[1].toFloat() / height,
-                    (p[0] + b.width).toFloat() / width, (p[1] + b.height).toFloat() / height, b.width, b.height,
-                )
-            }
-            return LabelAtlas(width, height, pixels, rects)
-        }
+    /** A label didn't fit. */
+    private var full = false
+    /** It didn't fit even though this frame started with an empty atlas, so starting over won't help. */
+    private var tooSmall = false
+    private var startedEmpty = false
+    private var clearedAt = 0L
+
+    /** True if the next frame starts over with an empty atlas, and so shows what was left out of this one. */
+    val waiting get() = full && !tooSmall
+
+    /**
+     * Call before the first label of each frame. If the atlas filled up, this empties it, and only
+     * what's on screen is drawn again.
+     */
+    fun startFrame() {
+        startedEmpty = waiting || full && System.nanoTime() - clearedAt > 1_000_000_000L
+        if (startedEmpty) clear()
+    }
+
+    fun clear() {
+        rows.clear(); rects.clear()
+        bottom = 0
+        full = false; tooSmall = false
+        clearedAt = System.nanoTime()
+    }
+
+    /** Where [label] is in the atlas, drawing it now if it's new. Null if there's no room left. */
+    operator fun get(label: Label): AtlasRect? = rects[label] ?: add(label)
+
+    private fun add(label: Label): AtlasRect? {
+        if (full) return null
+        val b = platform.rasterizeText(label.text, label.style)
+        // An empty pixel all round, so neighbours don't show at the edges.
+        val w = b.width + 2
+        val h = b.height + 2
+        val row = rows.firstOrNull { it.height in h..h * 5 / 4 && it.x + w <= width } ?: newRow(h).takeIf { w <= width }
+        if (row == null) { full = true; tooSmall = startedEmpty; return null }
+        val pixels = ByteArray(w * h)
+        for (y in 0 until b.height) System.arraycopy(b.pixels, y * b.width, pixels, (y + 1) * w + 1, b.width)
+        gl.bindTexture(Gl.TEXTURE_2D, texture)
+        gl.pixelStorei(Gl.UNPACK_ALIGNMENT, 1)
+        gl.texSubImage2D(Gl.TEXTURE_2D, 0, row.x, row.y, w, h, Gl.RED, Gl.UNSIGNED_BYTE, byteBuffer(pixels))
+        val x0 = row.x + 1f
+        val y0 = row.y + 1f
+        row.x += w
+        return AtlasRect(x0 / width, y0 / height, (x0 + b.width) / width, (y0 + b.height) / height, b.width, b.height)
+            .also { rects[label] = it }
+    }
+
+    private fun newRow(h: Int): Row? {
+        if (bottom + h > height) return null
+        return Row(bottom, h).also { rows += it; bottom += h }
     }
 }

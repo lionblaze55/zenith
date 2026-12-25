@@ -29,7 +29,7 @@ render/    Gl.kt         the GL calls the renderer needs (an interface)
            GlKit.kt      small helpers over Gl: shaders, meshes, textures
            Projector.kt  the same projection on the CPU (labels, tapping)
            Camera.kt     view matrices from azimuth and altitude
-           LabelAtlas.kt all labels packed into one texture
+           LabelAtlas.kt the text of labels, drawn when first needed and kept in one texture
            FrameInput.kt what a frame needs: view, time, place, layers, look, selection
            StarColour.kt one temperature-to-colour scale for every star drawn anywhere
            BodyLighting.kt how planets and the Moon are lit (GLSL for the body shader)

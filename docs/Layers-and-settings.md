@@ -4,23 +4,35 @@
 
 Tap **Layers** to choose what's drawn. Changes show straight away behind the panel.
 
+**Constellations**
+
 | Tile | What it shows |
 |---|---|
 | Lines | Constellation stick figures |
 | Artwork | The traditional constellation drawings |
-| Names | Constellation names |
+| Names | The constellations' names. Smaller ones are left out when you zoom far out. (Star names have their own switch.) |
+
+**Sky**
+
+| Tile | What it shows |
+|---|---|
 | Star names | Proper names of bright stars, more as you zoom |
 | Planets | Sun, Moon and planets' labels (and the planets themselves) |
 | Deep sky | Galaxies, clusters and nebulae |
 | Milky Way | The photographic panorama |
+| Atmosphere | Daylight, twilight colours, haze near the horizon and fading of stars in a bright sky. Turn it off to see the stars in daytime. |
+| Refraction | The atmosphere lifting objects near the horizon by about half a degree |
+
+**Ground and grids**
+
+| Tile | What it shows |
+|---|---|
 | Ground | The landscape at the bottom of the sky |
 | Compass | N, NE, E and so on along the horizon |
-| Atmosphere | Daylight, twilight colours, haze near the horizon and fading of stars in a bright sky. Turn it off to see the stars in daytime. |
 | Boundaries | The official constellation borders |
 | RA/Dec grid | Right ascension and declination lines |
 | Alt/Az grid | Altitude and azimuth lines |
 | Ecliptic | The Sun's yearly path, near which the planets and Moon move |
-| Refraction | The atmosphere lifting objects near the horizon by about half a degree |
 
 Sliders under the tiles:
 

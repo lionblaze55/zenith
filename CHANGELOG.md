@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.6.1
+
+Fixed
+
+- On phones with a sharp screen, constellations had no names, and many nebulae and clusters had
+  none either. Zenith ran out of room for them and left them out without saying so.
+- A constellation's name now stays on screen for as long as you can see the constellation. It used
+  to disappear when the middle of the constellation was off the edge.
+- The smaller constellations are named at the normal zoom on every phone. Phones with a wide camera
+  hid them.
+
+Better
+
+- **Layers** is grouped under headings, so it's clear that *Names* is for the constellations and
+  *Star names* for the stars.
+- The Label size slider changes the names as you drag it.
+- Starts faster, because names are only drawn when they're needed.
+
 ## 1.6.0
 
 New

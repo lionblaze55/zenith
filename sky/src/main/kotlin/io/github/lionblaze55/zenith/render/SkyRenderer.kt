@@ -74,7 +74,11 @@ class SkyRenderer(
     fun resize(w: Int, h: Int) { width = max(w, 1); height = max(h, 1) }
 
     /** True while something is still loading or settling, so the next frame will look different. */
-    val loadingDetail: Boolean get() = passes?.run { art.loading || detail.busy || labels.resizing } ?: false
+    val loadingDetail: Boolean get() = passes?.run { art.loading || detail.busy || labels.waiting } ?: false
+
+    /** The names in the last frame, for tests. */
+    internal val namesShown: Set<String> get() = passes?.labels?.shown.orEmpty()
+    internal val namesWaiting: Boolean get() = passes?.labels?.waiting == true
 
     fun draw(input: FrameInput) {
         val p = passes ?: return

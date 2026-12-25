@@ -37,7 +37,8 @@ number, and the Tonight report makes sense.
 `RendererTest.kt` runs the renderer with a pretend GPU (`RecordingGl.kt`) that remembers each draw
 call. It needs no graphics support. It checks that the ground covers the sky in every direction,
 that no pass depends on blending left over from the one before, and that a picture that can't be
-read is left out instead of stopping the sky.
+read is left out instead of stopping the sky. It also checks that every star and constellation name
+can be shown at any screen sharpness and label size.
 
 `app/src/test/` has `SkyCameraTest.kt` (flights land on their target and never jump, pinching keeps
 what's under your fingers in place, flings stop), `SkyClockTest.kt`, and `SettingsTest.kt` (settings saved by older versions still load).

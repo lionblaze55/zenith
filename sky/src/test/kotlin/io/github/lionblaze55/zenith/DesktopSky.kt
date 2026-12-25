@@ -126,6 +126,8 @@ class DesktopGl : Gl {
     override fun activeTexture(unit: Int) = glActiveTexture(unit)
     override fun texImage2D(target: Int, level: Int, internalFormat: Int, width: Int, height: Int, format: Int, type: Int, data: Buffer?) =
         glTexImage2D(target, level, internalFormat, width, height, 0, format, type, data as ByteBuffer?)
+    override fun texSubImage2D(target: Int, level: Int, x: Int, y: Int, width: Int, height: Int, format: Int, type: Int, data: Buffer) =
+        glTexSubImage2D(target, level, x, y, width, height, format, type, data as ByteBuffer)
     override fun texParameteri(target: Int, name: Int, value: Int) = glTexParameteri(target, name, value)
     override fun generateMipmap(target: Int) = glGenerateMipmap(target)
     override fun pixelStorei(name: Int, value: Int) = glPixelStorei(name, value)

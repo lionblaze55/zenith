@@ -6,7 +6,6 @@ package io.github.lionblaze55.zenith.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -49,22 +48,29 @@ import kotlin.math.min
 /** A tile that turns one layer on or off. */
 private class Tile(val label: String, val icon: ImageVector, val isOn: (Layers) -> Boolean, val flip: Layers.() -> Layers)
 
-private val TILES = listOf(
-    Tile("Lines", Icons.Rounded.Hub, Layers::constellationLines) { copy(constellationLines = !constellationLines) },
-    Tile("Artwork", Icons.Rounded.Brush, Layers::constellationArt) { copy(constellationArt = !constellationArt) },
-    Tile("Names", Icons.Rounded.Title, Layers::constellationNames) { copy(constellationNames = !constellationNames) },
-    Tile("Star names", Icons.Rounded.AutoAwesome, Layers::starNames) { copy(starNames = !starNames) },
-    Tile("Planets", Icons.Rounded.Public, Layers::planets) { copy(planets = !planets) },
-    Tile("Deep sky", Icons.Rounded.Grain, Layers::deepSky) { copy(deepSky = !deepSky) },
-    Tile("Milky Way", Icons.Rounded.BubbleChart, Layers::milkyWay) { copy(milkyWay = !milkyWay) },
-    Tile("Ground", Icons.Rounded.Landscape, Layers::ground) { copy(ground = !ground) },
-    Tile("Compass", Icons.Rounded.Explore, Layers::compass) { copy(compass = !compass) },
-    Tile("Atmosphere", Icons.Rounded.Air, Layers::atmosphere) { copy(atmosphere = !atmosphere) },
-    Tile("Boundaries", Icons.Rounded.CropFree, Layers::boundaries) { copy(boundaries = !boundaries) },
-    Tile("RA/Dec grid", Icons.Rounded.Language, Layers::equatorialGrid) { copy(equatorialGrid = !equatorialGrid) },
-    Tile("Alt/Az grid", Icons.Rounded.GridOn, Layers::horizonGrid) { copy(horizonGrid = !horizonGrid) },
-    Tile("Ecliptic", Icons.Rounded.Timeline, Layers::ecliptic) { copy(ecliptic = !ecliptic) },
-    Tile("Refraction", Icons.Rounded.Waves, Layers::refraction) { copy(refraction = !refraction) },
+/** Three to a row. */
+private val TILES = mapOf(
+    "Constellations" to listOf(
+        Tile("Lines", Icons.Rounded.Hub, Layers::constellationLines) { copy(constellationLines = !constellationLines) },
+        Tile("Artwork", Icons.Rounded.Brush, Layers::constellationArt) { copy(constellationArt = !constellationArt) },
+        Tile("Names", Icons.Rounded.Title, Layers::constellationNames) { copy(constellationNames = !constellationNames) },
+    ),
+    "Sky" to listOf(
+        Tile("Star names", Icons.Rounded.AutoAwesome, Layers::starNames) { copy(starNames = !starNames) },
+        Tile("Planets", Icons.Rounded.Public, Layers::planets) { copy(planets = !planets) },
+        Tile("Deep sky", Icons.Rounded.Grain, Layers::deepSky) { copy(deepSky = !deepSky) },
+        Tile("Milky Way", Icons.Rounded.BubbleChart, Layers::milkyWay) { copy(milkyWay = !milkyWay) },
+        Tile("Atmosphere", Icons.Rounded.Air, Layers::atmosphere) { copy(atmosphere = !atmosphere) },
+        Tile("Refraction", Icons.Rounded.Waves, Layers::refraction) { copy(refraction = !refraction) },
+    ),
+    "Ground and grids" to listOf(
+        Tile("Ground", Icons.Rounded.Landscape, Layers::ground) { copy(ground = !ground) },
+        Tile("Compass", Icons.Rounded.Explore, Layers::compass) { copy(compass = !compass) },
+        Tile("Boundaries", Icons.Rounded.CropFree, Layers::boundaries) { copy(boundaries = !boundaries) },
+        Tile("RA/Dec grid", Icons.Rounded.Language, Layers::equatorialGrid) { copy(equatorialGrid = !equatorialGrid) },
+        Tile("Alt/Az grid", Icons.Rounded.GridOn, Layers::horizonGrid) { copy(horizonGrid = !horizonGrid) },
+        Tile("Ecliptic", Icons.Rounded.Timeline, Layers::ecliptic) { copy(ecliptic = !ecliptic) },
+    ),
 )
 
 @Composable
@@ -73,15 +79,13 @@ fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
     val l = s.layers
     val k = s.look
     BottomSheet(visible, onDismiss, dim = 0.1f) {
-        Text("Sky layers", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
+        Text("Sky layers", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 2.dp))
         val height = min(520, (LocalConfiguration.current.screenHeightDp * 0.62f).toInt()).dp
         Column(Modifier.heightIn(max = height).verticalScroll(rememberScrollState())) {
-            TILES.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { t ->
-                        ToggleTile(t.label, t.icon, t.isOn(l), Modifier.weight(1f)) { store.updateLayers { t.flip(it) } }
-                    }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            for ((heading, tiles) in TILES) {
+                SectionLabel(heading)
+                for (row in tiles.chunked(3)) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                    for (t in row) ToggleTile(t.label, t.icon, t.isOn(l), Modifier.weight(1f)) { store.updateLayers { t.flip(it) } }
                 }
             }
             SectionLabel("Look")
