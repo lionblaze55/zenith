@@ -1,0 +1,61 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.4/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :sky:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sky:processResources NO-SOURCE
+> Task :sky:processTestResources
+> Task :sky:compileKotlin
+> Task :sky:compileJava NO-SOURCE
+> Task :sky:classes UP-TO-DATE
+> Task :sky:jar
+> Task :sky:compileTestKotlin
+> Task :sky:compileTestJava NO-SOURCE
+> Task :sky:testClasses
+
+> Task :sky:test
+
+SkyShotTest > renderBackdrops STANDARD_OUT
+    backdrop home
+    backdrop night
+    backdrop orion
+    backdrop jupiter
+    backdrop moon
+    backdrop milkyway
+    backdrop star
+
+SkyShotTest > renderScenes STANDARD_OUT
+    rendered orion
+    rendered orion-stars
+    rendered jupiter-zoom
+    rendered orion-selected
+    rendered milkyway
+    rendered milkyway-zenith
+    rendered twilight
+    rendered moon-zoom
+    rendered saturn-zoom
+    rendered jupiter-zoom
+    rendered mars-zoom
+    rendered day
+    rendered night-mode
+
+SkyShotTest > renderZoomIn STANDARD_OUT
+    zoom betelgeuse-0.1000
+    zoom betelgeuse-0.0317
+    zoom betelgeuse-0.0063
+    zoom rigel-0.0322
+    zoom capella-0.0325
+    zoom sirius-0.0339
+    zoom dive
+    zoom saturn
+    zoom jupiter
+    zoom mars
+    zoom moon
+    zoom sun
+
+SkyShotTest > renderSitePictures STANDARD_OUT
+    site picture hero.jpg
+    site picture band.jpg
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798165680733.json
+
+BUILD SUCCESSFUL in 39s
+5 actionable tasks: 5 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.4/userguide/configuration_cache_enabling.html
