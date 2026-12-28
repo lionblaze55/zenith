@@ -4,6 +4,17 @@ Zenith has no server and nothing that expires, so it keeps working if you leave 
 libraries and build tools it's made with do move on, though, and small steps are easier than one
 big one after a few years.
 
+| How often | What to do | How long |
+|---|---|---|
+| Monthly | merge the updates Dependabot suggests ([below](#monthly-updates)) | 10 minutes, usually |
+| When someone reports a problem | [Fixing problems](Fixing-problems.md#reading-a-bug-report) | |
+| Yearly, when a new Android comes out | try Zenith on it | an hour |
+| Every few years | look at [targetSdk](#targetsdk) and the [sky data](#sky-data) | an afternoon |
+
+If you leave it alone for years, the installed app goes on working. Building it again takes the versions
+in `gradle/libs.versions.toml`, which stay available, so the code still builds as it did. Update in steps
+from there.
+
 ## Monthly updates
 
 Every version is in one file, `gradle/libs.versions.toml`. Once a month

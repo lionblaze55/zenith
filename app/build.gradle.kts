@@ -16,8 +16,8 @@ android {
         minSdk = 26
         // Raising this changes how Android treats the app: see docs/Keeping-up-to-date.md first.
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.6.1"
+        versionCode = 13
+        versionName = "1.6.2"
     }
 
     // Release signing. CI passes the keystore through environment variables (repo secrets);

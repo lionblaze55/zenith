@@ -53,9 +53,9 @@ To undo it, `git restore .` puts every file back to the last commit.
 
 [How the code is laid out](Architecture.md) has the full list.
 
-# Looks
+## Looks
 
-## Desert ground
+### Desert ground
 
 The ground has one colour for the day and one for the night, near the start of `main()` in the
 shader. Colours are red, green and blue from 0 to 1.
@@ -70,7 +70,7 @@ shader. Colours are red, green and blue from 0 to 1.
 The hills are `skyline()` just above: each `sin` is one size of hill, and the number in front of it
 is its height in degrees.
 
-## Green constellation lines
+### Green constellation lines
 
 Colours of lines, symbols and names are at the bottom of the class that draws them. They're written
 as in web pages, `0xRRGGBB`, then how solid they are from 0 to 1.
@@ -81,7 +81,7 @@ as in web pages, `0xRRGGBB`, then how solid they are from 0 to 1.
 +        val FIGURE = Rgba.hex(0x7FD6A0, 0.42f)
 ```
 
-## A blue accent colour
+### A blue accent colour
 
 `Theme.kt` has two palettes: `DayPalette`, and `NightPalette` for night vision. Every button and
 panel takes its colours from them. These are written `0xAARRGGBB`, with how solid it is first.
@@ -99,7 +99,7 @@ panel takes its colours from them. These are written `0xAARRGGBB`, with how soli
 The selection ring on the sky is `SELECTED` in `MarkerPass.kt`, and the highlighted name `SELECTED`
 in `LabelPass.kt`.
 
-## Larger star names
+### Larger star names
 
 Sizes in `LabelPass.kt` are in dp, so they come out the same on every phone. The second number is
 the weight: 400 is regular, 700 bold.
@@ -110,7 +110,7 @@ the weight: 400 is regular, 700 bold.
 +        val star = LabelStyle(14f * px, 500)
 ```
 
-## Words on screen
+### Words on screen
 
 The words are in the code, next to where they're shown. The quickest way to find some is to search
 the whole project (Ctrl+Shift+F, or Cmd+Shift+F on a Mac) for a few of them.
@@ -123,9 +123,9 @@ the whole project (Ctrl+Shift+F, or Cmd+Shift+F on a Mac) for a few of them.
 There are no translations. If you want them, the usual way is to move the words into
 `app/src/main/res/values/strings.xml` and read them with `stringResource`.
 
-# Settings and layers
+## Settings and layers
 
-## A different default
+### A different default
 
 Every setting has its default next to it in `Settings.kt`, or in `Layers` and `Look` in
 `FrameInput.kt`.
@@ -138,7 +138,7 @@ Every setting has its default next to it in `Settings.kt`, or in `Layers` and `L
 
 It only applies to people who install Zenith fresh. Everyone else keeps the settings they have.
 
-## A new setting
+### A new setting
 
 This one hides the compass direction at the top of the screen. A setting needs three things.
 
@@ -189,7 +189,7 @@ the tiles) instead, because the renderer gets those with every frame. The next s
 Don't rename a setting once it's released, or people lose what they chose. If you must, put
 `@JsonNames("oldName")` above it.
 
-## A new layer
+### A new layer
 
 This adds the celestial equator, the line above the Earth's own equator, with a tile in Layers to
 turn it on.
@@ -225,9 +225,9 @@ degrees of right ascension, joined into a circle. `lines` draws it.
 
 Icons come from [Google's icon list](https://fonts.google.com/icons?icon.set=Material+Icons&icon.style=Rounded).
 
-# The sky
+## The sky
 
-## Something new to draw
+### Something new to draw
 
 Everything you see on the sky is drawn by a *pass*: a class in `render/pass/` with its own shader.
 This one adds the zodiacal light, a faint cone of sunlit dust that you can see from dark places
@@ -321,7 +321,7 @@ And a layer to turn it on and off:
 To take something off the sky for good, do the same backwards: remove its line from `draw`, then
 follow the compiler's errors until nothing mentions it.
 
-## A meteor shower
+### A meteor shower
 
 One line in the table in `MeteorShowers.kt`. The dates are month-day. The International Meteor
 Organization's [calendar](https://www.imo.net/resources/calendar/) has the rate (ZHR) and the
@@ -333,7 +333,7 @@ position of the radiant.
 +        Shower("Northern Taurids",         day("10-20"), day("11-12"), day("12-10"),   5,  58.0,  22.0, "comet Encke"),
 ```
 
-## A fact on the card
+### A fact on the card
 
 Each kind of object has a function in `Describe.kt`. Facts show in the order they're added, two to
 a row.
@@ -347,13 +347,13 @@ a row.
 `catalog` has what's in the catalog files, `physics` what's worked out from it. For the Sun, Moon
 and planets, `BodyState` lists everything that's known.
 
-## The name of a star or nebula
+### The name of a star or nebula
 
 Names of deep-sky objects are fixed in `NAME_FIXES`, and names of stars come from the catalogs
 `tools/data/build_assets.py` reads. [Sky data](Sky-data.md#changing-things) says how to change
 either.
 
-## A planet's picture
+### A planet's picture
 
 Surface maps are in `app/src/main/assets/textures/`, one per body, and `Body.kt` says which is
 whose. A map has to be twice as wide as it's high, with north at the top and longitude 0 in the
@@ -372,9 +372,9 @@ for Mars, put it there as `mars.jpg` and name it in the list of bodies that have
 Add whoever made the picture to `Credits.md` and `AboutPage.kt`, and check that its license allows
 using it.
 
-# Moving around
+## Moving around
 
-## The opening zoom
+### The opening zoom
 
 Zenith opens at the field of view of the phone's camera, so the sky lines up with the real one. To
 open wider or closer whatever the camera, pass a number of degrees instead:
@@ -387,7 +387,7 @@ open wider or closer whatever the camera, pass a number of degrees instead:
 
 How far you can pinch either way is `MIN_FOV` and `MAX_FOV` in `SkyCamera.kt`.
 
-## Flings that glide further
+### Flings that glide further
 
 Movements fade by a "friction": smaller glides further.
 
@@ -400,9 +400,9 @@ Movements fade by a "friction": smaller glides further.
 How long flights take is worked out in `flyTo` in the same file, and how they speed up and slow
 down is `dive` in `Motion.kt`.
 
-# Screens and buttons
+## Screens and buttons
 
-## A new page
+### A new page
 
 This adds a calendar of the Moon's phases, opened from the Tonight page. First the page:
 
@@ -476,7 +476,7 @@ Then give it a name, a place on screen, and a way to open it:
 The `when` in `BackHandler` decides what the back button does. Without the line above it would close
 the page and go straight to the sky.
 
-## A new button
+### A new button
 
 Buttons over the sky are in `SkyOverlay.kt`: `FloatingButtons` has the round ones, `BottomBar` the
 five at the bottom. This adds one that looks straight up.
@@ -495,7 +495,7 @@ five at the bottom. This adds one that looks straight up.
 `onChange` asks for the sky to be drawn again. While nothing moves it's only drawn once a second,
 so anything that changes the sky has to call it.
 
-## A city for the first guess
+### A city for the first guess
 
 Before Zenith knows where you are it guesses a big city from the phone's time zone.
 
@@ -507,7 +507,7 @@ Before Zenith knows where you are it guesses a big city from the phone's time zo
 
 The [time zone's name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) is on the left.
 
-# Bigger changes
+## Bigger changes
 
 - [Adding a kind of object](Adding-an-object.md) follows one change through every part of Zenith.
 - [Making your own version](Making-your-own-version.md): another name, icon and update address.

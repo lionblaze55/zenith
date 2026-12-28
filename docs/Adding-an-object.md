@@ -27,9 +27,9 @@ After step 1 the project stops compiling. That's useful. Every `when` over the k
 cover all of them, so the compiler lists the places from step 2 for you: press **Build › Make
 Project** and work through the errors.
 
-# Radiants from start to finish
+## Radiants from start to finish
 
-## 1. The kind, and its facts
+### 1. The kind, and its facts
 
 A radiant is known by the name of its shower:
 
@@ -62,7 +62,7 @@ the ones that are active on a day.
 ```
 <!-- imports MeteorShowers.kt: java.time.Instant java.time.ZoneOffset -->
 
-## 2. The questions every object answers
+### 2. The questions every object answers
 
 Where it is and what it's called:
 
@@ -128,7 +128,7 @@ And the ring around it when it's selected. The compiler's last error is here.
 
 Now it compiles again, but nothing shows yet. The compiler can't know about the rest.
 
-## 3. On the sky
+### 3. On the sky
 
 First the layer, because the drawing asks whether it's on:
 
@@ -213,7 +213,7 @@ Its name, under the symbol:
 +        val METEORS = Rgba.hex(0x9FE8D0, 0.8f)
 ```
 
-## 4. Getting to it
+### 4. Getting to it
 
 Tapping looks at what was drawn, so `FrameOutput` has to say which radiants there were:
 
@@ -252,7 +252,7 @@ And search:
 Flying to it, following it and the arrow that points the way need nothing, because they only ask
 where an object is.
 
-## 5. A test
+### 5. A test
 
 Tests for objects go in `ObjectsTest.kt`. This one goes the whole way round: a shower is found, has a
 card, and is active when it should be.

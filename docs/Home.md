@@ -5,8 +5,6 @@ you're looking at: about 99,000 stars, the Milky Way, the Sun, Moon and planets,
 constellations with their traditional figures, and 1,500 galaxies, clusters and nebulae. It
 works offline and doesn't need Google Play Services.
 
-![The winter sky over New York with Orion selected](../site/assets/shots/constellation.webp)
-
 This wiki has two parts: one for using the app, and one for changing it.
 
 ## Using Zenith

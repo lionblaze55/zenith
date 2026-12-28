@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.2
+
+Fixed
+
+- Saturn's rings were the wrong way round: their far side passed in front of the planet and their near
+  side behind it.
+- On nights when the Moon doesn't rise at all, the band in **Tonight** showed it up all night.
+
+Better
+
+- Crash reports from **Settings › Report a problem** name the real places in the code, so bugs are
+  easier to track down.
+- The wiki has a developer guide, for anyone who wants to change Zenith or make their own version.
+
 ## 1.6.1
 
 Fixed

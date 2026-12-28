@@ -56,22 +56,27 @@ See [Getting started](docs/Getting-started.md) for more.
 
 ## Documentation
 
-The [wiki](https://lionblaze55.github.io/zenith/wiki/) (the files in [docs/](docs/)) covers using
-the app, how accurate it is, how the code and renderer work, where the data comes from, building,
-testing and releasing.
+The [wiki](https://lionblaze55.github.io/zenith/wiki/) (the files in [docs/](docs/)) has two parts:
+
+- **Using Zenith**, from [getting started](docs/Getting-started.md) to
+  [troubleshooting](docs/Troubleshooting.md) and [how accurate it is](docs/Accuracy.md).
+- **Developer guide**, for changing it: [setting up](docs/Setting-up.md),
+  [how the code is laid out](docs/Architecture.md), [how to change things](docs/How-to-change-things.md)
+  with worked examples, guides to the [graphics](docs/Graphics-guide.md) and
+  [astronomy](docs/Astronomy-guide.md), [fixing problems](docs/Fixing-problems.md) and
+  [releasing](docs/Releasing.md).
 
 ## Building
 
+Open the project in Android Studio and press Run, or:
+
 ```
-./gradlew assembleDebug
+./gradlew assembleDebug         # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :sky:test             # astronomy, catalog, search and renderer tests
-./gradlew :sky:test -Psky       # also draws the sky with the real renderer (needs Mesa)
 ```
 
 The project is two modules: `sky/` is the astronomy, catalogs and OpenGL ES renderer in plain
-Kotlin, and `app/` is the Android app. See [Architecture](docs/Architecture.md) and
-[Building and testing](docs/Building-and-testing.md). To look after it over the years, see
-[Keeping up to date](docs/Keeping-up-to-date.md).
+Kotlin, and `app/` is the Android app. [Setting up](docs/Setting-up.md) goes through it step by step.
 
 ## Credits
 

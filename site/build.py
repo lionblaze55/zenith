@@ -11,7 +11,7 @@ Pages:
   download.html     latest release + every release, from the GitHub API
   changelog.html    CHANGELOG.md
   privacy.html      site/pages/privacy.md
-  wiki/*.html       every file in docs/ (Home.md becomes wiki/index.html)
+  wiki/*.html       every file in docs/ (Home.md becomes wiki/index.html), in the order of site/wiki.py
 
 Release data comes from the GitHub API at build time. Set GITHUB_TOKEN to avoid the
 anonymous rate limit (the workflow does this). If the API can't be reached, the pages still
@@ -29,29 +29,13 @@ from pathlib import Path
 
 import markdown
 
+from wiki import PAGES, WIKI  # the pages, in site/wiki.py
+
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 OUT = ROOT / "_site"
 REPO = os.environ.get("GITHUB_REPOSITORY", "lionblaze55/zenith")
 REPO_URL = f"https://github.com/{REPO}"
-
-# Wiki pages in sidebar order: file name (in docs/) and the title shown in the sidebar.
-WIKI = [
-    ("Home", "Overview"),
-    ("Getting-started", "Getting started"),
-    ("Exploring-the-sky", "Exploring the sky"),
-    ("Time-travel", "Time travel"),
-    ("Tonight", "Tonight"),
-    ("Layers-and-settings", "Layers and settings"),
-    ("Troubleshooting", "Troubleshooting"),
-    ("Accuracy", "Accuracy"),
-    ("Architecture", "Architecture"),
-    ("Sky-data", "Sky data"),
-    ("Building-and-testing", "Building and testing"),
-    ("Releasing", "Releasing"),
-    ("Keeping-up-to-date", "Keeping up to date"),
-    ("Credits", "Credits"),
-]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -104,12 +88,32 @@ MD_EXT = ["tables", "fenced_code", "toc", "sane_lists", "attr_list"]
 
 
 def md(text):
-    return markdown.markdown(text, extensions=MD_EXT, extension_configs={"toc": {"permalink": "#"}})
+    page_html = markdown.markdown(text, extensions=MD_EXT, extension_configs={"toc": {"permalink": "#"}})
+    return re.sub(r'<pre><code class="language-diff">(.*?)</code></pre>', color_diff, page_html, flags=re.S)
+
+
+def color_diff(m):
+    """Colours the added and removed lines of an example, and puts each file's name in a bar above its lines."""
+    out = []
+    for line in m.group(1).rstrip("\n").split("\n"):
+        file = re.fullmatch(r"@@ (.+) @@", line)
+        kind = "file" if file else {"+": "add", "-": "del"}.get(line[:1], "")
+        out.append(f'<span class="{kind}">{file.group(1) if file else line or " "}</span>')
+    return f'<pre class="diff"><code>{"".join(out)}</code></pre>'
+
+
+def contents(page_html):
+    """An "On this page" list for a long page, from its headings. Empty for a short one."""
+    headings = re.findall(r'<h([23]) id="([^"]+)">(.*?)<a class="headerlink"', page_html, re.S)
+    if len(headings) < 8:
+        return ""
+    links = "".join(f'<a class="h{level}" href="#{anchor}">{text}</a>' for level, anchor, text in headings)
+    return f'<nav class="on-page" aria-label="On this page"><p class="eyebrow">On this page</p>{links}</nav>'
 
 
 def fix_links(page_html, in_wiki):
     """Points .md links at the generated pages, and source paths at the GitHub repo."""
-    names = {name for name, _ in WIKI}
+    names = {name for name, _ in PAGES}
 
     def repl(m):
         href = m.group(1)
@@ -240,25 +244,32 @@ def build_privacy():
     page("privacy.html", "Privacy · Zenith", body)
 
 
+def wiki_nav(current):
+    """The sidebar: a heading and links for each part of the wiki."""
+    out = []
+    for heading, pages in WIKI:
+        out.append(f'<p class="eyebrow">{html.escape(heading)}</p>')
+        for name, label in pages:
+            href = "index.html" if name == "Home" else f"{name}.html"
+            here = ' aria-current="page"' if name == current else ""
+            out.append(f'<a href="{href}"{here}>{html.escape(label)}</a>')
+    return "\n    ".join(out)
+
+
 def build_wiki():
-    nav = []
-    for name, label in WIKI:
-        href = "index.html" if name == "Home" else f"{name}.html"
-        nav.append((name, f'<a href="{href}"{{cur_{name}}}>{html.escape(label)}</a>'))
-    for name, label in WIKI:
-        src = ROOT / "docs" / f"{name}.md"
-        if not src.exists():
-            continue
-        text = src.read_text()
+    for name, label in PAGES:
+        text = (ROOT / "docs" / f"{name}.md").read_text()
         title = first_heading(text, label)
         content = fix_links(md(text), True)
-        side = "\n".join(link.replace("{cur_" + n + "}", ' aria-current="page"' if n == name else "") for n, link in nav)
+        content = content.replace("</h1>", "</h1>" + contents(content), 1)
         edit = f'{REPO_URL}/edit/main/docs/{name}.md'
         body = f'''
 <div class="wrap wiki">
-  <nav class="wiki-nav" aria-label="Wiki pages">
-    <p class="eyebrow">Wiki</p>
-    {side}
+  <details class="wiki-menu"><summary>Wiki pages</summary><nav class="wiki-nav" aria-label="Wiki pages">
+    {wiki_nav(name)}
+  </nav></details>
+  <nav class="wiki-nav wide" aria-label="Wiki pages">
+    {wiki_nav(name)}
   </nav>
   <article class="prose">
     {content}
