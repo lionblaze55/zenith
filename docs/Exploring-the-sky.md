@@ -21,8 +21,8 @@ More stars appear as you zoom in, much like using binoculars or a telescope. Zoo
 shows about as many as your eyes can see from a dark site. That number drops in twilight, in
 moonlight and with the **Light pollution** slider (see [Layers and settings](Layers-and-settings.md)).
 
-Near the horizon, stars dim and redden slightly and everything is lifted a little by the
-atmosphere, as it is in the real sky.
+Near the horizon, stars dim and everything is lifted a little by the atmosphere, as it is in the
+real sky.
 
 ## What's on the sky
 
@@ -55,8 +55,7 @@ Tap a star, planet or object to select it. A gold ring marks it and a card slide
 - the arrow button for everything else: brightness, distance, temperature and size (stars),
   catalog numbers and position. Constellations include the story behind them.
 
-Tap empty sky to select the constellation there. Tap the selected object again, or the ✕, to
-clear the selection.
+Tap empty sky to select the constellation there. Tap the ✕ to close the card.
 
 If the selected object is off the edge of the screen (or behind you), a gold arrow at the edge
 points the way.

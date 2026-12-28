@@ -1,155 +1,168 @@
-# Architecture
+# How the code is laid out
 
 Zenith is two Gradle modules.
 
-| Module | What's in it | Depends on Android? |
+| Module | What's in it | Needs Android? |
 |---|---|---|
-| `sky/` | Astronomy, the catalogs, the OpenGL ES renderer, search, object cards and the Tonight report | No: plain Kotlin |
-| `app/` | The Android app: GL view, sensors, location, settings, updater and the Compose UI | Yes |
+| `sky/` | Astronomy, the catalogs, drawing the sky, search, object cards and the Tonight report | No, it's plain Kotlin |
+| `app/` | The Android app: screens, gestures, sensors, location, settings and the updater | Yes |
 
-Keeping the engine free of Android means its tests run on any computer. That includes drawing
-real frames of the sky through Mesa's software OpenGL, which is how the website's sky pictures
-are made (see [Building and testing](Building-and-testing.md)).
+`app` uses `sky`, never the other way round. Because `sky` doesn't know about Android, its tests run
+on any computer. That includes drawing real pictures of the sky, which is how the ones on the
+website are made.
+
+## How they work together
+
+```
+   fingers, buttons, sensors                          app/
+            |
+            v
+     SkyController            what's selected, where you look, what time it is
+            |
+            |  FrameInput     one frame to draw: view, time, place, settings, selection
+            v
+     SkyRenderer              works out where everything is and draws it      sky/
+            |
+            |  FrameOutput    what was drawn where
+            v
+     SkyController            so a tap can find the star under it            app/
+```
+
+This goes round for every frame. `FrameInput` and `FrameOutput` are the only things that pass
+between the two halves, and they never change once made. So to understand or change one half you can
+leave the other alone.
 
 ## sky/
 
-```
-astro/     Vec.kt        vectors and 3x3 rotations
-           Time.kt       Julian days, ΔT, sidereal time
-           Frames.kt     precession, nutation, horizon frame, refraction
-           Ephemeris.kt  Sun, Moon and planets
-           Events.kt     rising, setting, twilight, Moon phases
-data/      SkyCatalog.kt loads stars.bin, constellations.json, art.json, dso.json
-render/    Gl.kt         the GL calls the renderer needs (an interface)
-           SkyRenderer.kt draws a frame: the list of passes, back to front
-           pass/         one file for each layer of the sky (see below)
-           Frame.kt      everything the passes need to know about the frame being drawn
-           Framing.kt    how large stars and planets appear, and the zoom that frames them
-           Textures.kt   pictures on the GPU, and the large maps loaded when you zoom in
-           GlKit.kt      small helpers over Gl: shaders, meshes, textures
-           Projector.kt  the same projection on the CPU (labels, tapping)
-           Camera.kt     view matrices from azimuth and altitude
-           LabelAtlas.kt the text of labels, drawn when first needed and kept in one texture
-           FrameInput.kt what a frame needs: view, time, place, layers, look, selection
-           StarColour.kt one temperature-to-colour scale for every star drawn anywhere
-           BodyLighting.kt how planets and the Moon are lit (GLSL for the body shader)
-objects/   StarPhysics.kt temperature, luminosity, radius and kind of star from the catalog
-           Objects.kt    tapping, search, names
-           Describe.kt   the object card's facts
-           Tonight.kt    the Tonight report and meteor showers
-```
+In `sky/src/main/kotlin/io/github/lionblaze55/zenith/`.
+
+**`astro/`: where things are.** [Astronomy](Astronomy-guide.md) explains the ideas.
+
+| File | What it does |
+|---|---|
+| `Vec.kt` | Vectors and 3×3 matrices, which stand for directions and turns |
+| `Time.kt` | Julian days, ΔT and sidereal time |
+| `Frames.kt` | Turning directions from one frame to another; refraction |
+| `Body.kt` | The Sun, Moon and planets: their fixed facts, and what's known about one at a moment |
+| `Ephemeris.kt` | Where they are and how they look, from where you stand |
+| `Moon.kt`, `Planets.kt` | The formulas for the Moon and for the planets |
+| `Events.kt` | Rising, setting, twilight and the Moon's phases |
+
+**`data/`: the catalog.**
+
+| File | What it does |
+|---|---|
+| `SkyCatalog.kt` | Reads the stars, constellations, drawings and deep-sky objects from the app's files |
+
+**`objects/`: the things you can tap.**
+
+| File | What it does |
+|---|---|
+| `SkyObject.kt` | The kinds of object there are |
+| `SkyObjects.kt` | What's under a tap, where an object is, what it's called |
+| `Search.kt` | Finding objects by name |
+| `Describe.kt` | What an object's card says |
+| `AboutText.kt` | The sentences about planets and types of deep-sky object |
+| `FactText.kt` | Numbers as words: "638×", "24.8 light minutes", "SSW" |
+| `StarPhysics.kt` | A star's temperature, size and kind, worked out from the catalog |
+| `Tonight.kt` | The Tonight report |
+| `MeteorShowers.kt` | The meteor showers and their dates |
+
+**`render/`: drawing.** [Graphics](Graphics-guide.md) explains the ideas.
+
+| File | What it does |
+|---|---|
+| `SkyRenderer.kt` | Draws a frame: the list of passes, back to front |
+| `FrameInput.kt` | What a frame needs, including `Layers` and `Look`, the settings for drawing |
+| `Frame.kt` | What the passes share: how dark it is, how faint the stars go, how far in you are |
+| `Projector.kt` | From a direction to a place on the screen, and back |
+| `Camera.kt` | The view matrix, from azimuth and altitude |
+| `Framing.kt` | How large stars and planets appear, and the zoom that fits them |
+| `StarColour.kt` | One scale from temperature to colour, for every star drawn anywhere |
+| `BodyLighting.kt` | How planets and the Moon are lit |
+| `Textures.kt` | Pictures on the graphics chip, and the large maps that load when you zoom in |
+| `LabelAtlas.kt` | The text of names, drawn once each and kept in one texture |
+| `Gl.kt`, `GlKit.kt` | The OpenGL calls, and helpers that make them pleasant to use |
+| `SkyPlatform.kt` | What the renderer needs from the phone: files, pictures, text |
+
+**`render/pass/`: one file for each part of the picture**, in the order they're drawn.
+
+| File | What it draws |
+|---|---|
+| `SkyPass.kt` | The colour of the sky, and the Milky Way |
+| `ArtPass.kt` | Constellation drawings |
+| `LinePass.kt` | Constellation figures and borders, grids, the ecliptic |
+| `MarkerPass.kt` | Deep-sky symbols; at the end, the selection ring and the arrow |
+| `StarPass.kt` | Stars, and planets too small to show a disc |
+| `StreakPass.kt` | Stars streaming past while flying to something |
+| `StarSpherePass.kt` | A star up close, and the Sun |
+| `BodyPass.kt` | The Moon and planets, Saturn's rings |
+| `GroundPass.kt` | The ground |
+| `LabelPass.kt` | Names |
+| `Painter.kt`, `ShaderParts.kt` | What the passes share |
 
 ## app/
 
-```
-ZenithApp.kt        starts loading the catalog when the app starts
-MainActivity.kt     edge-to-edge, theme, splash until the catalog is ready
-sky/AndroidGl.kt    Gl over android.opengl.GLES30
-sky/AndroidSkyPlatform.kt  assets, images, label text in Inter
-sky/SkySurfaceView.kt      the GLSurfaceView, drawing only when asked
-sky/Orientation.kt  rotation-vector sensor, smoothing, true north
-sky/SkyController.kt  what's selected, pointing, and what gestures and buttons do
-sky/SkyCamera.kt    where you're looking, and every way that moves: drags, flings, pinches,
-                    flights, following
-sky/SkyClock.kt     what time the sky shows
-data/Settings.kt    every setting, saved as JSON in SharedPreferences
-data/Locator.kt     location without Play Services, Geocoder names, time-zone guess
-report/BugReport.kt what goes in a bug report, and writing down crashes
-update/AppUpdater.kt  the updater shared with Aquilo and Vigil
-ui/SkyScreen.kt     the main screen: the sky, and which page or panel is open
-ui/SkyOverlay.kt    the controls floating over the sky
-ui/SkyGestures.kt   what fingers do on the sky
-ui/PhoneLocation.kt asking for the location and keeping it fresh
-ui/                 the rest: ObjectCard, TimePanel, LayersSheet, the full pages (Search, Tonight,
-                    Settings, Location, Help, About, Report a problem), Welcome, UpdateDialog, Theme, Components
-```
+In `app/src/main/java/io/github/lionblaze55/zenith/`. [The app](App-guide.md) explains how the parts
+work together.
 
-## Coordinate frames
+| File | What it does |
+|---|---|
+| `ZenithApp.kt` | Lives as long as the app: settings and catalog |
+| `MainActivity.kt` | Waits for the catalog, then shows the sky, or says what's wrong |
 
-Everything on the sky is stored as a unit vector in the **J2000 equatorial** frame: stars,
-constellation lines and drawings, deep-sky objects and the Milky Way. The Sun, Moon and planets
-are converted into the same frame each frame. So the GPU needs just two matrices:
+**`sky/`: the state of the sky, and the phone's side of drawing it.**
 
-1. `uWorld`: J2000 → horizon (east, north, up). This is precession and nutation, then the
-   rotation for your latitude and sidereal time. It changes with time and place.
-2. `uView`: horizon → camera. This comes from the sensors, or from where you've dragged to.
+| File | What it does |
+|---|---|
+| `SkyController.kt` | What's selected, whether the phone aims the view, what gestures and buttons do |
+| `SkyCamera.kt` | Where you're looking and how that moves: drags, flings, pinches, flights, following |
+| `Motion.kt` | The curves and times of those movements |
+| `SkyClock.kt` | What time the sky shows |
+| `Orientation.kt` | Which way the phone points, from its sensors |
+| `CameraFov.kt` | The field of view of the phone's camera, for the opening zoom |
+| `SkySurfaceView.kt` | The view the sky is drawn in |
+| `AndroidGl.kt`, `AndroidSkyPlatform.kt` | OpenGL, files, pictures and text on Android |
 
-Between the two, the shaders lift directions by refraction. Then comes the **stereographic
-projection**, which planetarium software uses because it keeps shapes true across very wide
-views. `Projector.kt` repeats exactly the same steps on the CPU.
+**`ui/`: the screens.**
 
-## A frame
+| File | What it does |
+|---|---|
+| `SkyScreen.kt` | The main screen: puts everything together, and keeps the sky drawn |
+| `SkyOverlay.kt` | The controls floating over the sky |
+| `SkyGestures.kt` | Telling drags, pinches and taps apart |
+| `ObjectCard.kt` | The card for the selected object |
+| `ObjectPictures.kt` | Small pictures of planets and stars |
+| `TimePanel.kt`, `LayersSheet.kt` | The panels that slide up |
+| `SearchPage.kt`, `TonightPage.kt`, `SettingsPage.kt`, `LocationPage.kt`, `HelpPage.kt`, `AboutPage.kt`, `ProblemPage.kt` | The full pages |
+| `Welcome.kt`, `UpdateDialog.kt` | The first screen, and the update popup |
+| `PhoneLocation.kt` | Asking for your location and keeping it fresh |
+| `Components.kt`, `Theme.kt`, `Format.kt` | Buttons, rows and panels; colours and text styles; dates and times |
 
-`SkyScreen` runs a loop on the display's frame clock. When something is moving (pointing,
-a fling, time-lapse, an animation) it asks `SkyController` for a `FrameInput` every frame;
-otherwise, or while a full page covers the sky, once a second, so it costs little battery. The
-GL thread draws it:
+**The rest.**
 
-1. **Sky**: one full-screen pass. For each pixel it works out the direction, its altitude and
-   angle from the Sun and Moon, and colours it (night, moonlight, twilight, day, light
-   pollution). It then adds the Milky Way photograph, faded by haze, moonlight and twilight.
-2. **Drawings and lines**: drawings are textured meshes from a one-channel atlas. Lines are
-   screen-space quads, so they're anti-aliased at any width and stop short of the stars.
-3. **Deep-sky symbols**: drawn by the fragment shader from signed distances, so they're crisp.
-4. **Stars**: one draw call. Stars are sorted brightest first, so the renderer draws only the
-   first N, where N is set by the zoom and how bright the sky is. Each point sprite has a sharp
-   core and a soft halo, sized by magnitude and coloured by temperature.
-5. **Sun, Moon, planets**: a quad each. The fragment shader ray-casts a sphere, looks up the
-   surface map by planetographic longitude and latitude, and lights it from the Sun. For Saturn
-   it also intersects the ring plane, with the planet's shadow on the rings and the rings'
-   shadow on the planet.
-6. **Ground**: a full-screen pass that keeps pixels below a gently uneven skyline.
-7. **Selection, arrow and labels**: labels are chosen and placed on the CPU each frame
-   (selection first, then planets, compass points, constellations, stars and deep-sky objects,
-   skipping any that would overlap), then drawn from the label atlas.
+| File | What it does |
+|---|---|
+| `data/Settings.kt` | Every setting, and saving them |
+| `data/Locator.kt` | Finding your location and naming places |
+| `update/AppUpdater.kt` | Checking for, downloading and installing updates |
+| `report/BugReport.kt` | What goes in a bug report, and writing down crashes |
 
-Each of these is a class in `render/pass/`, with its shader, its buffers and its colours in one
-file. To change how something looks, open its pass. To add a layer, write a pass and add it to the
-list in `SkyRenderer`.
+## Where new things go
 
-OpenGL keeps its settings from one draw to the next, so a pass must call `Painter.blend` itself
-just before it draws, and never count on what the last one left behind. `RendererTest` checks
-this.
+- Does it need Android? Then `app/`. If it doesn't, put it in `sky/`, where it's easier to test.
+- A number two passes need goes in `Frame.kt`. One only a single pass needs stays in that pass.
+- A setting that changes the picture goes in `Layers` or `Look`. Any other goes in `AppSettings`.
+- Words about an object go in `Describe.kt`, whatever shows them.
 
-## When something fails
+## How the code is written
 
-- **The sky can't be drawn** (no OpenGL ES 3, a shader the driver won't compile, out of memory):
-  `SkySurfaceView` catches it on the GL thread and `SkyScreen` shows `ProblemScreen`.
-- **The star data can't be read**: `MainActivity` shows the same screen.
-- **One picture can't be read** (a drawing, a large map): the sky goes on without it, and it's
-  noted for the bug report.
-- **Anything else** crashes as usual, but `BugReport` writes down where first, and the next start
-  shows it before trying the sky again.
-
-Nothing is sent anywhere. The screen has a button to copy the details.
-
-## Adding a setting
-
-Add a property with a default to `AppSettings` (or `Layers` or `Look`) and a row for it in
-`SettingsPage` or `LayersSheet`. Saving and loading need nothing more.
-
-## Zooming into a star
-
-When a selected star is near the middle of the screen and the field of view drops below 0.4°,
-the rest of the sky starts fading (sky glow, Milky Way, other stars,
-lines, labels; see `Frame.closeUp`) and `StarSpherePass` draws the star as a sphere: cellular-noise granulation, starspots, limb darkening and reddening,
-a corona and prominences, all set from `StarPhysics`. By 0.02° only the star is left. The
-disc's size follows `Framing.starDiscFraction`. The Zoom button frames a star at
-`Framing.starFrameFov` and a planet at `Framing.bodyFrameFov`, which leave larger objects
-larger on screen, growing with the
-object's real radius. The Sun, zoomed in, is drawn by
-the same star shader.
-
-The Milky Way photograph is only 2048×1024. `milkyWay()` in `SkyPass` sharpens it against a
-blurrier mip level and, where it's magnified, adds fine dust and faint-star grain that follow
-its own brightness.
-
-The star's dot, its card picture and its sphere all take their colour from `StarColour`, and
-the card's description, temperature and size come from the same `StarPhysics` numbers.
-
-## Flights
-
-`SkyCamera.flyTo` makes a `Flight`: pull back while turning (if the target is far off),
-then a dive (cubic speed-up, cubic braking) to a little past the target zoom, then a settle.
-The target is re-aimed every frame. During the dive the camera sets `FrameInput.warp`, and
-the renderer draws the brightest stars as streaks towards the centre (`StreakPass`).
+- Each file starts with a comment that says what it's for. Read that first.
+- Comments say why, or what a number means. If the code already says it, there's no comment.
+- Angles are in degrees when a name ends in `Deg` or the comment says so, and radians otherwise.
+  `x * DEG` turns degrees into radians.
+- Names say what something is in full, apart from a few that are used everywhere: `f` is the
+  `Frame`, `p` in a screen is the palette, `obs` the observer, `fov` the field of view.
+- Lines are at most 140 characters. The Build workflow checks.
+- When you change how something works, change the comment above it too. `python tools/docs.py` finds
+  pages in this wiki that mention something you've renamed or removed.

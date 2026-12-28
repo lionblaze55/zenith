@@ -15,7 +15,8 @@ The check fails if:
 So when you rename or remove something, run it: it lists what to change in the docs. The Build
 workflow runs it too.
 
-A recipe is a code block marked "diff" that starts by naming a file:
+A recipe is all the changes under one heading. A change is a code block marked "diff" that starts by
+naming a file:
 
     ```diff
     @@ GroundPass.kt @@
@@ -25,6 +26,13 @@ A recipe is a code block marked "diff" that starts by naming a file:
     ```
 
 or a whole new file, marked "kotlin", whose first line is "// New file: path/from/the/project".
+Android Studio adds imports by itself, so the pages leave them out. For "apply", name them in a
+comment after the block, which readers don't see:
+
+    <!-- imports GroundPass.kt: some.package.Name another.package.Name -->
+
+Headings with a number, like "2. The questions", are steps of the recipe named by the heading above
+them.
 """
 import argparse
 import re
@@ -35,6 +43,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "site"))
 from wiki import PAGES  # noqa: E402  (site/wiki.py)
+
+# Names and files the pages mention that aren't meant to be in the project.
+ELSEWHERE = {"ANDROID_HOME", "remapCoordinateSystem", "stringResource", "mars.jpg", "in.png", "out.webp", "File.kt"}
 
 FENCE = re.compile(r"^```(\S*)[^\n]*\n(.*?)^```$", re.M | re.S)
 
@@ -53,33 +64,33 @@ def find(files, name):
 
 # ---- Recipes ----
 
-class Change:
-    """One change to one file. [before] is None for a new file."""
-
-    def __init__(self, file, before, after):
-        self.file, self.before, self.after = file, before, after
+BLOCK = re.compile(FENCE.pattern + r"|^<!-- imports (?P<file>\S+): (?P<names>[^\n]+?) -->$|^#+ (?P<heading>[^\n]+)$", re.M | re.S)
 
 
 def recipes(text):
-    """The changes in a page: a list of (heading, [Change]), in order."""
+    """
+    The recipes in a page: a list of (heading, changes). A change is (file, before, after): the lines
+    to find and what to put there. [before] is None for a new file, and [after] is a list of names for
+    imports.
+    """
     out = []
-    position = 0
     heading = ""
-    for m in FENCE.finditer(text):
-        for h in re.finditer(r"^#+ (.+)$", FENCE.sub("", text[position:m.start()]), re.M):
-            heading = h.group(1).strip()
-        position = m.end()
-        language, code = m.groups()
+    for m in BLOCK.finditer(text):
         changes = []
-        if language == "diff":
-            for file, body in re.findall(r"^@@ (.+?) @@\n(.*?)(?=^@@ |\Z)", code, re.M | re.S):
+        if m["heading"]:
+            if not re.match(r"\d+\. ", m["heading"]):
+                heading = m["heading"].strip()
+        elif m["file"]:
+            changes.append((m["file"], "", m["names"].split()))
+        elif m[1] == "diff":
+            for file, body in re.findall(r"^@@ (.+?) @@\n(.*?)(?=^@@ |\Z)", m[2], re.M | re.S):
                 lines = body.splitlines()
-                before = "\n".join(l[1:] for l in lines if not l.startswith("+"))
-                after = "\n".join(l[1:] for l in lines if not l.startswith("-"))
-                changes.append(Change(file, before, after))
-        elif language == "kotlin" and code.startswith("// New file: "):
-            first, _, rest = code.partition("\n")
-            changes.append(Change(first.removeprefix("// New file: ").strip(), None, rest))
+                before = "\n".join(line[1:] for line in lines if not line.startswith("+"))
+                after = "\n".join(line[1:] for line in lines if not line.startswith("-"))
+                changes.append((file, before, after))
+        elif m[1] == "kotlin" and m[2].startswith("// New file: "):
+            first, _, rest = m[2].partition("\n")
+            changes.append((first.removeprefix("// New file: ").strip(), None, rest))
         if changes:
             if not out or out[-1][0] != heading:
                 out.append((heading, []))
@@ -87,35 +98,56 @@ def recipes(text):
     return out
 
 
-def place(files, change):
-    """Where a change goes: (path, text with the change made), or an explanation of why it doesn't fit."""
-    if change.before is None:
-        path = ROOT / change.file
-        return (path, change.after) if not path.exists() else f"{change.file} is there already"
-    found = find(files, change.file)
-    if len(found) != 1:
-        return f"{len(found)} files are called {change.file}"
-    path = ROOT / found[0]
-    text = path.read_text()
-    # Whole lines only.
-    count = f"\n{text}\n".count(f"\n{change.before}\n")
-    if count != 1:
-        return f"these lines are in {change.file} {count} times, not once:\n" + re.sub("^", "      ", change.before, flags=re.M)
-    return path, f"\n{text}\n".replace(f"\n{change.before}\n", f"\n{change.after}\n")[1:-1]
+def carry_out(changes, files):
+    """
+    Makes a recipe's changes without saving them. Returns {path: new text}. Raises ValueError if one
+    doesn't fit.
+    """
+    texts = {}
+    for file, before, after in changes:
+        if before is None:
+            if (ROOT / file).exists():
+                raise ValueError(f"{file} is there already")
+            texts[Path(file)] = after
+            continue
+        found = [p for p in find(files, file)] or [p for p in texts if p.name == file]
+        if len(found) != 1:
+            raise ValueError(f"{len(found)} files are called {file}")
+        path = found[0]
+        text = texts.get(path) or (ROOT / path).read_text()
+        if isinstance(after, list):
+            wanted = {f"import {name}" for name in after}
+            present = re.findall(r"^import .+$", text, re.M)
+            start = text.index(present[0])
+            end = text.index(present[-1], start) + len(present[-1])
+            texts[path] = text[:start] + "\n".join(sorted(wanted | set(present))) + text[end:]
+            continue
+        # Whole lines only.
+        count = f"\n{text}".count(f"\n{before}\n")
+        if count != 1:
+            raise ValueError(f"these lines are in {file} {count} times, not once:\n" + re.sub("^", "      ", before, flags=re.M))
+        texts[path] = f"\n{text}".replace(f"\n{before}\n", f"\n{after}\n")[1:]
+    return texts
+
+
+def all_recipes():
+    """(page, heading, changes) for every recipe in the wiki."""
+    for page, _ in PAGES:
+        for heading, changes in recipes((ROOT / "docs" / f"{page}.md").read_text()):
+            yield page, heading, changes
 
 
 def apply(wanted):
-    matches = [(page, changes) for page, _ in PAGES for heading, changes in recipes((ROOT / "docs" / f"{page}.md").read_text())
-               if heading.lower() == wanted.lower()]
+    matches = [changes for _, heading, changes in all_recipes() if heading.lower() == wanted.lower()]
     if len(matches) != 1:
         sys.exit(f"No recipe called \"{wanted}\". Try: python tools/docs.py list")
-    for change in matches[0][1]:
-        result = place(project_files(), change)
-        if isinstance(result, str):
-            sys.exit(f"This change doesn't fit your copy: {result}")
-        path, text = result
-        path.write_text(text)
-        print(f"changed {path.relative_to(ROOT)}" if change.before is not None else f"made    {path.relative_to(ROOT)}")
+    try:
+        texts = carry_out(matches[0], project_files())
+    except ValueError as problem:
+        sys.exit(f"It doesn't fit your copy: {problem}")
+    for path, text in texts.items():
+        print(("changed " if (ROOT / path).exists() else "made    ") + str(path))
+        (ROOT / path).write_text(text)
 
 
 # ---- Checks ----
@@ -158,30 +190,37 @@ def check():
                 problem(f"there's no heading #{anchor} in {path.stem}")
 
         # Names the page itself introduces, in its examples of new code.
-        added = {w for _, changes in recipes(text) for c in changes for w in re.findall(r"\w+", c.after)}
-        made = {Path(c.file).name for _, changes in recipes(text) for c in changes if c.before is None}
+        changes = [change for _, all_changes in recipes(text) for change in all_changes]
+        added = {word for _, _, after in changes if isinstance(after, str) for word in re.findall(r"\w+", after)}
+        made = {Path(file).name for file, before, _ in changes if before is None}
         for code in re.findall(r"`([^`\n]+)`", prose):
-            for file in re.findall(r"[\w./-]+\.(?:kts?|py|yml|toml|xml|sh|json|bin|tsv|webp|png|jpg|css|ttf)\b", code):
-                generated = file.startswith(("app/build/", "sky/build/", "sky-", "scene-")) or "*" in code or "<" in code
-                if not generated and not find(files, file.lstrip("./")) and Path(file).name not in made:
+            mentioned = re.findall(r"[\w./-]+\.(?:kts?|py|yml|toml|xml|sh|json|bin|tsv|webp|png|jpg|css|ttf|md|html)\b", code)
+            for file in mentioned:
+                generated = "/build/" in file or file.startswith("_site/") or "*" in code or "<" in code
+                known = find(files, file.split(".../")[-1].removeprefix("./")) or Path(file).name in made | ELSEWHERE
+                if not generated and not known:
                     problem(f"`{file}` isn't in the project")
             # Names like SkyCamera, flyTo, Frame.closeUp or NAME_FIXES.
-            if re.fullmatch(r"[A-Za-z_][\w.]*(\(\))?", code) and re.search(r"[a-z][A-Z]|_[A-Z]", code) and "/" not in code:
+            if not mentioned and re.fullmatch(r"[A-Za-z_][\w.]*(\(\))?", code) and re.search(r"[a-z][A-Z]|_[A-Z]", code):
                 for word in re.findall(r"\w+", code):
-                    if word not in words and word not in added:
+                    if word not in words | added | ELSEWHERE:
                         problem(f"`{code}`: there's no {word} in the code")
 
         for heading, changes in recipes(text):
-            for change in changes:
-                result = place(files, change)
-                if isinstance(result, str):
-                    problem(f"the recipe \"{heading}\" doesn't fit any more: {result}")
+            try:
+                carry_out(changes, files)
+            except ValueError as why:
+                problem(f"the recipe \"{heading}\" doesn't fit the code: {why}")
+
+    count = len(list(all_recipes()))
+    if count == 0:
+        problems.append("no recipes found at all, so this script must be broken")
 
     for p in problems:
         print(p)
     if problems:
         sys.exit(f"\n{len(problems)} thing(s) to fix")
-    print(f"{len(pages)} pages, {sum(len(recipes(t)) for t in pages.values())} recipes: all fine")
+    print(f"{len(pages)} pages, {count} recipes: all fine")
 
 
 def main():
@@ -192,9 +231,8 @@ def main():
     if args.what == "check":
         check()
     elif args.what == "list":
-        for page, _ in PAGES:
-            for heading, changes in recipes((ROOT / "docs" / f"{page}.md").read_text()):
-                print(f"{heading}  ({page}, {len(changes)} change{'s' if len(changes) != 1 else ''})")
+        for page, heading, _ in all_recipes():
+            print(f"{heading}  (docs/{page}.md)")
     else:
         apply(args.recipe or "")
 

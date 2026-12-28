@@ -17,7 +17,7 @@ Tap **Layers** to choose what's drawn. Changes show straight away behind the pan
 | Tile | What it shows |
 |---|---|
 | Star names | Proper names of bright stars, more as you zoom |
-| Planets | Sun, Moon and planets' labels (and the planets themselves) |
+| Planets | The planets and their names. The Sun and Moon always show. |
 | Deep sky | Galaxies, clusters and nebulae |
 | Milky Way | The photographic panorama |
 | Atmosphere | Daylight, twilight colours, haze near the horizon and fading of stars in a bright sky. Turn it off to see the stars in daytime. |

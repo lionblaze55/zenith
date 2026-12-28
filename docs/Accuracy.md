@@ -22,7 +22,7 @@ thousands of years and for a handful of nearby stars.
 
 These are the worst differences from PyEphem (which uses the full VSOP87 and ELP theories)
 across three places and five dates from 1995 to 2040. The unit tests check them
-(`sky/src/test/.../AstroTest.kt`). For scale, the Moon is 30′ wide and the sharpest eyes resolve
+(`AstroTest.kt`). For scale, the Moon is 30′ wide and the sharpest eyes resolve
 about 1′.
 
 Rising and setting times match PyEphem to within 2 minutes (a few minutes in the Arctic, where

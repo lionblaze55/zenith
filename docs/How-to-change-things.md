@@ -203,6 +203,7 @@ turn it on.
          Tile("Ecliptic", Icons.Rounded.Timeline, Layers::ecliptic) { copy(ecliptic = !ecliptic) },
 +        Tile("Equator", Icons.Rounded.Remove, Layers::equator) { copy(equator = !equator) },
 ```
+<!-- imports LayersSheet.kt: androidx.compose.material.icons.rounded.Remove -->
 
 Then the line itself. A `mesh` is the shape, made once when the app starts: here points every 4
 degrees of right ascension, joined into a circle. `lines` draws it.
@@ -302,23 +303,20 @@ and behind the stars.
 @@ SkyRenderer.kt @@
          p.sky.draw(f)
 +        p.zodiacalLight.draw(f)
-@@ SkyRenderer.kt @@
- import io.github.lionblaze55.zenith.render.pass.StreakPass
-+import io.github.lionblaze55.zenith.render.pass.ZodiacalLightPass
 ```
+<!-- imports SkyRenderer.kt: io.github.lionblaze55.zenith.render.pass.ZodiacalLightPass -->
 
 And a layer to turn it on and off:
 
 ```diff
 @@ FrameInput.kt @@
      val milkyWay: Boolean = true,
-     /** Right ascension and declination. */
 +    val zodiacalLight: Boolean = true,
-     val equatorialGrid: Boolean = false,
 @@ LayersSheet.kt @@
          Tile("Milky Way", Icons.Rounded.BubbleChart, Layers::milkyWay) { copy(milkyWay = !milkyWay) },
 +        Tile("Zodiacal light", Icons.Rounded.WbTwilight, Layers::zodiacalLight) { copy(zodiacalLight = !zodiacalLight) },
 ```
+<!-- imports LayersSheet.kt: androidx.compose.material.icons.rounded.WbTwilight -->
 
 To take something off the sky for good, do the same backwards: remove its line from `draw`, then
 follow the compiler's errors until nothing mentions it.
@@ -486,16 +484,13 @@ five at the bottom. This adds one that looks straight up.
 ```diff
 @@ SkyOverlay.kt @@
          Spacer(Modifier.weight(1f))
-         // Back to the natural zoom, from zoomed in or from the wide fisheye view.
 +        if (!sky.pointing) RoundButton(Icons.Rounded.KeyboardArrowUp, "Look straight up", size = 46.dp) {
 +            sky.camera.zoomInOn(Vec3(0.0, 0.0, 1.0), factor = 1.0)
 +            onChange()
 +        }
-@@ SkyOverlay.kt @@
-+import androidx.compose.material.icons.rounded.KeyboardArrowUp
-+import io.github.lionblaze55.zenith.astro.Vec3
- import io.github.lionblaze55.zenith.objects.FactText
+         // Back to the natural zoom, from zoomed in or from the wide fisheye view.
 ```
+<!-- imports SkyOverlay.kt: androidx.compose.material.icons.rounded.KeyboardArrowUp io.github.lionblaze55.zenith.astro.Vec3 -->
 
 `onChange` asks for the sky to be drawn again. While nothing moves it's only drawn once a second,
 so anything that changes the sky has to call it.
