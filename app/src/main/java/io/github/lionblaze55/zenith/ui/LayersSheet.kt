@@ -9,6 +9,7 @@ package io.github.lionblaze55.zenith.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -89,6 +90,7 @@ fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
                 SectionLabel(heading)
                 for (row in tiles.chunked(3)) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
                     for (t in row) ToggleTile(t.label, t.icon, t.isOn(l), Modifier.weight(1f)) { store.updateLayers { t.flip(it) } }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             SectionLabel("Look")

@@ -28,7 +28,8 @@ import kotlin.math.sin
 internal class MarkerPass(private val paint: Painter, private val catalog: SkyCatalog, private val objects: SkyObjects) {
     private val program = Program(paint.gl, MARKER_VS, MARKER_FS)
     private val deepSky = Mesh(paint.gl, LAYOUT, deepSkyVertices())
-    private val selection = Mesh(paint.gl, LAYOUT, null, FLOATS * 6, dynamic = true)
+    /** Symbols at a place on the screen, sent afresh every frame. */
+    private val onScreen = Mesh(paint.gl, LAYOUT, null, FLOATS * 6, dynamic = true)
     private val vertices = FloatList(FLOATS * 6)
 
     /** Deep-sky markers; fainter ones appear as you zoom in. */
@@ -62,10 +63,10 @@ internal class MarkerPass(private val paint: Painter, private val catalog: SkyCa
             val yUp = f.height / 2.0 + sin(angle) * (f.height / 2.0 - 96 * f.density)
             symbol(x, yUp, ARROW, sizeDp = 13.0, alpha = 1.0, angle)
         }
-        selection.update(vertices)
+        onScreen.update(vertices)
         begin(f, onSky = false)
         program.set("uColor", SELECTED)
-        selection.draw(Gl.TRIANGLES)
+        onScreen.draw(Gl.TRIANGLES)
     }
 
     /** The ring's radius in pixels; null for constellations, which light up instead of getting a ring. */
