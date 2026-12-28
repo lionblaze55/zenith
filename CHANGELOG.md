@@ -6,7 +6,8 @@ Fixed
 
 - Saturn's rings were the wrong way round: their far side passed in front of the planet and their near
   side behind it.
-- On nights when the Moon doesn't rise at all, the band in **Tonight** showed it up all night.
+- The line in **Tonight** that shows when the Moon is up could fill the whole night, or leave a speck at
+  the edge, when the Moon was down.
 
 Better
 

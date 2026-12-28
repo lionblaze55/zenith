@@ -58,7 +58,8 @@ In `app/src/test/`:
 - `SkyCameraTest.kt`: flights land on their target and never jump, pinching keeps what's under your
   fingers in place, flings stop;
 - `SkyClockTest.kt`: time runs, stops and jumps as it should;
-- `SettingsTest.kt`: settings saved by older versions still load.
+- `SettingsTest.kt`: settings saved by older versions still load;
+- `TonightPageTest.kt`: the line on the Tonight page shows the hours the Moon is up.
 
 ## The wiki check
 

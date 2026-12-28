@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.Body
+import io.github.lionblaze55.zenith.astro.RiseSet
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.objects.FactText
 import io.github.lionblaze55.zenith.objects.MeteorShower
@@ -226,25 +227,28 @@ private fun NightBar(r: TonightReport) {
         drawRoundRect(Brush.horizontalGradient(*sky), cornerRadius = corners)
         if (nightVision) drawRoundRect(Color(0xAA200000), cornerRadius = corners)
 
-        // The Moon's time above the horizon, as a pale line along the bottom. If it sets before it
-        // rises again, that's two pieces.
-        val moon = r.moonRiseSet
-        val left = 8f
-        val right = size.width - 8f
-        fun line(from: Float, to: Float) =
-            drawLine(moonColour, Offset(from, size.height - 7f), Offset(to, size.height - 7f), strokeWidth = 4f)
-        val rise = share(moon.rise) ?: 0f
-        val set = share(moon.set) ?: 1f
-        when {
-            moon.rise == null && moon.set == null -> if (moon.alwaysUp != false) line(left, right)
-            rise < set -> line(rise * size.width + 8f, set * size.width - 8f)
-            else -> {
-                line(left, set * size.width)
-                line(rise * size.width, right)
-            }
+        // The Moon's time above the horizon, as a pale line along the bottom.
+        for ((from, to) in moonUp(r.moonRiseSet, start, end)) {
+            val left = (share(from)!! * size.width).coerceAtLeast(8f)
+            val right = (share(to)!! * size.width).coerceAtMost(size.width - 8f)
+            if (right > left) drawLine(moonColour, Offset(left, size.height - 7f), Offset(right, size.height - 7f), strokeWidth = 4f)
         }
         drawRoundRect(p.stroke, cornerRadius = corners, style = Stroke(2f))
     }
+}
+
+/** The times between [start] and [end] (Julian days) when the Moon is up: none, one stretch, or two if it sets and rises again. */
+internal fun moonUp(moon: RiseSet, start: Double, end: Double): List<Pair<Double, Double>> {
+    val rise = moon.rise
+    val set = moon.set
+    val up = when {
+        rise == null && set == null -> if (moon.alwaysUp == true) listOf(start to end) else emptyList()
+        rise == null -> listOf(start to set!!)
+        set == null -> listOf(rise to end)
+        rise < set -> listOf(rise to set)
+        else -> listOf(start to set, rise to end)
+    }
+    return up.map { (from, to) -> maxOf(from, start) to minOf(to, end) }.filter { (from, to) -> to > from }
 }
 
 private val SUNSET_BLUE = Color(0xFF3A5A8C)
