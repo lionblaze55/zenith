@@ -256,7 +256,7 @@ internal class ZodiacalLightPass(private val paint: Painter) {
     fun draw(f: Frame) {
         // Only in a dark sky: fades in as the Sun sinks from 14 to 18 degrees below the horizon.
         val dark = 1 - smoothstep(-18.0, -14.0, f.skySunAlt)
-        val strength = 0.16 * dark * (1 - f.pollution) * (1 - f.moonGlow) * f.keep
+        val strength = 0.3 * dark * (1 - f.pollution) * (1 - f.moonGlow) * f.keep
         if (!f.layers.zodiacalLight || strength < 0.005) return
         paint.blend(Blend.ADD)
         program.begin(f)

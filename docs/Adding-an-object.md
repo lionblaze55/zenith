@@ -4,7 +4,7 @@ This follows one change through every part of Zenith: making the **radiants** of
 points the meteors seem to come from, into objects you can see, tap, search for and fly to. Comets,
 satellites or anything else would go the same way.
 
-It's about 80 lines in 13 files. The examples work as in
+It's about 110 lines in 15 files. The examples work as in
 [How to change things](How-to-change-things.md#reading-the-examples), and you can have the whole
 lot applied with:
 
@@ -24,8 +24,8 @@ An object needs these things, and it's easiest to do them in this order:
 5. a switch in Layers.
 
 After step 1 the project stops compiling. That's useful. Every `when` over the kinds of object has to
-cover all of them, so the compiler lists the places from step 2 for you: press **Build › Make
-Project** and work through the errors.
+cover all of them, so the compiler lists the places from step 2 for you. Press **Build › Make
+Project** and it names four in `sky/`. Fix those, and it names two more in `app/`.
 
 ## Radiants from start to finish
 
@@ -106,7 +106,15 @@ What its card says:
      private fun constellationName(dir: Vec3): String? = objects.constellationAt(dir)?.let { catalog.constellation(it)?.name }
 ```
 
-How far to zoom in for it, and its picture on the card:
+And how large the ring around it is when it's selected, in pixels:
+
+```diff
+@@ MarkerPass.kt @@
+             is SkyObject.Star -> (f.closeUp?.radius ?: 0.0) * 1.18 + 6 * f.density
++            is SkyObject.Radiant -> 20.0 * f.density
+```
+
+Now `sky/` compiles. In `app/`, it's how far to zoom in for it, and its picture on the card:
 
 ```diff
 @@ SkyController.kt @@
@@ -118,15 +126,7 @@ How far to zoom in for it, and its picture on the card:
 ```
 <!-- imports ObjectPictures.kt: androidx.compose.material.icons.rounded.Flare -->
 
-And the ring around it when it's selected. The compiler's last error is here.
-
-```diff
-@@ MarkerPass.kt @@
-             is SkyObject.Star -> (f.closeUp?.radius ?: 0.0) * 1.18 + 6 * f.density
-+            is SkyObject.Radiant -> 20.0 * f.density
-```
-
-Now it compiles again, but nothing shows yet. The compiler can't know about the rest.
+Now everything compiles again, but nothing shows yet. The compiler can't know about the rest.
 
 ### 3. On the sky
 
