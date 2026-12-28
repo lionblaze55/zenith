@@ -7,25 +7,25 @@ Zenith is two Gradle modules.
 | `sky/` | Astronomy, the catalogs, drawing the sky, search, object cards and the Tonight report | No, it's plain Kotlin |
 | `app/` | The Android app: screens, gestures, sensors, location, settings and the updater | Yes |
 
-`app` uses `sky`, never the other way round. Because `sky` doesn't know about Android, its tests run
-on any computer. That includes drawing real pictures of the sky, which is how the ones on the
-website are made.
+`app` uses `sky`, never the other way round. Because `sky` doesn't know about Android, it can be tested
+on a computer, without a phone. It can even draw real pictures of the sky there, which is how the ones
+on the website are made.
 
 ## How they work together
 
 ```
-   fingers, buttons, sensors                          app/
-            |
-            v
-     SkyController            what's selected, where you look, what time it is
-            |
-            |  FrameInput     one frame to draw: view, time, place, settings, selection
-            v
-     SkyRenderer              works out where everything is and draws it      sky/
-            |
-            |  FrameOutput    what was drawn where
-            v
-     SkyController            so a tap can find the star under it            app/
+ app/   fingers, buttons, sensors
+              |
+              v
+        SkyController     what's selected, where you look, what time it is
+              |
+              |  FrameInput: view, time, place, settings, selection
+              v
+ sky/   SkyRenderer       works out where everything is, and draws it
+              |
+              |  FrameOutput: what was drawn where
+              v
+ app/   SkyController     finds the star under a tap
 ```
 
 This goes round for every frame. `FrameInput` and `FrameOutput` are the only things that pass

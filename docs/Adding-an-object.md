@@ -40,8 +40,8 @@ A radiant is known by the name of its shower:
 +    data class Radiant(val shower: String) : SkyObject
 ```
 
-The facts are in `MeteorShowers.kt` already. These two functions get at them: one shower by name, and
-the ones that are active on a day.
+The facts are in `MeteorShowers.kt` already. These get at them: one shower by its name, the ones that
+are active at a moment, and where they all are.
 
 ```diff
 @@ MeteorShowers.kt @@
