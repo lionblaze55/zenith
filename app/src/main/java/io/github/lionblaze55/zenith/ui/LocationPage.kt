@@ -67,13 +67,19 @@ fun LocationPage(store: SettingsStore, location: PhoneLocation, onClose: () -> U
     var searched by remember { mutableStateOf(false) }
     val lat = rememberTextFieldState("%.4f".format(current.lat))
     val lon = rememberTextFieldState("%.4f".format(current.lon))
-    fun choose(pl: Place) { store.update { it.copy(autoLocation = false, manualPlace = pl) }; onClose() }
+    fun choose(place: Place) {
+        store.update { it.copy(autoLocation = false, manualPlace = place) }
+        onClose()
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp).imePadding()) {
         PageHeader("Location", current.name, onClose)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             SettingRow("Use my location",
                 if (locator.hasPermission()) "Approximate, from your phone" else "Zenith asks for your approximate location",
-                Icons.Rounded.MyLocation, onClick = { onClose(); location.use() })
+                Icons.Rounded.MyLocation, onClick = {
+                    onClose()
+                    location.use()
+                })
             // After a refusal Android may stop asking, so offer the way to change your mind.
             if (location.refused && !locator.hasPermission()) {
                 SettingRow("Allow it in Android's settings", "Open Permissions, then Location", Icons.Rounded.LocationOn, onClick = {
@@ -85,7 +91,10 @@ fun LocationPage(store: SettingsStore, location: PhoneLocation, onClose: () -> U
             Field(query, "City or town", ImeAction.Search, icon = Icons.Rounded.Search) {
                 val name = query.text.toString()
                 if (name.isNotBlank() && !searching) scope.launch {
-                    searching = true; results = locator.search(name); searching = false; searched = true
+                    searching = true
+                    results = locator.search(name)
+                    searching = false
+                    searched = true
                 }
             }
             val status = when {
@@ -109,14 +118,20 @@ fun LocationPage(store: SettingsStore, location: PhoneLocation, onClose: () -> U
                 "North and east are positive: New York is 40.71, −74.01.", style = MaterialTheme.typography.bodySmall,
                 color = p.textFaint, modifier = Modifier.padding(6.dp),
             )
-            val la = coordinate(lat.text)
-            val lo = coordinate(lon.text)
-            val ok = la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0
+            val latitude = coordinate(lat.text)?.takeIf { it in -90.0..90.0 }
+            val longitude = coordinate(lon.text)?.takeIf { it in -180.0..180.0 }
+            val typed = if (latitude == null || longitude == null) null
+                else Place(latitude, longitude, "%.2f°, %.2f°".format(latitude, longitude))
             Box(
-                Modifier.padding(top = 8.dp).clip(CircleShape).background(if (ok) p.accent else p.chip)
-                    .clickable(enabled = ok) { choose(Place(la!!, lo!!, "%.2f°, %.2f°".format(la, lo))) }
+                Modifier.padding(top = 8.dp).clip(CircleShape).background(if (typed != null) p.accent else p.chip)
+                    .clickable(enabled = typed != null) { typed?.let { choose(it) } }
                     .padding(horizontal = 22.dp, vertical = 12.dp),
-            ) { Text("Use these coordinates", style = MaterialTheme.typography.labelLarge, color = if (ok) p.onAccent else p.textFaint) }
+            ) {
+                Text(
+                    "Use these coordinates", style = MaterialTheme.typography.labelLarge,
+                    color = if (typed != null) p.onAccent else p.textFaint,
+                )
+            }
             Spacer(Modifier.navigationBarsPadding().height(32.dp))
         }
     }

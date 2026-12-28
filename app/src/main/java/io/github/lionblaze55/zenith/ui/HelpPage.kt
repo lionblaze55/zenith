@@ -1,5 +1,6 @@
 /*
- * Gestures and tips.
+ * Gestures and tips, opened from Settings. The words are in [HELP]; docs/Exploring-the-sky.md says
+ * the same at more length.
  */
 package io.github.lionblaze55.zenith.ui
 

@@ -27,7 +27,7 @@ import org.json.JSONObject
 
 /** Checks GitHub for new releases, downloads them and opens the installer. */
 object AppUpdater {
-    /** The GitHub repository releases come from. */
+    /** The GitHub repository releases come from. A fork has to change this, or it will offer Zenith's updates. */
     const val REPO = "lionblaze55/zenith"
 
     /** Shortest time between automatic checks. */
@@ -49,9 +49,11 @@ object AppUpdater {
     fun isNewer(remote: String, local: String): Boolean {
         /** "v1.3.6" as [1, 3, 6]. */
         fun parts(v: String) = v.trim().removePrefix("v").split('.', '-').map { it.toIntOrNull() ?: 0 }
-        val a = parts(remote); val b = parts(local)
+        val a = parts(remote)
+        val b = parts(local)
         for (i in 0 until maxOf(a.size, b.size)) {
-            val x = a.getOrElse(i) { 0 }; val y = b.getOrElse(i) { 0 }
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
             if (x != y) return x > y
         }
         return false
@@ -116,7 +118,9 @@ object AppUpdater {
      * Returns the file. Old downloads are removed first.
      */
     suspend fun download(ctx: Context, r: Release, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
-        val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val dir = File(ctx.cacheDir, "updates")
+        dir.mkdirs()
+        dir.listFiles()?.forEach { it.delete() }
         val out = File(dir, "Zenith-${r.version}.apk")
         val conn = URL(r.apkUrl).openConnection() as HttpURLConnection
         try {
@@ -137,8 +141,11 @@ object AppUpdater {
                         output.write(buf, 0, n)
                         done += n
                         if (total > 0) {
-                            val pct = (done * 100 / total).toInt()
-                            if (pct != lastShown) { lastShown = pct; withContext(Dispatchers.Main) { progress(done.toFloat() / total) } }
+                            val percent = (done * 100 / total).toInt()
+                            if (percent != lastShown) {
+                                lastShown = percent
+                                withContext(Dispatchers.Main) { progress(done.toFloat() / total) }
+                            }
                         }
                     }
                 }

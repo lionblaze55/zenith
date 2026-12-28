@@ -91,6 +91,7 @@ fun TopBar(sky: SkyController, location: PhoneLocation, onPlace: () -> Unit, onT
     }
 }
 
+/** Something at the top that comes and goes. */
 @Composable
 private fun Notice(visible: Boolean, modifier: Modifier, content: @Composable () -> Unit) =
     AnimatedVisibility(
@@ -131,10 +132,14 @@ private fun TimeControls(sky: SkyController, onTime: () -> Unit, onChange: () ->
                 if (stopped) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (stopped) "Run time" else "Stop time",
                 size = 42.dp,
             ) {
-                sky.clock.runAt(if (stopped) 1.0 else 0.0); onChange()
+                sky.clock.runAt(if (stopped) 1.0 else 0.0)
+                onChange()
             }
         }
-        Pill("Now", onClick = { sky.clock.goLive(); onChange() })
+        Pill("Now", onClick = {
+            sky.clock.goLive()
+            onChange()
+        })
     }
 }
 
@@ -193,7 +198,8 @@ fun FloatingButtons(
                 if (sky.camera.fov > sky.camera.defaultFov) Icons.Rounded.ZoomInMap else Icons.Rounded.ZoomOutMap, "Reset zoom",
                 size = 46.dp,
             ) {
-                sky.camera.resetZoom(); onChange()
+                sky.camera.resetZoom()
+                onChange()
             }
         }
         if (sky.canPoint) {
@@ -201,7 +207,8 @@ fun FloatingButtons(
                 Icons.Rounded.Explore, if (sky.pointing) "Stop pointing" else "Point at the sky", active = sky.pointing,
                 size = 54.dp,
             ) {
-                sky.switchPointing(!sky.pointing); onChange()
+                sky.switchPointing(!sky.pointing)
+                onChange()
             }
         }
     }
@@ -220,13 +227,17 @@ fun AlignBar(sky: SkyController) {
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                if (sky.aligned) { Pill("Reset", onClick = { sky.resetAlignment() }); Spacer(Modifier.width(8.dp)) }
+                if (sky.aligned) {
+                    Pill("Reset", onClick = { sky.resetAlignment() })
+                    Spacer(Modifier.width(8.dp))
+                }
                 Pill("Done", accent = true, onClick = { sky.stopAligning() })
             }
         }
     }
 }
 
+/** The five buttons at the bottom while nothing is selected. [timeActive]: the sky isn't at the present moment. */
 @Composable
 fun BottomBar(
     onSearch: () -> Unit, onTonight: () -> Unit, onTime: () -> Unit, onLayers: () -> Unit, onSettings: () -> Unit,

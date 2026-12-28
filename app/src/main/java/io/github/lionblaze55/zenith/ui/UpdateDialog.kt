@@ -4,7 +4,7 @@
  *   Update             downloads the APK with a progress bar, then opens Android's installer;
  *   Later              closes it until the next check (at most every 6 hours);
  *   Don't show again   turns off checking on open, until it's turned back on in Settings.
- * Settings › App updates uses the same dialog for "Check now".
+ * Settings › App updates uses the same dialog for "Check for updates now".
  */
 package io.github.lionblaze55.zenith.ui
 
@@ -62,7 +62,8 @@ fun UpdatePrompt(settings: AppSettings, disableChecks: () -> Unit) {
     }
     release?.let { r ->
         UpdateDialog(r, showNever = true, onDismiss = { release = null }, onNever = {
-            disableChecks(); release = null
+            disableChecks()
+            release = null
             Toast.makeText(ctx, "You can check for updates in Settings", Toast.LENGTH_LONG).show()
         })
     }
@@ -81,10 +82,15 @@ fun UpdateDialog(r: AppUpdater.Release, showNever: Boolean, onDismiss: () -> Uni
     var error by remember { mutableStateOf<String?>(null) }
     Dialog(onDismissRequest = { if (!downloading) onDismiss() }, properties = DialogProperties(dismissOnClickOutside = !downloading)) {
         UpdateCard(r, AppUpdater.installedVersion(ctx), showNever, downloading, progress, error, onDismiss, onNever) {
-            downloading = true; error = null; progress = 0f
+            downloading = true
+            error = null
+            progress = 0f
             scope.launch {
                 runCatching { AppUpdater.download(ctx, r) { progress = it } }
-                    .onSuccess { AppUpdater.install(ctx, it); onDismiss() }
+                    .onSuccess {
+                        AppUpdater.install(ctx, it)
+                        onDismiss()
+                    }
                     .onFailure { error = "Couldn't download the update. Check your connection and try again." }
                 downloading = false
             }

@@ -1,6 +1,7 @@
 /*
  * Building blocks shared by the screens: glass panels, round buttons, rows, toggles, sliders
- * and the sheet that slides up from the bottom.
+ * and the sheet that slides up from the bottom. A new page made from these looks like the rest and
+ * turns red with night vision by itself.
  */
 package io.github.lionblaze55.zenith.ui
 
@@ -59,7 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** A translucent dark panel with a hairline edge. */
+/** A translucent dark panel with a hairline edge. [strong]: less see-through, for text over a busy sky. */
 @Composable
 fun Glass(
     modifier: Modifier = Modifier,
@@ -144,10 +145,14 @@ fun SettingRow(
             Text(title, style = MaterialTheme.typography.titleSmall, color = p.text)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.textDim)
         }
-        if (trailing != null) { Spacer(Modifier.width(12.dp)); trailing() }
+        if (trailing != null) {
+            Spacer(Modifier.width(12.dp))
+            trailing()
+        }
     }
 }
 
+/** A [SettingRow] with a switch. Tapping anywhere on it flips the switch. */
 @Composable
 fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
     val p = LocalPalette.current
@@ -162,6 +167,7 @@ fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, icon: I
     }
 }
 
+/** A slider with its name and value above it. */
 @Composable
 fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, valueText: String, onChange: (Float) -> Unit) {
     val p = LocalPalette.current
@@ -190,7 +196,11 @@ fun InputLine(state: TextFieldState, hint: String, keyboard: KeyboardOptions, mo
         BasicTextField(
             state, Modifier.fillMaxWidth(), lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = style.copy(color = p.text), cursorBrush = SolidColor(p.accent),
-            keyboardOptions = keyboard, onKeyboardAction = { default -> onDone(); default() },
+            keyboardOptions = keyboard,
+            onKeyboardAction = { default ->
+                onDone()
+                default()
+            },
         )
     }
 }

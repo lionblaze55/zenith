@@ -1,3 +1,7 @@
+/*
+ * The app's only activity. Everything on screen is Compose; this waits for the star catalog and
+ * shows the sky (SkyScreen), or says what's wrong.
+ */
 package io.github.lionblaze55.zenith
 
 import android.os.Bundle
@@ -31,6 +35,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings = app.settings.value
             ZenithTheme(night = settings.look.nightMode) {
+                // Null while it's loading.
                 val catalog by produceState<Result<SkyCatalog>?>(null) { value = runCatching { app.catalog.await() } }
                 var crash by remember { mutableStateOf(BugReport.lastCrash()) }
                 LaunchedEffect(settings.keepScreenOn) {
@@ -40,13 +45,21 @@ class MainActivity : ComponentActivity() {
                 val loaded = catalog
                 when {
                     // Before anything else, so it shows even if the sky is what keeps crashing.
-                    crash != null -> ProblemScreen("Zenith stopped working last time",
-                        "Sorry about that. These details say what went wrong.",
-                        action = "Continue" to { BugReport.forgetCrash(); crash = null })
+                    crash != null -> ProblemScreen(
+                        title = "Zenith stopped working last time",
+                        message = "Sorry about that. These details say what went wrong.",
+                        action = "Continue" to {
+                            BugReport.forgetCrash()
+                            crash = null
+                        },
+                    )
                     loaded == null -> SplashScreen()
-                    else -> loaded.fold({ SkyScreen(app, it) }) {
-                        ProblemScreen("Zenith can't read its star data", "Installing it again may help.", BugReport.trace(it))
-                    }
+                    else -> loaded.fold(
+                        onSuccess = { SkyScreen(app, it) },
+                        onFailure = {
+                            ProblemScreen("Zenith can't read its star data", "Installing it again may help.", BugReport.trace(it))
+                        },
+                    )
                 }
             }
         }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class Locator(private val context: Context) {
     private val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
+    /** True if you've let Zenith see the phone's approximate location. */
     fun hasPermission() =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
@@ -79,7 +80,7 @@ class Locator(private val context: Context) {
     }
 
     companion object {
-        /** A rough location from the phone's time zone, for before we know better. */
+        /** A rough location from the phone's time zone, for before we know better. Add a city to [ZONES] to improve it. */
         fun guessFromTimeZone(): Place {
             val id = TimeZone.getDefault().id
             ZONES[id]?.let { return it }

@@ -2,6 +2,9 @@
  * The OpenGL view the sky is drawn in. The UI thread hands it a FrameInput with [submit];
  * the GL thread draws it and reports back through [onFrame]. It only draws when asked, so a
  * still sky costs almost no battery.
+ *
+ * GLSurfaceView makes the GL thread and calls the three functions of the Renderer below on it.
+ * SkyRenderer (in :sky) does the drawing.
  */
 package io.github.lionblaze55.zenith.sky
 

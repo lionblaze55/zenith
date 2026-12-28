@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
 
+/** Shown for the moment it takes to read the star catalog. */
 @Composable
 fun SplashScreen() {
     val p = LocalPalette.current
@@ -37,6 +38,7 @@ fun SplashScreen() {
     }
 }
 
+/** Over the sky, the first time Zenith opens: asks where you are. */
 @Composable
 fun Welcome(canPoint: Boolean, onLocation: () -> Unit, onSkip: () -> Unit) {
     val p = LocalPalette.current
@@ -71,7 +73,8 @@ fun ZenithMark(modifier: Modifier = Modifier) {
         val r = size.minDimension / 2
         drawCircle(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.35f), p.accent.copy(alpha = 0f)), c, r), r, c)
         val star = Path().apply {
-            val long = r * 0.92f; val short = r * 0.16f
+            val long = r * 0.92f
+            val short = r * 0.16f
             moveTo(c.x, c.y - long)
             quadraticTo(c.x + short * 0.35f, c.y - short * 0.35f, c.x + long, c.y)
             quadraticTo(c.x + short * 0.35f, c.y + short * 0.35f, c.x, c.y + long)

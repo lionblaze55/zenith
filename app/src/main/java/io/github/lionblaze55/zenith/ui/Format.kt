@@ -8,46 +8,55 @@ import android.text.format.DateFormat
 import io.github.lionblaze55.zenith.astro.Time
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.TemporalAccessor
 import java.util.Locale
 import kotlin.math.abs
 
 object Format {
-    private fun zone() = ZoneId.systemDefault()
+    private fun local(epochMs: Long): ZonedDateTime = Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault())
+    private fun pattern(p: String) = DateTimeFormatter.ofPattern(p, Locale.getDefault())
 
-    fun time(ctx: Context, epochMs: Long): String {
-        val pattern = if (DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a"
-        return DateTimeFormatter.ofPattern(pattern, Locale.getDefault()).format(Instant.ofEpochMilli(epochMs).atZone(zone()))
-    }
+    // ---- Times and dates. epochMs is Unix milliseconds ----
 
+    /** "21:40" or "9:40 PM", whichever the phone uses. */
+    fun time(ctx: Context, epochMs: Long): String =
+        pattern(if (DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a").format(local(epochMs))
+
+    /** The same for a Julian day; "—" for null. */
     fun timeJd(ctx: Context, jd: Double?): String = jd?.let { time(ctx, Time.epochMs(it)) } ?: "—"
 
     /** "Fri, Dec 19". */
-    fun dayShort(epochMs: Long): String =
-        DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()).format(Instant.ofEpochMilli(epochMs).atZone(zone()))
+    fun dayShort(epochMs: Long): String = pattern("EEE, MMM d").format(local(epochMs))
 
     /** "Friday, December 19, 2026". */
     fun dayLong(epochMs: Long): String =
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault())
-            .format(Instant.ofEpochMilli(epochMs).atZone(zone()))
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(Locale.getDefault()).format(local(epochMs))
 
-    fun year(epochMs: Long): Int = Instant.ofEpochMilli(epochMs).atZone(zone()).year
+    /** "Dec 19". */
+    fun monthAndDay(date: TemporalAccessor): String = pattern("MMM d").format(date)
+
+    fun year(epochMs: Long): Int = local(epochMs).year
 
     /** "+3 h 20 min", "−2 days", or "" when within a minute. */
     fun offset(deltaMs: Long): String {
-        val a = abs(deltaMs)
         val sign = if (deltaMs < 0) "−" else "+"
-        val min = a / 60_000
+        val minutes = abs(deltaMs) / 60_000
+        val days = minutes / (24 * 60)
         return when {
-            min < 1 -> ""
-            min < 60 -> "$sign$min min"
-            min < 48 * 60 -> "$sign${min / 60} h${if (min % 60 != 0L) " ${min % 60} min" else ""}"
-            min < 60L * 24 * 400 -> "$sign${min / 1440} days"
-            else -> "$sign${"%.1f".format(min / 1440 / 365.25)} years"
+            minutes < 1 -> ""
+            minutes < 60 -> "$sign$minutes min"
+            days < 2 -> "$sign${minutes / 60} h${if (minutes % 60 != 0L) " ${minutes % 60} min" else ""}"
+            days < 400 -> "$sign$days days"
+            else -> "$sign${"%.1f".format(days / 365.25)} years"
         }
     }
 
+    // ---- Numbers ----
+
+    /** "42°". */
     fun degrees(x: Double) = "${Math.round(x)}°"
 
     /** "85%" for 0.85. */

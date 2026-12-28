@@ -22,14 +22,18 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class Place(val lat: Double, val lon: Double, val name: String = "")
 
+/** All of them. Every change makes a new one, so comparing old and new is enough to see that something changed. */
 @Serializable
 data class AppSettings(
+    /** Which parts of the sky are drawn: the tiles in the Layers sheet. */
     val layers: Layers = Layers(),
+    /** How things look: the sliders under them, and night vision. */
     val look: Look = Look(),
     /** Follow the phone's sensors ("point at the sky") when the app opens. */
     val startPointing: Boolean = true,
     /** Use the phone's location; otherwise [manualPlace]. */
     val autoLocation: Boolean = true,
+    /** The place picked by hand, if one ever was. */
     val manualPlace: Place? = null,
     /** The last place the phone reported, used until a fresh fix arrives. */
     val lastPlace: Place? = null,
@@ -38,22 +42,30 @@ data class AppSettings(
     val batterySaver: Boolean = false,
     /** Check GitHub for a new version when the app opens (see AppUpdater). */
     val checkUpdates: Boolean = true,
+    /** The welcome only shows the first time. */
     val seenWelcome: Boolean = false,
 ) {
     fun toJson(): String = format.encodeToString(serializer(), this)
 
     companion object {
-        private val format = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
+        private val format = Json {
+            ignoreUnknownKeys = true     // settings that no longer exist
+            coerceInputValues = true     // values that no longer make sense get the default
+            encodeDefaults = true        // so changing a default later doesn't change what people have now
+        }
+
         fun fromJson(json: String): AppSettings = format.decodeFromString(serializer(), json)
     }
 }
 
+/** Holds the current settings and saves every change. Reading [value] in a composable redraws it when they change. */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("zenith", Context.MODE_PRIVATE)
 
     var value by mutableStateOf(load())
         private set
 
+    /** Changes settings: `store.update { it.copy(keepScreenOn = false) }`. */
     fun update(block: (AppSettings) -> AppSettings) {
         value = block(value)
         prefs.edit().putString("settings", value.toJson()).apply()

@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 class PhoneLocation(private val ctx: Context, private val store: SettingsStore, private val scope: CoroutineScope) {
+    /** For looking places up. */
     val locator = Locator(ctx)
     /** Opens Android's permission dialog. */
     internal var ask: () -> Unit = {}
@@ -32,8 +33,10 @@ class PhoneLocation(private val ctx: Context, private val store: SettingsStore, 
     /** True after permission was refused, when Android may not ask again. */
     var refused by mutableStateOf(false)
         internal set
+    /** When the phone last said where it is (Unix milliseconds). */
     private var foundAt = 0L
 
+    /** Where the sky is seen from: the place you chose, or the phone's last known one, or a guess. */
     val place: Place
         get() = store.value.let { s -> (if (s.autoLocation) s.lastPlace else s.manualPlace) ?: s.lastPlace } ?: timeZoneGuess
     /** True while [place] is only a guess from the time zone. */
@@ -41,7 +44,9 @@ class PhoneLocation(private val ctx: Context, private val store: SettingsStore, 
     private val timeZoneGuess = Locator.guessFromTimeZone()
 
     /** You pressed "Use my location". */
-    fun use() { if (locator.hasPermission()) find(asked = true) else ask() }
+    fun use() {
+        if (locator.hasPermission()) find(asked = true) else ask()
+    }
 
     /** On opening, and on coming back after an hour, maybe somewhere else. */
     fun refresh() {
@@ -74,7 +79,9 @@ fun rememberPhoneLocation(store: SettingsStore, onRefused: () -> Unit): PhoneLoc
     val location = remember { PhoneLocation(ctx, store, scope) }
     val dialog = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         location.refused = !granted
-        if (granted) location.find(asked = true) else {
+        if (granted) {
+            location.find(asked = true)
+        } else {
             Toast.makeText(ctx, "Without your location, pick a place instead", Toast.LENGTH_LONG).show()
             onRefused()
         }

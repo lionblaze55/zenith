@@ -1,5 +1,8 @@
 /*
  * What's drawn on the sky, and how strongly. Changes show immediately behind the sheet.
+ *
+ * A tile is one line in [TILES] and one property in Layers (sky/.../render/FrameInput.kt); a slider
+ * is one SliderRow below and one property in Look. docs/How-to-change-things.md shows how.
  */
 package io.github.lionblaze55.zenith.ui
 
@@ -48,7 +51,7 @@ import kotlin.math.min
 /** A tile that turns one layer on or off. */
 private class Tile(val label: String, val icon: ImageVector, val isOn: (Layers) -> Boolean, val flip: Layers.() -> Layers)
 
-/** Three to a row. */
+/** By heading. Shown three to a row. */
 private val TILES = mapOf(
     "Constellations" to listOf(
         Tile("Lines", Icons.Rounded.Hub, Layers::constellationLines) { copy(constellationLines = !constellationLines) },
@@ -124,7 +127,8 @@ fun LayersSheet(visible: Boolean, store: SettingsStore, onDismiss: () -> Unit) {
     }
 }
 
-fun pollutionLabel(x: Float) = when {
+/** The Light pollution slider in words. */
+private fun pollutionLabel(x: Float) = when {
     x < 0.1f -> "Dark site"
     x < 0.3f -> "Rural"
     x < 0.55f -> "Suburban"

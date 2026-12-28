@@ -2,7 +2,11 @@
  * The main screen: the sky, full screen, with controls floating over it (SkyOverlay.kt).
  *
  * Panels (object card, time, layers) slide up over the sky; Search, Tonight, Settings and the rest
- * are full pages. Back closes whatever is open.
+ * are full pages. Back closes whatever is open. To add a page: a name in [Page], a FullPage line in
+ * [SkyScreen], and something that opens it.
+ *
+ * SkyController (sky/) decides what the sky shows. This file puts everything on screen and keeps the
+ * sky drawn ([drawLoop]).
  */
 package io.github.lionblaze55.zenith.ui
 
@@ -72,7 +76,9 @@ import io.github.lionblaze55.zenith.sky.Orientation
 import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.sky.SkySurfaceView
 
+/** The full-screen page that's open. */
 enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, HELP, REPORT }
+/** The panel that's open. (The object card isn't one: it shows whenever something is selected.) */
 enum class Panel { NONE, TIME, LAYERS }
 
 /**
@@ -81,6 +87,7 @@ enum class Panel { NONE, TIME, LAYERS }
  */
 class Backdrop(val image: ImageBitmap, val refraction: Boolean = true)
 
+/** Only [app] and [catalog] are used in the app; the rest is for the screenshot tests. */
 @Composable
 fun SkyScreen(
     app: ZenithApp,
@@ -98,7 +105,10 @@ fun SkyScreen(
     var panel by rememberSaveable { mutableStateOf(startPanel) }
     // Location opens from the top bar and from Settings; closing it goes back to where you were.
     var locationFrom by rememberSaveable { mutableStateOf(Page.NONE) }
-    fun openLocation(from: Page) { locationFrom = from; page = Page.LOCATION }
+    fun openLocation(from: Page) {
+        locationFrom = from
+        page = Page.LOCATION
+    }
 
     val sky = remember { SkyController(catalog, store, Orientation(ctx), scope, CameraFov.backCamera(ctx)).also(setup) }
     var failure by remember { mutableStateOf<Throwable?>(null) }
@@ -108,11 +118,21 @@ fun SkyScreen(
     val location = rememberPhoneLocation(store, onRefused = { openLocation(Page.NONE) })
     LaunchedEffect(location.place) { sky.setLocation(location.place) }
     LaunchedEffect(Unit) { if (store.value.startPointing && store.value.seenWelcome) sky.switchPointing(true) }
-    PauseWithApp(onPause = { view.onPause(); sky.onPause() }, onResume = { view.onResume(); sky.onResume(); location.refresh() })
+    PauseWithApp(
+        onPause = {
+            view.onPause()
+            sky.onPause()
+        },
+        onResume = {
+            view.onResume()
+            sky.onResume()
+            location.refresh()
+        },
+    )
 
     // Bumped by anything that changes the sky while it's otherwise still, so it's redrawn.
     var changes by remember { mutableIntStateOf(0) }
-    val changed = { changes++; Unit }
+    val changed: () -> Unit = { changes++ }
     var size by remember { mutableStateOf(IntSize(1, 1)) }
     LaunchedEffect(view) {
         drawLoop(sky, store, changes = { changes }, covered = { page != Page.NONE }) { frame ->
@@ -150,8 +170,10 @@ fun SkyScreen(
                         slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160))
                 },
             ) { card ->
-                if (card) ObjectCard(sky, onClose = { sky.close(); changed() })
-                else BottomBar(
+                if (card) ObjectCard(sky, onClose = {
+                    sky.close()
+                    changed()
+                }) else BottomBar(
                     onSearch = { page = Page.SEARCH }, onTonight = { page = Page.TONIGHT }, onTime = { panel = Panel.TIME },
                     onLayers = { panel = Panel.LAYERS }, onSettings = { page = Page.SETTINGS }, timeActive = !sky.clock.isLive,
                 )
@@ -163,13 +185,18 @@ fun SkyScreen(
 
         val close = { page = Page.NONE }
         val backToSettings = { page = Page.SETTINGS }
-        val show = { obj: SkyObject -> page = Page.NONE; sky.goTo(obj, SkyController.Arrive.FROM_AFAR); changed() }
+        val show = { obj: SkyObject ->
+            page = Page.NONE
+            sky.goTo(obj, SkyController.Arrive.FROM_AFAR)
+            changed()
+        }
         FullPage(page == Page.SEARCH) { SearchPage(sky, close, onPick = show) }
         FullPage(page == Page.TONIGHT) { TonightPage(sky, close, onShow = show) }
         FullPage(page == Page.SETTINGS) {
-            SettingsPage(store, sky, close, onLocation = { openLocation(Page.SETTINGS) }, onAbout = { page = Page.ABOUT },
-                onHelp = { page = Page.HELP },
-                onReport = { page = Page.REPORT })
+            SettingsPage(
+                store, sky, close, onLocation = { openLocation(Page.SETTINGS) }, onAbout = { page = Page.ABOUT },
+                onHelp = { page = Page.HELP }, onReport = { page = Page.REPORT },
+            )
         }
         FullPage(page == Page.LOCATION) { LocationPage(store, location, onClose = { page = locationFrom }) }
         FullPage(page == Page.ABOUT) { AboutPage(backToSettings) }
@@ -179,8 +206,16 @@ fun SkyScreen(
         if (!store.value.seenWelcome) {
             val seen = { store.update { it.copy(seenWelcome = true) } }
             Welcome(
-                sky.canPoint, onLocation = { seen(); location.use(); sky.switchPointing(true) },
-                onSkip = { seen(); openLocation(Page.NONE) },
+                sky.canPoint,
+                onLocation = {
+                    seen()
+                    location.use()
+                    sky.switchPointing(true)
+                },
+                onSkip = {
+                    seen()
+                    openLocation(Page.NONE)
+                },
             )
         } else {
             UpdatePrompt(store.value) { store.update { it.copy(checkUpdates = false) } }
@@ -199,9 +234,10 @@ fun SkyScreen(
 
         val activity = LocalActivity.current
         failure?.let {
-            ProblemScreen("Zenith can't draw the sky on this phone",
-                "Try again. If it keeps happening, please report it so it can be fixed.",
-                BugReport.trace(it), "Try again" to { activity?.recreate() })
+            ProblemScreen(
+                "Zenith can't draw the sky on this phone", "Try again. If it keeps happening, please report it so it can be fixed.",
+                BugReport.trace(it), "Try again" to { activity?.recreate() },
+            )
         }
     }
 }
@@ -213,20 +249,23 @@ fun SkyScreen(
 private suspend fun drawLoop(
     sky: SkyController, store: SettingsStore, changes: () -> Int, covered: () -> Boolean, draw: (FrameInput) -> Unit,
 ) {
+    // What the last frame was drawn with.
     var drawnAt = 0L
     var drawnSettings: AppSettings? = null
     var drawnChanges = -1
     var skip = false
     while (true) withFrameNanos { now ->
         val settings = store.value
-        val changed = settings !== drawnSettings || changes() != drawnChanges
+        val changed = settings !== drawnSettings || changes() != drawnChanges   // (every change makes new settings)
         val due = changed || sky.animating && !covered() || now - drawnAt > 1_000_000_000L
         if (!due) return@withFrameNanos
         // Battery saver: every other frame.
         skip = !skip
         if (settings.batterySaver && skip && !changed) return@withFrameNanos
         draw(sky.frame(now))
-        drawnAt = now; drawnSettings = settings; drawnChanges = changes()
+        drawnAt = now
+        drawnSettings = settings
+        drawnChanges = changes()
     }
 }
 
@@ -239,7 +278,10 @@ private fun PauseWithApp(onPause: () -> Unit, onResume: () -> Unit) {
             if (e == Lifecycle.Event.ON_PAUSE) onPause() else if (e == Lifecycle.Event.ON_RESUME) onResume()
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); onPause() }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            onPause()
+        }
     }
 }
 

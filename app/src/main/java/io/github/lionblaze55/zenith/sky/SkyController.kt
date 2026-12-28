@@ -5,6 +5,9 @@
  *
  * Two parts of it are classes of their own: [SkyClock] (what time the sky shows) and [SkyCamera]
  * (where you're looking, and all the motion).
+ *
+ * Everything here runs on the UI thread, apart from [SkyController.lastFrame], which the GL thread
+ * fills in. Properties made with mutableStateOf redraw whatever part of the screen reads them.
  */
 package io.github.lionblaze55.zenith.sky
 
@@ -34,6 +37,7 @@ import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.FrameOutput
 import io.github.lionblaze55.zenith.render.Framing
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,17 +46,21 @@ import kotlinx.coroutines.withContext
 
 /** Facts about the view for the overlay, updated a few times a second. */
 data class Readout(
+    /** Azimuth and altitude of the middle of the screen, degrees. */
     val heading: Double = 0.0,
     val altitude: Double = 0.0,
+    /** The time the sky shows. */
     val epochMs: Long = System.currentTimeMillis(),
     /** While pointing: what's in the ring, if anything. */
     val centre: Centre? = null,
     /** While pointing: the phone says its compass needs calibrating. */
     val compassOff: Boolean = false,
 ) {
+    /** [kind]: a word or two for under the name, like "Star". */
     data class Centre(val obj: SkyObject, val name: String, val kind: String)
 }
 
+/** [defaultFov]: the zoom to open at, degrees (see CameraFov). */
 class SkyController(
     val catalog: SkyCatalog,
     private val settings: SettingsStore,
@@ -65,6 +73,7 @@ class SkyController(
     val clock = SkyClock()
     val camera = SkyCamera(defaultFov)
 
+    /** What's on screen now: for tapping, and for the readout. Set after each frame. */
     @Volatile var lastFrame: FrameOutput? = null
 
     var readout by mutableStateOf(Readout())
@@ -82,6 +91,7 @@ class SkyController(
     }
 
     fun observer() = Observer(place.lat, place.lon)
+    /** The sky's time as a Julian day. */
     private fun jd() = Time.jdUt(clock.now())
     private fun bodies(): List<BodyState> = lastFrame?.bodies ?: Ephemeris.all(jd(), observer())
 
@@ -90,6 +100,9 @@ class SkyController(
         val dir = objects.directionOf(obj, bodies()) ?: return null
         return Frames.worldMatrix(jd(), place.lat, place.lon) * dir
     }
+
+    /** Azimuth and altitude of an object right now, degrees. */
+    fun azAltOf(obj: SkyObject): Pair<Double, Double>? = horizonOf(obj)?.let { Camera.azAlt(it) }
 
     /** Where an object appears right now, for aiming at it: exact for planets, lifted by refraction if that's on. */
     private fun appears(obj: SkyObject): Vec3? {
@@ -100,7 +113,9 @@ class SkyController(
 
     // ---- Pointing the phone at the sky ----
 
+    /** False on a phone without the sensors for it. */
     val canPoint get() = orientation.available
+    /** True while the view follows the phone. */
     var pointing by mutableStateOf(false)
         private set
 
@@ -113,7 +128,10 @@ class SkyController(
     }
 
     fun onPause() = orientation.stop()
-    fun onResume() { if (pointing) orientation.start() }
+
+    fun onResume() {
+        if (pointing) orientation.start()
+    }
 
     /** While pointing: dragging turns the sky to line it up with the real one, instead of leaving pointing. */
     var aligning by mutableStateOf(false)
@@ -122,9 +140,18 @@ class SkyController(
     var aligned by mutableStateOf(false)
         private set
 
-    fun startAligning() { if (pointing) aligning = true }
-    fun stopAligning() { aligning = false }
-    fun resetAlignment() { orientation.headingOffset = 0.0; aligned = false }
+    fun startAligning() {
+        if (pointing) aligning = true
+    }
+
+    fun stopAligning() {
+        aligning = false
+    }
+
+    fun resetAlignment() {
+        orientation.headingOffset = 0.0
+        aligned = false
+    }
 
     // ---- Gestures ----
 
@@ -140,7 +167,10 @@ class SkyController(
         }
     }
 
-    fun fling(vx: Float, vy: Float) { if (!pointing) camera.fling(vx, vy) }
+    /** The finger let go moving at (vx, vy) pixels per second. */
+    fun fling(vx: Float, vy: Float) {
+        if (!pointing) camera.fling(vx, vy)
+    }
 
     /** Selects whatever is under a tap at (x, y) pixels, or clears the selection. */
     fun tap(x: Float, y: Float, density: Float) {
@@ -172,15 +202,19 @@ class SkyController(
     var info by mutableStateOf<ObjectInfo?>(null)
         private set
 
+    /** Selects something, or nothing. The view stays where it is; [goTo] also turns to it. */
     fun select(obj: SkyObject?) {
-        if (obj != selection) { camera.letGo(); if (obj != null) ringSince = System.nanoTime() }
+        if (obj != selection) {
+            camera.letGo()
+            if (obj != null) ringSince = System.nanoTime()
+        }
         selection = obj
         info = null
         refreshInfo()
     }
 
     /** True when zoomed so far into the selected star that the rest of the sky has faded. */
-    private val inStar get() = selection is SkyObject.Star && !pointing && camera.fov < 0.4
+    private val inStar get() = selection is SkyObject.Star && !pointing && camera.fov < Framing.STAR_SPHERE_FOV
 
     /** Closes the object card. From deep inside a star, also zooms back out to the sky. */
     fun close() {
@@ -193,9 +227,9 @@ class SkyController(
 
     /** What the zoom should be on arriving at something. */
     enum class Arrive {
-        /** As it is now. */
+        /** As it is now (a fisheye view zooms in to the normal one). */
         SAME_ZOOM,
-        /** As it is, unless it's a deep zoom left over from the last thing you looked at. */
+        /** The same, but a deep zoom left over from the last thing you looked at goes back to normal too. */
         FROM_AFAR,
         /** Close enough to fill part of the screen. */
         ZOOMED,
@@ -209,9 +243,11 @@ class SkyController(
         if (selection != obj) select(obj)
         if (pointing) return
         val fov = camera.fov
+        val fisheye = fov > 100
+        val deep = fov < 20
         val toFov = when {
             arrive == Arrive.ZOOMED || obj is SkyObject.ConstellationObj -> closeUpFov(obj)
-            fov > 100 || arrive == Arrive.FROM_AFAR && fov < 20 -> camera.defaultFov
+            fisheye || arrive == Arrive.FROM_AFAR && deep -> camera.defaultFov
             else -> fov
         }
         camera.flyTo({ appears(obj) }, toFov, onArrival = { ringSince = System.nanoTime() })
@@ -245,19 +281,21 @@ class SkyController(
      * up 10°". Null when it's already in view (or there's nothing to find).
      */
     fun guidance(): String? {
-        val h = horizonOf(selection ?: return null) ?: return null
-        if (angleBetween(Camera.forward(camera.view), h) * RAD < camera.fov * 0.3) return null
-        val (az, alt) = Camera.azAlt(h)
-        val dAz = norm180(az - camera.azimuth); val dAlt = alt - camera.altitude
+        val direction = horizonOf(selection ?: return null) ?: return null
+        if (angleBetween(Camera.forward(camera.view), direction) * RAD < camera.fov * 0.3) return null
+        val (az, alt) = Camera.azAlt(direction)
+        /** "turn left 40°", to the nearest 5 degrees; null if that's 0. */
         fun step(verb: String, by: Double, negative: String, positive: String): String? {
-            val rounded = Math.round(abs(by) / 5) * 5
-            return if (rounded == 0L) null else "$verb ${if (by < 0) negative else positive} $rounded°"
+            val rounded = (abs(by) / 5).roundToInt() * 5
+            return if (rounded == 0) null else "$verb ${if (by < 0) negative else positive} $rounded°"
         }
-        return listOfNotNull(step("turn", dAz, "left", "right"), step("tilt", dAlt, "down", "up"))
-            .joinToString(" and ").replaceFirstChar { it.uppercase() }.ifEmpty { null }
+        val turn = step("turn", norm180(az - camera.azimuth), "left", "right")
+        val tilt = step("tilt", alt - camera.altitude, "down", "up")
+        return listOfNotNull(turn, tilt).joinToString(" and ").replaceFirstChar { it.uppercase() }.ifEmpty { null }
     }
 
     private var infoJob: Job? = null
+    /** The sky time [info] was worked out for. */
     private var infoFor = 0L
 
     /** Works out the card again (rise and set take a few milliseconds). */
@@ -290,11 +328,19 @@ class SkyController(
         lastNanos = nanos
         camera.projector = lastFrame?.projector
         camera.advance(dt, if (pointing) orientation.view() else null)
-        if (nanos - readoutAt > 200_000_000L) { readoutAt = nanos; updateReadout() }
+        if (nanos - readoutAt > 200_000_000L) {   // 5 times a second is plenty to read
+            readoutAt = nanos
+            updateReadout()
+        }
         val s = settings.value
         return FrameInput(
-            view = camera.view, fovDeg = camera.fov, epochMs = clock.now(), observer = observer(),
-            layers = s.layers, look = s.look, selection = selection,
+            view = camera.view,
+            fovDeg = camera.fov,
+            epochMs = clock.now(),
+            observer = observer(),
+            layers = s.layers,
+            look = s.look,
+            selection = selection,
             animSeconds = (nanos - startNanos) / 1e9,
             warp = camera.warp.toFloat(),
             lock = ((System.nanoTime() - ringSince) / 0.55e9).coerceIn(0.0, 1.0).toFloat(),
@@ -302,11 +348,16 @@ class SkyController(
     }
 
     private fun updateReadout() {
-        readout = Readout(camera.azimuth, camera.altitude, clock.now(),
+        readout = Readout(
+            heading = camera.azimuth,
+            altitude = camera.altitude,
+            epochMs = clock.now(),
             centre = if (pointing) lastFrame?.let { inTheRing(it) } else null,
-            compassOff = pointing && orientation.accuracy <= 1)
-        // Keep the card's times current while time runs on.
-        if (selection != null && abs(clock.now() - infoFor) > (if (clock.rate == 1.0) 60_000 else 5 * 60_000)) refreshInfo()
+            compassOff = pointing && orientation.accuracy <= 1,
+        )
+        // Keep the card's times current while time runs on: every minute, or every 5 in a time-lapse.
+        val goodForMs = if (clock.rate == 1.0) 60_000 else 5 * 60_000
+        if (selection != null && abs(clock.now() - infoFor) > goodForMs) refreshInfo()
     }
 
     /** The most notable thing within a few degrees of the screen's centre. */
@@ -314,17 +365,20 @@ class SkyController(
         val p = f.projector
         val centre = p.j2000At(p.width / 2.0, p.height / 2.0)
         val radius = (camera.fov * 0.06).coerceIn(0.3, 6.0) * DEG
-        f.bodies.lastOrNull { angleBetween(it.dir, centre) < radius + it.radiusDeg * DEG && it.magnitude < f.limitMag + 1 }?.let {
-            return Readout.Centre(
-                SkyObject.Planet(it.body), it.body.label,
-                when (it.body) { Body.MOON -> "Moon"; Body.SUN -> "Star"; else -> "Planet" },
-            )
+        val body = f.bodies.lastOrNull { angleBetween(it.dir, centre) < radius + it.radiusDeg * DEG && it.magnitude < f.limitMag + 1 }
+        if (body != null) {
+            val kind = when (body.body) {
+                Body.MOON -> "Moon"
+                Body.SUN -> "Star"
+                else -> "Planet"
+            }
+            return Readout.Centre(SkyObject.Planet(body.body), body.body.label, kind)
         }
         for ((i, name) in catalog.namedStars) {
             if (catalog.stars.mag[i] > minOf(f.limitMag, 4.5)) break
             if (angleBetween(catalog.stars.dir(i), centre) < radius) return Readout.Centre(SkyObject.Star(i), name, "Star")
         }
-        val con = objects.constellationAt(centre)?.let { catalog.constellation(it) } ?: return null
-        return Readout.Centre(SkyObject.ConstellationObj(con.abbr), con.name, "Constellation")
+        val constellation = objects.constellationAt(centre)?.let { catalog.constellation(it) } ?: return null
+        return Readout.Centre(SkyObject.ConstellationObj(constellation.abbr), constellation.name, "Constellation")
     }
 }

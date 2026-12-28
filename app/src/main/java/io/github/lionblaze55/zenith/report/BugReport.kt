@@ -15,11 +15,13 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 
 object BugReport {
+    /** Where to report a problem: a new issue with the bug form. */
     const val ISSUES = "https://github.com/${AppUpdater.REPO}/issues/new?template=bug.md"
 
     /** The graphics chip and driver, filled in by the GL view. */
     @Volatile var graphics = "not started"
 
+    /** What [note] wrote down since Zenith opened. */
     private val notes = ConcurrentLinkedQueue<String>()
     private lateinit var crashFile: File
 
@@ -39,7 +41,9 @@ object BugReport {
     /** What the last crash left behind, until [forgetCrash]. */
     fun lastCrash(): String? = crashFile.takeIf { it.exists() }?.readText()
 
-    fun forgetCrash() { crashFile.delete() }
+    fun forgetCrash() {
+        crashFile.delete()
+    }
 
     /** Writes down something that failed but that Zenith can do without. */
     fun note(what: String, error: Throwable) {
@@ -58,6 +62,7 @@ object BugReport {
         section("Also failed", notes.joinToString("\n"))
     }.trim()
 
+    /** An error with the places in the code it went through. */
     fun trace(error: Throwable): String = error.stackTraceToString().take(8000)
 
     private fun StringBuilder.section(title: String, body: String?) {

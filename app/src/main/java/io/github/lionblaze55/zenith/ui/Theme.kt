@@ -2,6 +2,9 @@
  * Zenith's look: dark glass panels floating over the sky, Inter for text, a warm gold accent
  * that matches the selection ring, and a red palette for night vision that switches together
  * with the sky.
+ *
+ * Screens never name a colour themselves: they take one from LocalPalette.current, so changing it
+ * here changes it everywhere. (The sky's own colours are in the passes in :sky.)
  */
 package io.github.lionblaze55.zenith.ui
 
@@ -24,18 +27,27 @@ import androidx.compose.ui.unit.sp
 /** The colours every screen uses. */
 data class Palette(
     val text: Color,
+    /** Second lines and labels. */
     val textDim: Color,
+    /** Hints and small print. */
     val textFaint: Color,
     /** Panels over the sky. */
     val glass: Color,
     /** Panels that need to be readable over anything (sheets, full pages). */
     val glassStrong: Color,
+    /** Behind full pages. */
     val page: Color,
+    /** Thin edges. */
     val stroke: Color,
+    /** Buttons and tiles that are off. */
     val chip: Color,
+    /** What's on, chosen or worth tapping. */
     val accent: Color,
+    /** Behind tiles that are on. */
     val accentSoft: Color,
+    /** Text on [accent]. */
     val onAccent: Color,
+    /** Good news, like "up now". */
     val good: Color,
 )
 
@@ -69,6 +81,7 @@ val NightPalette = Palette(
     good = Color(0xFFFF5446),
 )
 
+/** The palette in use. Read it with LocalPalette.current. */
 val LocalPalette = compositionLocalOf { DayPalette }
 
 /** Inter, loaded from the APK's assets (the same font the sky labels use). */
@@ -76,6 +89,7 @@ fun interFamily(assets: AssetManager): FontFamily = FontFamily(
     listOf(300, 400, 500, 600, 700).map { w -> Font("fonts/Inter.ttf", assets, FontWeight(w)) }
 )
 
+/** Wraps the whole app: colours, text styles and the Material colours the date pickers use. */
 @Composable
 fun ZenithTheme(night: Boolean, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
