@@ -2,7 +2,8 @@
 # GitHub release, then rebuilds the website so its download buttons point at it.
 #
 # It only runs on that branch, which holds a copy of this file and release/: the APK, its version
-# and the main commit it was built from. It's replaced (force-pushed) on every drop, so it never grows. See docs/Releasing.md.
+# and line-number map, and the main commit it was built from. It's replaced (force-pushed) on every
+# drop, so it never grows. See docs/Releasing.md.
 name: Publish APK
 
 on:
@@ -59,7 +60,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ steps.drop.outputs.version }}
-          gh release create "v$v" "release/Zenith-$v.apk" "Zenith-$v.apk.sha256" \
+          gh release create "v$v" "release/Zenith-$v.apk" "Zenith-$v.apk.sha256" "release/Zenith-$v-mapping.txt.gz" \
             --title "Zenith $v" --notes-file notes.md --target "${{ steps.drop.outputs.commit }}"
 
       - name: Update the website

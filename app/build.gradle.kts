@@ -34,6 +34,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Its own app, called "Zenith debug" (src/debug/), next to the released one on your phone.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

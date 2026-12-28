@@ -5,7 +5,8 @@
 #
 # 1. Builds the signed release APK (./gradlew assembleRelease; set the ZENITH_KEYSTORE variables
 #    to sign with the release key, see docs/Releasing.md).
-# 2. Force-pushes it to the apk-drop branch with its version and the current main commit.
+# 2. Force-pushes it to the apk-drop branch with its version, the current main commit and the
+#    line-number map that crash reports need (see docs/Fixing-problems.md).
 # 3. The "Publish APK" workflow on that branch creates the release v<version> with the changelog
 #    section as notes, then rebuilds the website.
 #
@@ -19,6 +20,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/release" "$work/.github/workflows"
 cp app/build/outputs/apk/release/app-release.apk "$work/release/Zenith-$version.apk"
+gzip -9 -c app/build/outputs/mapping/release/mapping.txt > "$work/release/Zenith-$version-mapping.txt.gz"
 echo "$version" > "$work/release/version.txt"
 echo "$commit" > "$work/release/commit.txt"
 cp .github/workflows/publish-apk.yml "$work/.github/workflows/publish-apk.yml"
