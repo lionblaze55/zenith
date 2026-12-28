@@ -68,9 +68,12 @@ class SkyController(
     private val scope: CoroutineScope,
     defaultFov: Double = CameraFov.FALLBACK,
 ) {
+    /** Answers questions about objects: names, search, what's under a finger. */
     val objects = SkyObjects(catalog)
     private val describer = Describer(objects)
+    /** What time the sky shows. */
     val clock = SkyClock()
+    /** Where you're looking and how far in. */
     val camera = SkyCamera(defaultFov)
 
     /** What's on screen now: for tapping, and for the readout. Set after each frame. */
@@ -84,6 +87,7 @@ class SkyController(
     var place by mutableStateOf(Place(0.0, 0.0, ""))
         private set
 
+    /** Call whenever the place changes. */
     fun setLocation(p: Place) {
         place = p
         orientation.setLocation(p.lat, p.lon)

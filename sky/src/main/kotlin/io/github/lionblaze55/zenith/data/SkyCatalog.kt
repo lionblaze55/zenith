@@ -125,6 +125,7 @@ data class DeepSky(
     val title get() = name.ifEmpty { id }
 }
 
+/** Everything in the catalog files. Get one with [load]. */
 class SkyCatalog(
     /** Positions, brightness and colours, which is all it takes to draw them. */
     val stars: Stars,

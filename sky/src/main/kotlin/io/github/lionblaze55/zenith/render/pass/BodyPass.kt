@@ -200,9 +200,9 @@ const float RING_IN = 1.11;    // edges of Saturn's rings, in its radii
 const float RING_OUT = 2.33;
 
 // The rings' colour and opacity at a distance from Saturn's centre, in its radii.
-vec4 rings(float distance) {
-    if (distance < RING_IN || distance > RING_OUT) return vec4(0.0);
-    return texture(uRings, vec2((distance - RING_IN) / (RING_OUT - RING_IN), 0.5));
+vec4 rings(float away) {
+    if (away < RING_IN || away > RING_OUT) return vec4(0.0);
+    return texture(uRings, vec2((away - RING_IN) / (RING_OUT - RING_IN), 0.5));
 }
 
 // The surface map at a point n on the unit ball (J2000).

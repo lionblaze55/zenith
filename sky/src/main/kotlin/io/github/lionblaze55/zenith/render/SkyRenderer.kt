@@ -35,6 +35,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
+/** Draws frames with [gl]. Call [init], then [resize], then [draw] for every frame, all on the GL thread. */
 class SkyRenderer(
     private val gl: Gl,
     private val platform: SkyPlatform,
@@ -44,6 +45,7 @@ class SkyRenderer(
     /** Label size to start with; later changes come in with Look.labelScale. */
     private val labelScale: Float = 1f,
 ) {
+    /** What the last frame showed. May be read from any thread. */
     @Volatile var lastFrame: FrameOutput? = null
         private set
 
