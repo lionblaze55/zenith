@@ -57,7 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.data.SettingsStore
-import io.github.lionblaze55.zenith.objects.SkyObjects
+import io.github.lionblaze55.zenith.objects.FactText
 import io.github.lionblaze55.zenith.sky.Readout
 import io.github.lionblaze55.zenith.sky.SkyController
 import kotlin.math.abs
@@ -106,7 +106,7 @@ private fun Heading(r: Readout) {
     Glass(shape = CircleShape) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                SkyObjects.compass(r.heading), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                FactText.compass(r.heading), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = p.text,
             )
             Spacer(Modifier.width(6.dp))

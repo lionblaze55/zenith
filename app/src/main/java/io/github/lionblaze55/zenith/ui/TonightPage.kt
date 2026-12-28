@@ -41,10 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Time
-import io.github.lionblaze55.zenith.objects.SkyObjects
+import io.github.lionblaze55.zenith.objects.FactText
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.objects.Tonight
 import io.github.lionblaze55.zenith.objects.TonightReport
-import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.sky.SkyController
 import java.time.Instant
 import java.time.ZoneId
@@ -63,7 +63,7 @@ fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> 
     val local = Instant.ofEpochMilli(t).atZone(zone)
     val date = if (local.hour < 12) local.toLocalDate().minusDays(1) else local.toLocalDate()
     val report by produceState<TonightReport?>(null, date, sky.place) {
-        value = withContext(Dispatchers.Default) { Tonight(sky.objects).report(date, zone, sky.observer()) }
+        value = withContext(Dispatchers.Default) { Tonight(sky.objects).report(date, sky.observer()) }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         PageHeader("Tonight", "${Format.dayLong(date.atTime(20, 0).atZone(zone).toInstant().toEpochMilli())} · ${sky.place.name}", onClose)
@@ -129,7 +129,7 @@ fun TonightPage(sky: SkyController, onClose: () -> Unit, onShow: (SkyObject) -> 
                             val v = pl.visible
                             Text(
                                 if (v != null) "Visible ${Format.timeJd(ctx, v.first)} – ${Format.timeJd(ctx, v.second)} · " +
-                                    "best ${Format.degrees(pl.bestAlt)} up in the ${SkyObjects.compass(pl.bestAz)}"
+                                    "best ${Format.degrees(pl.bestAlt)} up in the ${FactText.compass(pl.bestAz)}"
                                 else if (pl.magnitude >= 7) "Too faint to see without a telescope"
                                 else "Not well placed tonight",
                                 style = MaterialTheme.typography.bodySmall, color = if (v != null) p.good else p.textDim,

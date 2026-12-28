@@ -17,7 +17,6 @@ import io.github.lionblaze55.zenith.render.smoothstep
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.acos
 
-
 internal class ArtPass(
     private val paint: Painter, private val textures: Textures, private val catalog: SkyCatalog,
     private val platform: SkyPlatform,

@@ -5,18 +5,10 @@
  */
 package io.github.lionblaze55.zenith.render
 
-import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Mat3
 import io.github.lionblaze55.zenith.astro.Observer
+import io.github.lionblaze55.zenith.objects.SkyObject
 import kotlinx.serialization.Serializable
-
-/** Something on the sky that can be selected, searched for and pointed at. */
-sealed interface SkyObject {
-    data class Star(val index: Int) : SkyObject
-    data class Planet(val body: Body) : SkyObject
-    data class DeepSkyObj(val index: Int) : SkyObject
-    data class ConstellationObj(val abbr: String) : SkyObject
-}
 
 /** Which parts of the sky are drawn. Saved with the settings (see Settings.kt). */
 @Serializable

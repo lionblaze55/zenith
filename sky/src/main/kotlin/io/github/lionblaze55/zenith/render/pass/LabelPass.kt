@@ -10,6 +10,7 @@ import io.github.lionblaze55.zenith.astro.RAD
 import io.github.lionblaze55.zenith.astro.Vec3
 import io.github.lionblaze55.zenith.data.Constellation
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.render.AtlasRect
 import io.github.lionblaze55.zenith.render.FloatList
 import io.github.lionblaze55.zenith.render.Frame
@@ -21,7 +22,6 @@ import io.github.lionblaze55.zenith.render.Mesh
 import io.github.lionblaze55.zenith.render.Program
 import io.github.lionblaze55.zenith.render.Pt
 import io.github.lionblaze55.zenith.render.Rgba
-import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.render.SkyPlatform
 import io.github.lionblaze55.zenith.render.Textures
 import kotlin.math.acos

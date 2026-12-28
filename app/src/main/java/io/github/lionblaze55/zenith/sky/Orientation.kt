@@ -16,8 +16,8 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import io.github.lionblaze55.zenith.astro.DEG
 import io.github.lionblaze55.zenith.astro.Mat3
-import kotlin.math.acos
 import kotlin.math.abs
+import kotlin.math.acos
 import kotlin.math.sin
 import kotlin.math.sqrt
 

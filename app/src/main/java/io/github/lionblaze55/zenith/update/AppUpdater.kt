@@ -16,14 +16,14 @@ package io.github.lionblaze55.zenith.update
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import io.github.lionblaze55.zenith.data.AppSettings
-import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /** Checks GitHub for new releases, downloads them and opens the installer. */
 object AppUpdater {

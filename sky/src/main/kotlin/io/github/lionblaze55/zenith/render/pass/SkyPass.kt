@@ -9,7 +9,6 @@ import io.github.lionblaze55.zenith.render.Program
 import io.github.lionblaze55.zenith.render.Textures
 import io.github.lionblaze55.zenith.render.smoothstep
 
-
 internal class SkyPass(private val paint: Painter, textures: Textures) {
     private val program = Program(paint.gl, FULLSCREEN_VS, SKY_FS)
     private val milkyWay = textures.load("textures/milkyway.webp", repeatS = true, mipmaps = true)

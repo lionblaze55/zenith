@@ -8,8 +8,6 @@
  */
 package io.github.lionblaze55.zenith.astro
 
-import kotlin.math.cos
-
 /** Rise, highest point and set within one day. Times are Julian days (UT); null if it doesn't happen. */
 data class RiseSet(
     val rise: Double?,
@@ -27,16 +25,29 @@ data class Twilight(
     val astroDawn: Double?, val nauticalDawn: Double?, val civilDawn: Double?, val sunrise: Double?,
 )
 
+/** The four named moments of the Moon's month. [elongation]: how far it is ahead of the Sun, degrees. */
 enum class MoonPhase(val label: String, val elongation: Double) {
-    NEW("New Moon", 0.0), FIRST_QUARTER("First quarter", 90.0), FULL("Full Moon", 180.0), LAST_QUARTER("Last quarter", 270.0)
+    NEW("New Moon", 0.0),
+    FIRST_QUARTER("First quarter", 90.0),
+    FULL("Full Moon", 180.0),
+    LAST_QUARTER("Last quarter", 270.0),
 }
 
 object Events {
-    /** Standard altitude of a star or planet at rising: the horizon lowered by refraction. */
+    // The altitude (degrees, without refraction) at which something counts as rising or setting.
+    // It's below zero because the air bends light over the horizon.
+    /** A star or planet. */
     const val H0_POINT = -0.5667
+    /** The Sun: when its top edge shows, so its radius of 0.2667 counts too. */
+    private const val H0_SUN = -0.8333
+    /** The Moon, by its average radius. */
+    private const val H0_MOON = H0_POINT - 0.259
 
     /** Sampling step, in days (10 minutes). */
     private const val STEP = 10.0 / 1440
+
+    /** Days from one new Moon to the next, on average. */
+    private const val SYNODIC_MONTH = 29.530589
 
     /**
      * Rising, transit and setting of whatever [dirAt] points to, within 24 hours from [startJd].
@@ -52,11 +63,14 @@ object Events {
             return norm180(Time.last(jd, obs.lon) - d.lon() * RAD)
         }
 
-        var rise: Double? = null; var set: Double? = null; var transit: Double? = null
+        var rise: Double? = null
+        var set: Double? = null
+        var transit: Double? = null
         var prevJd = startJd
         var prevAlt = alt(startJd) - h0
         var prevHa = hourAngle(startJd)
-        var anyUp = prevAlt > 0; var anyDown = prevAlt <= 0
+        var anyUp = prevAlt > 0
+        var anyDown = prevAlt <= 0
         val steps = (1.0 / STEP).toInt()
         for (i in 1..steps) {
             val jd = startJd + i * STEP
@@ -68,17 +82,24 @@ object Events {
             // Hour angle goes from negative (east) to positive (west) at transit; a jump from
             // +180 to -180 is the lower crossing, not a transit.
             if (transit == null && prevHa < 0 && ha >= 0 && ha - prevHa < 90) transit = bisect(prevJd, jd) { hourAngle(it) }
-            prevJd = jd; prevAlt = a; prevHa = ha
+            prevJd = jd
+            prevAlt = a
+            prevHa = ha
         }
-        val always = when { !anyDown -> true; !anyUp -> false; else -> null }
-        return RiseSet(rise, transit, set, transit?.let { alt(it) }, if (rise == null && set == null) always else null)
+        val alwaysUp = when {
+            rise != null || set != null -> null
+            !anyDown -> true
+            !anyUp -> false
+            else -> null
+        }
+        return RiseSet(rise, transit, set, transit?.let { alt(it) }, alwaysUp)
     }
 
     /** Rise and set of a body, using its apparent radius for the Sun and Moon. */
     fun riseSet(body: Body, startJd: Double, obs: Observer): RiseSet {
         val h0 = when (body) {
-            Body.SUN -> -0.8333
-            Body.MOON -> H0_POINT - 0.259   // mean semi-diameter; parallax is already in the topocentric position
+            Body.SUN -> H0_SUN
+            Body.MOON -> H0_MOON
             else -> H0_POINT
         }
         return riseSet(startJd, obs, h0) { Ephemeris.of(body, it, obs).dir }
@@ -92,27 +113,27 @@ object Events {
         fun sun(jd: Double) = Ephemeris.of(Body.SUN, jd, obs).dir
         // Settings are the first after noon; risings the first after the evening, so dawn always
         // follows dusk even if "noon" is a few hours off.
-        val evening = riseSet(noonJd, obs, -0.8333) { sun(it) }.set ?: (noonJd + 0.25)
+        val evening = riseSet(noonJd, obs, H0_SUN) { sun(it) }.set ?: (noonJd + 0.25)
         fun crossing(h: Double, falling: Boolean): Double? {
             val r = riseSet(if (falling) noonJd else evening, obs, h) { sun(it) }
             return if (falling) r.set else r.rise
         }
         return Twilight(
-            sunset = crossing(-0.8333, true), civilDusk = crossing(-6.0, true),
+            sunset = crossing(H0_SUN, true), civilDusk = crossing(-6.0, true),
             nauticalDusk = crossing(-12.0, true), astroDusk = crossing(-18.0, true),
             astroDawn = crossing(-18.0, false), nauticalDawn = crossing(-12.0, false),
-            civilDawn = crossing(-6.0, false), sunrise = crossing(-0.8333, false),
+            civilDawn = crossing(-6.0, false), sunrise = crossing(H0_SUN, false),
         )
     }
 
     /** The Moon's elongation along the ecliptic, 0..360 degrees (0 new, 180 full). */
     fun moonElongation(jdUt: Double): Double {
         val t = Time.centuries(Time.jdTt(jdUt))
-        return norm360(Ephemeris.moonEcliptic(t).lon - Ephemeris.sunEcliptic(t).first)
+        return norm360(Moon.ecliptic(t).lon - Ephemeris.sunEcliptic(t).first)
     }
 
     /** Days since the last new Moon, from the elongation. */
-    fun moonAge(jdUt: Double): Double = moonElongation(jdUt) / 360.0 * 29.530589
+    fun moonAge(jdUt: Double): Double = moonElongation(jdUt) / 360.0 * SYNODIC_MONTH
 
     /** The next time after [jdUt] the Moon reaches [phase]. */
     fun nextPhase(jdUt: Double, phase: MoonPhase): Double {
@@ -123,7 +144,8 @@ object Events {
             val b = a + 1.0
             val fb = f(b)
             if (fa < 0 && fb >= 0 && fb - fa < 90) return bisect(a, b) { f(it) }
-            a = b; fa = fb
+            a = b
+            fa = fb
         }
     }
 
@@ -143,19 +165,15 @@ object Events {
         else -> "Waning crescent"
     }
 
-    /** Lit fraction of the Moon for an elongation in degrees (close enough for display). */
-    fun litFraction(elongation: Double): Double = (1 - cos(elongation * DEG)) / 2
-
-    /**
-     * Finds where [f] crosses zero between [a] (f < 0) and [b] (f >= 0), to about a second.
-     */
-    fun bisect(a0: Double, b0: Double, f: (Double) -> Double): Double {
-        var a = a0; var b = b0
-        repeat(30) {
-            val m = (a + b) / 2
-            if (f(m) < 0) a = m else b = m
-            if (b - a < 1.0 / 86400) return (a + b) / 2
+    /** The Julian day between [start] (where f < 0) and [end] (where f >= 0) at which [f] crosses zero, to about a second. */
+    private fun bisect(start: Double, end: Double, f: (Double) -> Double): Double {
+        val second = 1.0 / 86400
+        var before = start
+        var after = end
+        while (after - before >= second) {
+            val middle = (before + after) / 2
+            if (f(middle) < 0) before = middle else after = middle
         }
-        return (a + b) / 2
+        return (before + after) / 2
     }
 }

@@ -10,13 +10,13 @@ import io.github.lionblaze55.zenith.astro.Observer
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.astro.Vec3
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.render.Camera
 import io.github.lionblaze55.zenith.render.DecodedImage
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.Gl
 import io.github.lionblaze55.zenith.render.Layers
 import io.github.lionblaze55.zenith.render.Look
-import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.render.SkyRenderer
 import java.time.Instant
 import org.junit.Assert.assertEquals

@@ -27,7 +27,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.data.Place
-import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.report.BugReport
 import io.github.lionblaze55.zenith.ui.Backdrop
 import io.github.lionblaze55.zenith.ui.Page

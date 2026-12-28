@@ -19,7 +19,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-
 internal class StarSpherePass(private val paint: Painter) {
     private val program = Program(paint.gl, STAR_DISC_VS, STAR_DISC_FS)
 

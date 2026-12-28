@@ -6,6 +6,7 @@ package io.github.lionblaze55.zenith.render.pass
 
 import io.github.lionblaze55.zenith.astro.DEG
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.render.FloatList
 import io.github.lionblaze55.zenith.render.Frame
@@ -13,14 +14,12 @@ import io.github.lionblaze55.zenith.render.Gl
 import io.github.lionblaze55.zenith.render.Mesh
 import io.github.lionblaze55.zenith.render.Program
 import io.github.lionblaze55.zenith.render.Rgba
-import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.render.smoothstep
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
-
 
 internal class MarkerPass(private val paint: Painter, private val catalog: SkyCatalog, private val objects: SkyObjects) {
     private val program = Program(paint.gl, MARKER_VS, MARKER_FS)

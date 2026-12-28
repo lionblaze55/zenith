@@ -13,7 +13,6 @@ import io.github.lionblaze55.zenith.render.Gl
 import io.github.lionblaze55.zenith.render.Mesh
 import io.github.lionblaze55.zenith.render.Program
 
-
 /** How a pass's colours combine with what's already there. */
 internal enum class Blend {
     /** Replace it. */

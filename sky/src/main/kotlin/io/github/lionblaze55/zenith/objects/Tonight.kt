@@ -15,32 +15,48 @@ import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.astro.Twilight
 import io.github.lionblaze55.zenith.astro.Vec3
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.MonthDay
+import java.time.ZoneOffset
 
+/** How a planet does through one night. */
 data class PlanetTonight(
     val body: Body,
     val magnitude: Double,
     val riseSet: RiseSet,
     /** Start and end (Julian days) of the time it's above 10° in a dark-ish sky, or null. */
     val visible: Pair<Double, Double>?,
-    /** Highest altitude while visible, and its azimuth then. */
-    val bestAlt: Double, val bestAz: Double,
+    /** Highest altitude during the night, and its azimuth then. Degrees. */
+    val bestAlt: Double,
+    val bestAz: Double,
+    /** Name of the constellation it's in. */
     val constellation: String?,
 )
 
+/** A meteor shower in one particular year. */
 data class MeteorShower(
-    val name: String, val peak: LocalDate, val start: LocalDate, val end: LocalDate,
-    /** Meteors per hour under ideal skies at the peak. */
-    val zhr: Int, val radiant: Vec3, val parent: String,
+    val name: String,
+    val peak: LocalDate,
+    val start: LocalDate,
+    val end: LocalDate,
+    /** Zenithal hourly rate: meteors per hour under ideal skies at the peak. */
+    val zhr: Int,
+    /** Where on the sky the meteors seem to come from (J2000). */
+    val radiant: Vec3,
+    /** The comet or asteroid that left the dust, like "comet Halley". */
+    val parent: String,
 )
 
+/** Everything the Tonight page shows. The Moon's numbers are for the middle of the night. */
 data class TonightReport(
-    val date: LocalDate,
     val twilight: Twilight,
     val moonRiseSet: RiseSet,
+    /** Lit fraction, 0..1. */
     val moonIllumination: Double,
+    /** Degrees ahead of the Sun: 0 new, 180 full. */
     val moonElongation: Double,
+    /** Like "Waxing gibbous". */
     val moonPhaseName: String,
+    /** The next four phases with their Julian days, in date order. */
     val nextPhases: List<Pair<MoonPhase, Double>>,
     val planets: List<PlanetTonight>,
     val showers: List<MeteorShower>,
@@ -48,79 +64,105 @@ data class TonightReport(
 
 class Tonight(private val objects: SkyObjects) {
 
-    /** The night that begins on the evening of [date] (local time in [zone]). */
-    fun report(date: LocalDate, zone: ZoneId, obs: Observer): TonightReport {
-        // Local solar noon at the place (not the phone's time zone, which may be elsewhere).
-        val noonJd = Time.jdUt(date.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()) + 0.5 - obs.lon / 360.0
-        val tw = Events.twilight(noonJd, obs)
-        // "Evening" runs from sunset (or 18:00 if there isn't one) to sunrise (or 06:00).
-        val nightStart = tw.civilDusk ?: tw.sunset ?: (noonJd + 0.25)
-        val nightEnd = tw.civilDawn ?: tw.sunrise ?: (noonJd + 0.75)
-        val moonJd = (nightStart + nightEnd) / 2
-        val moon = Ephemeris.of(Body.MOON, moonJd, obs)
-        val el = Events.moonElongation(moonJd)
-        val planets = Body.entries.filter { it.isPlanet && it != Body.PLUTO }.map { planetTonight(it, noonJd, nightStart, nightEnd, obs) }
+    /** The night that begins on the evening of [date] at the place in [obs]. */
+    fun report(date: LocalDate, obs: Observer): TonightReport {
+        // Solar noon at the place: the Sun crosses the meridian at 12:00 UT in Greenwich and 4
+        // minutes earlier for every degree east. (Not the phone's noon, which may be elsewhere.)
+        val midnightUt = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val noonJd = Time.jdUt(midnightUt) + 0.5 - obs.lon / 360.0
+        val twilight = Events.twilight(noonJd, obs)
+        // "Tonight" runs from dusk (or 18:00 if there isn't one) to dawn (or 06:00).
+        val nightStart = twilight.civilDusk ?: twilight.sunset ?: (noonJd + 0.25)
+        val nightEnd = twilight.civilDawn ?: twilight.sunrise ?: (noonJd + 0.75)
+        val midnight = (nightStart + nightEnd) / 2
+        val moonElongation = Events.moonElongation(midnight)
+        val planets = Body.entries.filter { it.isPlanet && it != Body.PLUTO }.map { planet(it, noonJd, nightStart, nightEnd, obs) }
         return TonightReport(
-            date, tw, Events.riseSet(Body.MOON, noonJd, obs), moon.illuminated, el, Events.phaseName(el),
-            Events.nextPhases(noonJd), planets.sortedWith(compareBy({ it.visible == null }, { it.magnitude })),
-            upcomingShowers(date),
+            twilight = twilight,
+            moonRiseSet = Events.riseSet(Body.MOON, noonJd, obs),
+            moonIllumination = Ephemeris.of(Body.MOON, midnight, obs).illuminated,
+            moonElongation = moonElongation,
+            moonPhaseName = Events.phaseName(moonElongation),
+            nextPhases = Events.nextPhases(noonJd),
+            // The ones you can see first, brightest first.
+            planets = planets.sortedWith(compareBy({ it.visible == null }, { it.magnitude })),
+            showers = upcomingShowers(date),
         )
     }
 
-    private fun planetTonight(body: Body, noonJd: Double, start: Double, end: Double, obs: Observer): PlanetTonight {
-        val rs = Events.riseSet(body, noonJd, obs)
-        var first: Double? = null; var last: Double? = null
-        var bestAlt = -90.0; var bestAz = 0.0
+    /** Follows a planet through the night in 48 steps, to see when it's up and where it's best. */
+    private fun planet(body: Body, noonJd: Double, start: Double, end: Double, obs: Observer): PlanetTonight {
         val steps = 48
+        var firstUp: Double? = null
+        var lastUp: Double? = null
+        var bestAlt = -90.0
+        var bestAz = 0.0
         for (i in 0..steps) {
             val jd = start + (end - start) * i / steps
-            val s = Ephemeris.of(body, jd, obs)
-            val h = Frames.worldMatrix(jd, obs.lat, obs.lon) * s.dir
+            val h = Frames.worldMatrix(jd, obs.lat, obs.lon) * Ephemeris.of(body, jd, obs).dir
             val alt = Frames.altitude(h)
-            if (alt > bestAlt) { bestAlt = alt; bestAz = Frames.azimuth(h) }
-            if (alt > 10) { if (first == null) first = jd; last = jd }
+            if (alt > bestAlt) {
+                bestAlt = alt
+                bestAz = Frames.azimuth(h)
+            }
+            if (alt > 10) {
+                if (firstUp == null) firstUp = jd
+                lastUp = jd
+            }
         }
-        val mag = Ephemeris.of(body, (start + end) / 2, obs).magnitude
-        val dir = Ephemeris.of(body, (start + end) / 2, obs).dir
-        val con = objects.constellationAt(dir)?.let { objects.catalog.constellation(it)?.name }
-        val visible = if (first != null && last != null && mag < 7) first to last else null
-        return PlanetTonight(body, mag, rs, visible, bestAlt, bestAz, con)
+        val midnight = Ephemeris.of(body, (start + end) / 2, obs)
+        val brightEnough = midnight.magnitude < 7
+        return PlanetTonight(
+            body = body,
+            magnitude = midnight.magnitude,
+            riseSet = Events.riseSet(body, noonJd, obs),
+            visible = if (firstUp != null && lastUp != null && brightEnough) firstUp to lastUp else null,
+            bestAlt = bestAlt,
+            bestAz = bestAz,
+            constellation = objects.constellationAt(midnight.dir)?.let { objects.catalog.constellation(it)?.name },
+        )
     }
 
     /** Showers whose activity overlaps the next 60 days. */
-    fun upcomingShowers(from: LocalDate): List<MeteorShower> {
-        val out = ArrayList<MeteorShower>()
-        for (year in listOf(from.year, from.year + 1)) {
-            for (s in SHOWERS) {
-                val peak = LocalDate.of(year, s.peakMonth, s.peakDay)
-                val start = LocalDate.of(if (s.startMonth > s.peakMonth) year - 1 else year, s.startMonth, s.startDay)
-                val end = LocalDate.of(if (s.endMonth < s.peakMonth) year + 1 else year, s.endMonth, s.endDay)
-                if (end >= from && start <= from.plusDays(60)) {
-                    out += MeteorShower(s.name, peak, start, end, s.zhr, Vec3.fromRaDecDeg(s.ra, s.dec), s.parent)
-                }
-            }
-        }
-        return out.distinctBy { it.name }.sortedBy { it.peak }
+    fun upcomingShowers(from: LocalDate): List<MeteorShower> =
+        listOf(from.year, from.year + 1)
+            .flatMap { year -> SHOWERS.map { it.inYear(year) } }
+            .filter { it.end >= from && it.start <= from.plusDays(60) }
+            .distinctBy { it.name }
+            .sortedBy { it.peak }
+
+    /** A shower's usual dates, as month and day. [ra] and [dec]: its radiant, degrees. */
+    private class Shower(
+        val name: String, val start: MonthDay, val peak: MonthDay, val end: MonthDay,
+        val zhr: Int, val ra: Double, val dec: Double, val parent: String,
+    ) {
+        /** The dates for the shower that peaks in [year]. Around New Year it may start or end in another. */
+        fun inYear(year: Int) = MeteorShower(
+            name = name,
+            peak = peak.atYear(year),
+            start = start.atYear(if (start > peak) year - 1 else year),
+            end = end.atYear(if (end < peak) year + 1 else year),
+            zhr = zhr, radiant = Vec3.fromRaDecDeg(ra, dec), parent = parent,
+        )
     }
 
-    private class Shower(
-        val name: String, val startMonth: Int, val startDay: Int, val peakMonth: Int, val peakDay: Int,
-        val endMonth: Int, val endDay: Int, val zhr: Int, val ra: Double, val dec: Double, val parent: String,
-    )
+    private companion object {
+        /** A date like "8-12" for August 12. */
+        fun day(monthAndDay: String): MonthDay = monthAndDay.split('-').let { (m, d) -> MonthDay.of(m.toInt(), d.toInt()) }
 
-    companion object {
         // The major annual showers (International Meteor Organization calendar, typical dates).
-        private val SHOWERS = listOf(
-            Shower("Quadrantids", 12, 28, 1, 3, 1, 12, 110, 230.0, 49.0, "asteroid 2003 EH1"),
-            Shower("Lyrids", 4, 14, 4, 22, 4, 30, 18, 271.0, 34.0, "comet Thatcher"),
-            Shower("Eta Aquariids", 4, 19, 5, 6, 5, 28, 50, 338.0, -1.0, "comet Halley"),
-            Shower("Southern Delta Aquariids", 7, 12, 7, 31, 8, 23, 25, 340.0, -16.0, "comet 96P/Machholz"),
-            Shower("Perseids", 7, 17, 8, 12, 8, 24, 100, 48.0, 58.0, "comet Swift-Tuttle"),
-            Shower("Draconids", 10, 6, 10, 8, 10, 10, 10, 262.0, 54.0, "comet Giacobini-Zinner"),
-            Shower("Orionids", 10, 2, 10, 21, 11, 7, 20, 95.0, 16.0, "comet Halley"),
-            Shower("Leonids", 11, 6, 11, 17, 11, 30, 15, 152.0, 22.0, "comet Tempel-Tuttle"),
-            Shower("Geminids", 12, 4, 12, 14, 12, 20, 150, 112.0, 33.0, "asteroid 3200 Phaethon"),
-            Shower("Ursids", 12, 17, 12, 22, 12, 26, 10, 217.0, 76.0, "comet Tuttle"),
+        val SHOWERS = listOf(
+            //     name                        starts        peaks         ends          ZHR  radiant RA, Dec  from
+            Shower("Quadrantids",              day("12-28"), day("1-3"),   day("1-12"),  110, 230.0,  49.0, "asteroid 2003 EH1"),
+            Shower("Lyrids",                   day("4-14"),  day("4-22"),  day("4-30"),   18, 271.0,  34.0, "comet Thatcher"),
+            Shower("Eta Aquariids",            day("4-19"),  day("5-6"),   day("5-28"),   50, 338.0,  -1.0, "comet Halley"),
+            Shower("Southern Delta Aquariids", day("7-12"),  day("7-31"),  day("8-23"),   25, 340.0, -16.0, "comet 96P/Machholz"),
+            Shower("Perseids",                 day("7-17"),  day("8-12"),  day("8-24"),  100,  48.0,  58.0, "comet Swift-Tuttle"),
+            Shower("Draconids",                day("10-6"),  day("10-8"),  day("10-10"),  10, 262.0,  54.0, "comet Giacobini-Zinner"),
+            Shower("Orionids",                 day("10-2"),  day("10-21"), day("11-7"),   20,  95.0,  16.0, "comet Halley"),
+            Shower("Leonids",                  day("11-6"),  day("11-17"), day("11-30"),  15, 152.0,  22.0, "comet Tempel-Tuttle"),
+            Shower("Geminids",                 day("12-4"),  day("12-14"), day("12-20"), 150, 112.0,  33.0, "asteroid 3200 Phaethon"),
+            Shower("Ursids",                   day("12-17"), day("12-22"), day("12-26"),  10, 217.0,  76.0, "comet Tuttle"),
         )
     }
 }

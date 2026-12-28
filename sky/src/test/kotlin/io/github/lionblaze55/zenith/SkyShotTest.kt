@@ -6,17 +6,17 @@ import io.github.lionblaze55.zenith.astro.Frames
 import io.github.lionblaze55.zenith.astro.Observer
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.render.Camera
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.Framing
 import io.github.lionblaze55.zenith.render.Layers
 import io.github.lionblaze55.zenith.render.Look
-import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.render.SkyRenderer
-import org.junit.Test
 import java.io.File
 import java.time.Instant
 import javax.imageio.ImageIO
+import org.junit.Test
 
 /**
  * Renders the sky with the real renderer into sky/build/screens/sky-*.png, for checking the

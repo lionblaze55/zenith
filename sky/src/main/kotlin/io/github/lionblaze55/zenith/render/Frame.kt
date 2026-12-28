@@ -8,6 +8,7 @@ import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.BodyState
 import io.github.lionblaze55.zenith.astro.Mat3
 import io.github.lionblaze55.zenith.astro.RAD
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.objects.StarPhysics
 import kotlin.math.hypot
@@ -15,7 +16,6 @@ import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-
 
 /** What the last frame showed, for the UI: tapping, markers and readouts. */
 class FrameOutput(

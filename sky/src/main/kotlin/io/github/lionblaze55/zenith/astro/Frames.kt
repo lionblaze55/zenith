@@ -6,38 +6,54 @@
  *                      needs one matrix per frame to place everything.
  *   true of date       equatorial frame of the moment: J2000 turned by precession (the slow
  *                      wobble of Earth's axis, 50" a year) and nutation (a small 18.6-year nod).
+ *   ecliptic           the plane of the Earth's orbit. The Sun, Moon and planet formulas work in
+ *                      it, and their results are turned into J2000 equatorial straight away.
  *   horizon (ENU)      x = east, y = north, z = up, for an observer at a latitude and a sidereal time.
  *
- * worldMatrix() chains them: J2000 -> horizon. Formulas from Meeus, "Astronomical Algorithms"
- * (2nd ed.), chapters 21, 22 and 13.
+ * [Frames.worldMatrix] chains them: J2000 -> horizon. Formulas from Meeus, "Astronomical
+ * Algorithms" (2nd ed.), chapters 13, 16, 21 and 22. In all of them, t is Julian centuries of TT
+ * since J2000 (Time.centuries).
  */
 package io.github.lionblaze55.zenith.astro
 
+import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.tan
 
 object Frames {
-    /** Obliquity of the ecliptic at J2000, degrees. */
-    const val OBLIQUITY_J2000 = 23.4392911
+    /** Obliquity (the tilt of the Earth's axis) at J2000, degrees. */
+    private const val OBLIQUITY_J2000 = 23.4392911
 
     /** Ecliptic (J2000) to equatorial (J2000). */
     val ECLIPTIC_TO_EQUATORIAL: Mat3 = Mat3.rotX(OBLIQUITY_J2000 * DEG)
 
-    /** Mean obliquity of the ecliptic in degrees, [t] in Julian centuries of TT (Meeus 22.2). */
+    /** An ecliptic longitude and latitude of date (degrees) as a J2000 equatorial unit vector. */
+    fun eclipticOfDateToJ2000(lonDeg: Double, latDeg: Double, t: Double): Vec3 {
+        val ecliptic = Vec3.fromSpherical(lonDeg * DEG, latDeg * DEG)
+        val equatorialOfDate = Mat3.rotX(meanObliquity(t) * DEG) * ecliptic
+        return precession(t).transposed() * equatorialOfDate
+    }
+
+    /** Mean obliquity at [t], degrees (Meeus 22.2). It shrinks by 47" a century. */
     fun meanObliquity(t: Double): Double =
         23.0 + 26.0 / 60 + 21.448 / 3600 - (46.8150 * t + 0.00059 * t * t - 0.001813 * t * t * t) / 3600
 
-    /** Nutation in longitude and obliquity, in degrees. */
+    /** The nod of the Earth's axis: added to ecliptic longitudes ([dPsi]) and to the obliquity ([dEps]), degrees. */
     data class Nutation(val dPsi: Double, val dEps: Double)
 
     /** Nutation from its four largest terms (Meeus ch. 22): good to about half an arcsecond. */
     fun nutation(t: Double): Nutation {
-        val omega = (125.04452 - 1934.136261 * t) * DEG
-        val ls = (280.4665 + 36000.7698 * t) * DEG
-        val lm = (218.3165 + 481267.8813 * t) * DEG
-        val dPsi = -17.20 * sin(omega) - 1.32 * sin(2 * ls) - 0.23 * sin(2 * lm) + 0.21 * sin(2 * omega)
-        val dEps = 9.20 * cos(omega) + 0.57 * cos(2 * ls) + 0.10 * cos(2 * lm) - 0.09 * cos(2 * omega)
+        // The Moon's node, and the mean longitudes of the Sun and Moon.
+        val node = (125.04452 - 1934.136261 * t) * DEG
+        val sun = (280.4665 + 36000.7698 * t) * DEG
+        val moon = (218.3165 + 481267.8813 * t) * DEG
+        // Arcseconds.
+        val dPsi = -17.20 * sin(node) - 1.32 * sin(2 * sun) - 0.23 * sin(2 * moon) + 0.21 * sin(2 * node)
+        val dEps = 9.20 * cos(node) + 0.57 * cos(2 * sun) + 0.10 * cos(2 * moon) - 0.09 * cos(2 * node)
         return Nutation(dPsi / 3600, dEps / 3600)
     }
 
@@ -65,13 +81,14 @@ object Frames {
      * [latDeg] and local apparent sidereal time [lastDeg].
      */
     fun dateToHorizon(latDeg: Double, lastDeg: Double): Mat3 {
-        val p = latDeg * DEG; val l = lastDeg * DEG
-        val sp = sin(p); val cp = cos(p); val sl = sin(l); val cl = cos(l)
-        return Mat3(doubleArrayOf(
-            -sl, cl, 0.0,
-            -sp * cl, -sp * sl, cp,
-            cp * cl, cp * sl, sp,
-        ))
+        val lat = latDeg * DEG
+        val last = lastDeg * DEG
+        // Each row is one horizon direction, written in the equatorial frame.
+        return Mat3.rows(
+            Vec3(-sin(last), cos(last), 0.0),                                               // east
+            Vec3(-sin(lat) * cos(last), -sin(lat) * sin(last), cos(lat)),                   // north
+            Vec3(cos(lat) * cos(last), cos(lat) * sin(last), sin(lat)),                     // up
+        )
     }
 
     /** J2000 equatorial straight to the horizon frame at [jdUt] for [lat], [lon] (degrees). */
@@ -84,7 +101,7 @@ object Frames {
     fun altitude(h: Vec3): Double = h.lat() * RAD
 
     /** Azimuth (degrees from north through east) of a horizon-frame direction. */
-    fun azimuth(h: Vec3): Double = norm360(kotlin.math.atan2(h.x, h.y) * RAD)
+    fun azimuth(h: Vec3): Double = norm360(atan2(h.x, h.y) * RAD)
 
     /**
      * Atmospheric refraction in degrees for a true (airless) altitude in degrees, at sea level
@@ -92,23 +109,25 @@ object Frames {
      */
     fun refraction(trueAltDeg: Double): Double {
         if (trueAltDeg < -2.0) return 0.0
-        val h = trueAltDeg.coerceAtLeast(-1.9)
+        val h = trueAltDeg.coerceAtLeast(-1.9)   // the formula blows up a little further down
         return 1.02 / tan((h + 10.3 / (h + 5.11)) * DEG) / 60.0
     }
 
     /**
      * A horizon-frame direction as it appears through the atmosphere: lifted by [refraction],
-     * fading out just below the horizon. Exactly what the shaders do.
+     * fading out between 1 and 4 degrees below the horizon. `refractEnu` in ShaderParts.kt does
+     * exactly the same on the GPU: change both together, or taps and labels miss their stars.
      */
     fun refract(h: Vec3): Vec3 {
-        val alt = kotlin.math.asin(h.z.coerceIn(-1.0, 1.0)) * RAD
+        val alt = asin(h.z.coerceIn(-1.0, 1.0)) * RAD
         if (alt < -4) return h
         val t = ((alt + 4.0) / 3.0).coerceIn(0.0, 1.0)
-        val r = refraction(alt.coerceAtLeast(-1.0)) * t * t * (3 - 2 * t)
-        val na = kotlin.math.min(alt + r, 90.0) * DEG
-        val horiz = kotlin.math.sqrt(h.x * h.x + h.y * h.y)
-        val dx = if (horiz > 1e-9) h.x / horiz else 0.0
-        val dy = if (horiz > 1e-9) h.y / horiz else 1.0
-        return Vec3(dx * cos(na), dy * cos(na), sin(na))
+        val fade = t * t * (3 - 2 * t)
+        val lifted = min(alt + refraction(alt.coerceAtLeast(-1.0)) * fade, 90.0) * DEG
+        // Same compass direction, new altitude. (Straight up has no direction; north will do.)
+        val horizontal = hypot(h.x, h.y)
+        val east = if (horizontal > 1e-9) h.x / horizontal else 0.0
+        val north = if (horizontal > 1e-9) h.y / horizontal else 1.0
+        return Vec3(east * cos(lifted), north * cos(lifted), sin(lifted))
     }
 }

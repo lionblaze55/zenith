@@ -16,7 +16,6 @@ import io.github.lionblaze55.zenith.render.Program
 import io.github.lionblaze55.zenith.render.StarColour
 import kotlin.math.max
 
-
 internal class StarPass(private val paint: Painter, private val catalog: SkyCatalog) {
     private val program = Program(paint.gl, STAR_VS, STAR_FS)
     private val stars = Mesh(paint.gl, LAYOUT, starVertices())

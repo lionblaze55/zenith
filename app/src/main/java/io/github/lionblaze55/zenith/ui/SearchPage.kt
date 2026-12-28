@@ -51,8 +51,9 @@ import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Frames
 import io.github.lionblaze55.zenith.astro.Time
-import io.github.lionblaze55.zenith.objects.SkyObjects
-import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.objects.FactText
+import io.github.lionblaze55.zenith.objects.SearchHit
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.sky.SkyController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,7 +65,7 @@ fun SearchPage(sky: SkyController, onClose: () -> Unit, onPick: (SkyObject) -> U
     val query = typed.text.toString()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val results by produceState(emptyList<SkyObjects.Hit>(), query) {
+    val results by produceState(emptyList<SearchHit>(), query) {
         value = withContext(Dispatchers.Default) { if (query.isBlank()) suggestions(sky) else sky.objects.search(query) }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp).imePadding()) {
@@ -101,7 +102,7 @@ fun SearchPage(sky: SkyController, onClose: () -> Unit, onPick: (SkyObject) -> U
 }
 
 @Composable
-private fun ResultRow(sky: SkyController, hit: SkyObjects.Hit, onClick: () -> Unit) {
+private fun ResultRow(sky: SkyController, hit: SearchHit, onClick: () -> Unit) {
     val p = LocalPalette.current
     val h = remember(hit.obj) { sky.horizonOf(hit.obj) }
     Row(
@@ -128,7 +129,7 @@ private fun ResultRow(sky: SkyController, hit: SkyObjects.Hit, onClick: () -> Un
                 Modifier.clip(CircleShape).background(if (alt > 0) p.chip else p.page).border(1.dp, p.stroke, CircleShape)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                Text(if (alt > 0) "${Format.degrees(alt)} ${SkyObjects.compass(az)}" else "Below",
+                Text(if (alt > 0) "${Format.degrees(alt)} ${FactText.compass(az)}" else "Below",
                     style = MaterialTheme.typography.labelMedium,
                     color = if (alt > 0) p.good else p.textFaint)
             }
@@ -145,15 +146,15 @@ private fun moonElongation(sky: SkyController, moon: io.github.lionblaze55.zenit
 }
 
 /** What's worth looking at right now: the Moon and planets above the horizon, then bright stars and constellations. */
-private fun suggestions(sky: SkyController): List<SkyObjects.Hit> {
-    val out = ArrayList<SkyObjects.Hit>()
+private fun suggestions(sky: SkyController): List<SearchHit> {
+    val out = ArrayList<SearchHit>()
     val jd = Time.jdUt(sky.clock.now())
     val bodies = sky.lastFrame?.bodies ?: io.github.lionblaze55.zenith.astro.Ephemeris.all(jd, sky.observer())
     val world = Frames.worldMatrix(jd, sky.place.lat, sky.place.lon)
     fun up(d: io.github.lionblaze55.zenith.astro.Vec3) = (world * d).z > 0.02
     for (b in bodies.sortedBy { it.magnitude }) {
         if (b.body == Body.SUN || b.body == Body.PLUTO || !up(b.dir) || b.magnitude > 6.5) continue
-        out += SkyObjects.Hit(
+        out += SearchHit(
             SkyObject.Planet(b.body), b.body.label,
             if (b.body == Body.MOON) "Moon" else "Planet · mag ${"%.1f".format(b.magnitude)}", 0,
         )
@@ -162,14 +163,14 @@ private fun suggestions(sky: SkyController): List<SkyObjects.Hit> {
     for ((i, name) in sky.catalog.namedStars) {
         if (stars >= 8) break
         if (up(sky.catalog.stars.dir(i))) {
-            out += SkyObjects.Hit(SkyObject.Star(i), name, "Star · mag ${"%.1f".format(sky.catalog.stars.mag[i])}", 1); stars++
+            out += SearchHit(SkyObject.Star(i), name, "Star · mag ${"%.1f".format(sky.catalog.stars.mag[i])}", 1); stars++
         }
     }
     sky.catalog.constellations.filter { it.rank == 1 && up(it.label) }.sortedByDescending { (world * it.label).z }.take(8).forEach {
-        out += SkyObjects.Hit(SkyObject.ConstellationObj(it.abbr), it.name, "Constellation · ${it.english}", 2)
+        out += SearchHit(SkyObject.ConstellationObj(it.abbr), it.name, "Constellation · ${it.english}", 2)
     }
     sky.catalog.deepSky.withIndex().filter { it.value.isMessier && (it.value.mag ?: 99.0) < 5 && up(it.value.dir) }.take(5).forEach {
-        out += SkyObjects.Hit(SkyObject.DeepSkyObj(it.index), it.value.title, it.value.type.replaceFirstChar { c -> c.uppercase() }, 3)
+        out += SearchHit(SkyObject.DeepSkyObj(it.index), it.value.title, it.value.type.replaceFirstChar { c -> c.uppercase() }, 3)
     }
     return out
 }

@@ -12,7 +12,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/** Multiply degrees by this to get radians: `sin(30 * DEG)`. */
 const val DEG = PI / 180.0
+/** Multiply radians by this to get degrees. */
 const val RAD = 180.0 / PI
 const val TWO_PI = 2 * PI
 
@@ -22,13 +24,21 @@ data class Vec3(val x: Double, val y: Double, val z: Double) {
     operator fun minus(o: Vec3) = Vec3(x - o.x, y - o.y, z - o.z)
     operator fun times(s: Double) = Vec3(x * s, y * s, z * s)
     operator fun unaryMinus() = Vec3(-x, -y, -z)
+    /** For unit vectors, the cosine of the angle between them. */
     infix fun dot(o: Vec3) = x * o.x + y * o.y + z * o.z
+    /** A vector at right angles to both, by the right-hand rule. */
     infix fun cross(o: Vec3) = Vec3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x)
     fun length() = sqrt(x * x + y * y + z * z)
-    fun normalized(): Vec3 { val l = length(); return if (l == 0.0) this else Vec3(x / l, y / l, z / l) }
+    fun normalized(): Vec3 {
+        val l = length()
+        return if (l == 0.0) this else Vec3(x / l, y / l, z / l)
+    }
 
     /** Longitude-like angle in radians, 0..2π (right ascension, ecliptic longitude, ...). */
-    fun lon(): Double { val a = atan2(y, x); return if (a < 0) a + TWO_PI else a }
+    fun lon(): Double {
+        val a = atan2(y, x)
+        return if (a < 0) a + TWO_PI else a
+    }
 
     /** Latitude-like angle in radians, -π/2..π/2 (declination, altitude, ...). */
     fun lat(): Double = asin((z / length()).coerceIn(-1.0, 1.0))
@@ -47,7 +57,10 @@ data class Vec3(val x: Double, val y: Double, val z: Double) {
 /** Angle between two unit vectors, in radians. Accurate for tiny angles too. */
 fun angleBetween(a: Vec3, b: Vec3): Double = atan2((a cross b).length(), a dot b)
 
-/** A 3x3 matrix, row-major. Used for rotations between sky frames. */
+/**
+ * A 3x3 matrix, stored row by row in [m]. Used for rotations between sky frames: `matrix * v` turns
+ * a vector, and `b * a` is "first a, then b".
+ */
 class Mat3(val m: DoubleArray) {
     init { require(m.size == 9) }
 
@@ -76,15 +89,25 @@ class Mat3(val m: DoubleArray) {
         /** Matrix whose rows are [a], [b], [c]. */
         fun rows(a: Vec3, b: Vec3, c: Vec3) = Mat3(doubleArrayOf(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z))
 
-        /** Rotates vectors by [a] radians about the x axis (counter-clockwise looking down the axis). */
-        fun rotX(a: Double): Mat3 { val c = cos(a); val s = sin(a); return Mat3(doubleArrayOf(1.0, 0.0, 0.0, 0.0, c, -s, 0.0, s, c)) }
-        fun rotY(a: Double): Mat3 { val c = cos(a); val s = sin(a); return Mat3(doubleArrayOf(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c)) }
-        fun rotZ(a: Double): Mat3 { val c = cos(a); val s = sin(a); return Mat3(doubleArrayOf(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0)) }
+        // These turn vectors by [a] radians about an axis, counter-clockwise when the axis points at you.
+
+        /** Turns about x: y towards z. */
+        fun rotX(a: Double) = Mat3(doubleArrayOf(1.0, 0.0, 0.0, 0.0, cos(a), -sin(a), 0.0, sin(a), cos(a)))
+        /** Turns about y: z towards x. */
+        fun rotY(a: Double) = Mat3(doubleArrayOf(cos(a), 0.0, sin(a), 0.0, 1.0, 0.0, -sin(a), 0.0, cos(a)))
+        /** Turns about z: x towards y. */
+        fun rotZ(a: Double) = Mat3(doubleArrayOf(cos(a), -sin(a), 0.0, sin(a), cos(a), 0.0, 0.0, 0.0, 1.0))
     }
 }
 
 /** [x] wrapped into 0..360. */
-fun norm360(x: Double): Double { val r = x % 360.0; return if (r < 0) r + 360.0 else r }
+fun norm360(x: Double): Double {
+    val r = x % 360.0
+    return if (r < 0) r + 360.0 else r
+}
 
 /** [x] wrapped into -180..180. */
-fun norm180(x: Double): Double { val r = norm360(x); return if (r > 180) r - 360 else r }
+fun norm180(x: Double): Double {
+    val r = norm360(x)
+    return if (r > 180) r - 360 else r
+}

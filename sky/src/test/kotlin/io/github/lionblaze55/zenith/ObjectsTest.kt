@@ -1,17 +1,19 @@
 package io.github.lionblaze55.zenith
 
+import io.github.lionblaze55.zenith.astro.Body
+import io.github.lionblaze55.zenith.astro.DEG
+import io.github.lionblaze55.zenith.astro.Mat3
 import io.github.lionblaze55.zenith.astro.Observer
 import io.github.lionblaze55.zenith.data.SkyCatalog
-import io.github.lionblaze55.zenith.objects.Describer
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.objects.Tonight
-import io.github.lionblaze55.zenith.render.SkyObject
+import io.github.lionblaze55.zenith.render.Camera
+import java.io.File
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.time.LocalDate
-import java.time.ZoneId
 
 /** Search, descriptions and the Tonight report, against the real catalog. */
 class ObjectsTest {
@@ -31,13 +33,7 @@ class ObjectsTest {
         assertEquals("Andromeda Galaxy", objects.search("M31").first().title)
         assertEquals(SkyObject.ConstellationObj("UMa"), objects.search("great bear").first().obj)
         assertTrue(objects.search("alpha ori").any { it.title == "Betelgeuse" })
-        assertEquals(SkyObject.Planet(io.github.lionblaze55.zenith.astro.Body.SATURN), objects.search("saturn").first().obj)
-    }
-
-    @Test fun starKinds() {
-        assertEquals("Red supergiant", Describer.starKind("M2Ib"))
-        assertEquals("White main-sequence star", Describer.starKind("A0V"))
-        assertEquals("Orange giant", Describer.starKind("K2III"))
+        assertEquals(SkyObject.Planet(Body.SATURN), objects.search("saturn").first().obj)
     }
 
     @Test fun constellationOfAStar() {
@@ -46,7 +42,7 @@ class ObjectsTest {
     }
 
     @Test fun tonightReportHasTheBasics() {
-        val r = Tonight(objects).report(LocalDate.of(2026, 1, 15), ZoneId.of("America/New_York"), Observer(40.7, -74.0))
+        val r = Tonight(objects).report(LocalDate.of(2026, 1, 15), Observer(40.7, -74.0))
         assertTrue(r.twilight.sunset != null && r.twilight.astroDusk != null)
         assertEquals(7, r.planets.size)
         assertTrue("Jupiter is up on a January 2026 evening", r.planets.first { it.body.name == "JUPITER" }.visible != null)
@@ -56,8 +52,8 @@ class ObjectsTest {
 
     /** Pointing mode corrects its heading this way (magnetic declination and lining up by hand). */
     @Test fun turningTheWorldAddsToTheHeading() {
-        val view = io.github.lionblaze55.zenith.render.Camera.lookAt(100.0, 20.0)
-        val turned = view * io.github.lionblaze55.zenith.astro.Mat3.rotZ(10 * io.github.lionblaze55.zenith.astro.DEG)
-        org.junit.Assert.assertEquals(110.0, io.github.lionblaze55.zenith.render.Camera.azimuth(turned), 1e-6)
+        val view = Camera.lookAt(100.0, 20.0)
+        val turned = view * Mat3.rotZ(10 * DEG)
+        assertEquals(110.0, Camera.azimuth(turned), 1e-6)
     }
 }

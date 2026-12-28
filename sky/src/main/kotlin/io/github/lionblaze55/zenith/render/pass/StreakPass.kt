@@ -14,7 +14,6 @@ import io.github.lionblaze55.zenith.render.StarColour
 import kotlin.math.hypot
 import kotlin.math.min
 
-
 internal class StreakPass(private val paint: Painter, private val catalog: SkyCatalog) {
     private val program = Program(paint.gl, STREAK_VS, STREAK_FS)
     private val vertices = FloatList(6 * 6 * MOST)

@@ -63,10 +63,10 @@ import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.data.AppSettings
 import io.github.lionblaze55.zenith.data.SettingsStore
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.FrameOutput
 import io.github.lionblaze55.zenith.render.Projector
-import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.report.BugReport
 import io.github.lionblaze55.zenith.sky.CameraFov
 import io.github.lionblaze55.zenith.sky.Orientation

@@ -23,7 +23,6 @@ import io.github.lionblaze55.zenith.render.smoothstep
 import kotlin.math.max
 import kotlin.math.min
 
-
 internal class BodyPass(
     private val paint: Painter, textures: Textures, private val detail: DetailMaps,
     private val stars: StarPass, private val spheres: StarSpherePass,

@@ -27,18 +27,18 @@ import io.github.lionblaze55.zenith.data.SettingsStore
 import io.github.lionblaze55.zenith.data.SkyCatalog
 import io.github.lionblaze55.zenith.objects.Describer
 import io.github.lionblaze55.zenith.objects.ObjectInfo
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.render.Camera
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.FrameOutput
 import io.github.lionblaze55.zenith.render.Framing
-import io.github.lionblaze55.zenith.render.SkyObject
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 /** Facts about the view for the overlay, updated a few times a second. */
 data class Readout(

@@ -69,10 +69,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Time
+import io.github.lionblaze55.zenith.objects.FactText
 import io.github.lionblaze55.zenith.objects.ObjectInfo
-import io.github.lionblaze55.zenith.objects.SkyObjects
+import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.objects.StarPhysics
-import io.github.lionblaze55.zenith.render.SkyObject
 import io.github.lionblaze55.zenith.render.StarColour
 import io.github.lionblaze55.zenith.sky.SkyController
 import kotlin.math.PI
@@ -132,8 +132,8 @@ fun ObjectCard(sky: SkyController, onClose: () -> Unit) {
                 val az = (Math.toDegrees(kotlin.math.atan2(now.x, now.y)) + 360) % 360
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (alt >= 0) "Now ${Format.degrees(alt)} up in the ${SkyObjects.compass(az)}"
-                    else "Now below the horizon, ${Format.degrees(-alt)} down in the ${SkyObjects.compass(az)}",
+                    if (alt >= 0) "Now ${Format.degrees(alt)} up in the ${FactText.compass(az)}"
+                    else "Now below the horizon, ${Format.degrees(-alt)} down in the ${FactText.compass(az)}",
                     style = MaterialTheme.typography.bodyMedium, color = if (alt >= 0) p.good else p.textDim,
                 )
                 // While pointing, say which way to turn (the arrow on the sky shows it too).

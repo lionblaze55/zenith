@@ -4,16 +4,17 @@ import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Ephemeris
 import io.github.lionblaze55.zenith.astro.Events
 import io.github.lionblaze55.zenith.astro.Frames
+import io.github.lionblaze55.zenith.astro.Moon
 import io.github.lionblaze55.zenith.astro.MoonPhase
 import io.github.lionblaze55.zenith.astro.Observer
 import io.github.lionblaze55.zenith.astro.RAD
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.astro.Vec3
 import io.github.lionblaze55.zenith.astro.angleBetween
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.abs
 
 /**
  * Checks the astronomy against worked examples from Meeus and against PyEphem
@@ -29,7 +30,7 @@ class AstroTest {
     @Test fun moonMatchesMeeusExample47a() {
         // 1992 April 12, 0h TD.
         val t = Time.centuries(2448724.5)
-        val m = Ephemeris.moonEcliptic(t)
+        val m = Moon.ecliptic(t)
         assertEquals(133.162655, m.lon, 0.00002)
         assertEquals(-3.229126, m.lat, 0.00002)
         assertEquals(368409.7, m.distanceKm, 0.2)

@@ -20,7 +20,6 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-
 internal class LinePass(private val paint: Painter, private val catalog: SkyCatalog) {
     private val program = Program(paint.gl, LINE_VS, LINE_FS)
 

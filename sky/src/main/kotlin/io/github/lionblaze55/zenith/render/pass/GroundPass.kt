@@ -7,7 +7,6 @@ import io.github.lionblaze55.zenith.render.Frame
 import io.github.lionblaze55.zenith.render.Gl
 import io.github.lionblaze55.zenith.render.Program
 
-
 internal class GroundPass(private val paint: Painter) {
     private val program = Program(paint.gl, FULLSCREEN_VS, GROUND_FS)
 
