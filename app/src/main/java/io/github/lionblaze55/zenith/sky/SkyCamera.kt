@@ -4,6 +4,13 @@
  *
  * It knows nothing about stars or planets. Something to look at is a [Target]: a function that
  * says where it is right now, so moving things are met exactly and followed smoothly.
+ *
+ * Gestures and buttons only note down what should happen ([fling], [flyTo], [zoomTo], ...). The
+ * moving itself is done in [advance], which SkyController calls once per frame. Several moves can go
+ * on at once; whatever a finger does cancels the ones that would fight it. Motion.kt has the curves
+ * and times.
+ *
+ * Angles are in degrees unless a comment says otherwise.
  */
 package io.github.lionblaze55.zenith.sky
 
@@ -29,7 +36,6 @@ import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tan
 
@@ -55,7 +61,7 @@ class SkyCamera(
     var view: Mat3 = Camera.lookAt(azimuth, altitude)
         private set
 
-    /** The last frame's projection, for turning pixels into angles. */
+    /** The last frame's projection, for turning pixels into angles. Set by SkyController before [advance]. */
     var projector: Projector? = null
 
     /** True while the phone's sensors aim the view. Set with [setPointing]. */
@@ -77,10 +83,12 @@ class SkyCamera(
      * that the object card leaves visible. Set by the screen; the view glides to it.
      */
     var centreOffsetPx = 0f
+    /** Where the glide towards [centreOffsetPx] has got to. */
     private var offsetNow = 0.0
 
     // ---- What's moving ----
 
+    /** What [flight] is heading for or [following] keeps centred. */
     private var target: Target? = null
     private var flight: Flight? = null
     private var glide: Glide? = null
@@ -91,40 +99,58 @@ class SkyCamera(
     private val pinch = Pinch()
     private var blend: Blend? = null
 
+    /** True while anything moves by itself, so every frame has to be drawn. */
     val moving get() = pointing || following || flight != null || glide != null || zoom != null || blend != null ||
         flingAz != 0.0 || flingAlt != 0.0 || pinch.speed != 0.0
 
     /** A finger came down: stop drifting. */
-    fun hold() { flingAz = 0.0; flingAlt = 0.0; pinch.speed = 0.0 }
+    fun hold() {
+        flingAz = 0.0
+        flingAlt = 0.0
+        pinch.speed = 0.0
+    }
 
     /** Stops following or flying to anything. */
-    fun letGo() { following = false; flight = null }
+    fun letGo() {
+        following = false
+        flight = null
+    }
 
     /** Points the view somewhere at once. */
     fun lookAt(azDeg: Double, altDeg: Double, fovDeg: Double) {
-        hold(); letGo(); glide = null; zoom = null
-        azimuth = azDeg; altitude = altDeg; fov = clampFov(fovDeg)
+        hold()
+        letGo()
+        glide = null
+        zoom = null
+        azimuth = azDeg
+        altitude = altDeg
+        fov = clampFov(fovDeg)
         view = Camera.lookAt(azimuth, altitude)
     }
 
+    /** Hands the view to the phone's sensors, or takes it back. */
     fun setPointing(on: Boolean) {
         pointing = on
         blend = Blend(view)
         if (!on) return
-        hold(); letGo(); glide = null
+        hold()
+        letGo()
+        glide = null
         // Pointing from a wide view: come back to the natural zoom, so the sky lines up.
         if (fov > defaultFov * 1.2) zoomTo(defaultFov)
     }
 
     // ---- Fingers ----
 
-    /** How many degrees a pixel is, sideways and up. Near the zenith a sideways pixel turns further. */
     private fun degreesPerPx() = RAD / (projector?.pxPerRadian ?: 600.0)
+
+    /** How far to turn (azimuth) for a sideways move of [px] pixels: further the higher you look. */
     fun sidewaysDegrees(px: Float) = px * degreesPerPx() / max(cos(altitude * DEG), 0.25)
 
     /** The finger moved by (dx, dy) pixels: the sky follows it. */
     fun drag(dx: Float, dy: Float) {
-        letGo(); glide = null
+        letGo()
+        glide = null
         turn(-sidewaysDegrees(dx), dy * degreesPerPx())
     }
 
@@ -139,9 +165,6 @@ class SkyCamera(
         altitude = (altitude + dAlt).coerceIn(-89.9, 89.9)
     }
 
-    /** Zoom speed in ln(fov) per second while and after pinching, and the point it zooms about. */
-    private class Pinch { var speed = 0.0; var x = 0f; var y = 0f; var lastNanos = 0L }
-
     /** Pinching by [factor] (over 1 zooms in) with the fingers around ([x], [y]) pixels. */
     fun pinch(factor: Float, x: Float, y: Float) {
         zoom = null
@@ -151,7 +174,9 @@ class SkyCamera(
         val gap = (now - pinch.lastNanos) / 1e9
         if (gap in 0.004..0.1) pinch.speed = pinch.speed * 0.6 + 0.4 * (ln(factor.toDouble()) / gap)
         else if (gap > 0.1) pinch.speed = 0.0
-        pinch.lastNanos = now; pinch.x = x; pinch.y = y
+        pinch.lastNanos = now
+        pinch.x = x
+        pinch.y = y
         zoomAbout(factor.toDouble(), x, y)
     }
 
@@ -174,6 +199,8 @@ class SkyCamera(
     }
 
     /**
+     * What keeps the sky under your fingers while you pinch.
+     *
      * Aims so [direction] appears ([isAtX], [andY]) pixels right of and above the screen's centre at
      * the current zoom, with the horizon still level.
      */
@@ -202,23 +229,21 @@ class SkyCamera(
 
     // ---- Animated moves ----
 
-    private class Zoom(val from: Double, val to: Double) { var t = 0.0 }
-
-    /** Smoothly zooms to [degrees]. */
-    fun zoomTo(degrees: Double) { zoom = Zoom(fov, clampFov(degrees)) }
+    /** Smoothly zooms to a field of view of [degrees]. */
+    fun zoomTo(degrees: Double) {
+        zoom = Zoom(fov, clampFov(degrees))
+    }
 
     /** Glides back to the default zoom. If it was flying to or following something, it follows it. */
     fun resetZoom() {
         pinch.speed = 0.0
         glide = null
-        if (flight != null) { flight = null; following = true }
+        if (flight != null) {
+            flight = null
+            following = true
+        }
         zoomTo(defaultFov)
     }
-
-    /** A short turn towards a fixed point while zooming in on it. */
-    private class Glide(
-        val fromAz: Double, val fromAlt: Double, val toAz: Double, val toAlt: Double, val fromFov: Double, val toFov: Double,
-    ) { var t = 0.0 }
 
     /** Turns to a point on the sky and zooms in [factor] times. */
     fun zoomInOn(direction: Vec3, factor: Double) {
@@ -227,39 +252,26 @@ class SkyCamera(
         glide = Glide(azimuth, altitude, az, alt, fov, clampFov(fov / factor))
     }
 
-    /**
-     * A flight to a target: pull back (if it's far off) while turning to it, then dive in towards
-     * it, fast at first and braking at the end, overshooting a touch and settling. The stars
-     * stream past during the dive (see [warp]). The target is re-aimed every frame, so it lands
-     * exactly even if it moves or time is running fast.
-     */
-    private class Flight(
-        val fromAz: Double, val fromAlt: Double, val fromFov: Double, val cruiseFov: Double, val toFov: Double,
-        val turnTime: Double, val diveTime: Double, val onArrival: () -> Unit,
-    ) {
-        var t = 0.0
-        private val divesIn = toFov < cruiseFov
-        val settleTime = if (divesIn) 0.4 else 0.0
-        /** Where the dive aims: a little past the target zoom, for the settle. */
-        val diveFov = if (divesIn) toFov * 0.9 else toFov
-    }
-
-    /** Flies to [to], zooming to [toFov], and follows it from then on. */
+    /** Flies to [to] (see [Flight]), zooming to [toFov], and follows it from then on. */
     fun flyTo(to: Target, toFov: Double, onArrival: () -> Unit = {}) {
         val direction = to() ?: return
         // (If it's being followed already, it still is: a pinch part way keeps it centred.)
-        hold(); glide = null; zoom = null
+        hold()
+        glide = null
+        zoom = null
         target = to
-        val distance = angleBetween(
-            Camera.forward(view), withOffset(direction).let { (az, alt) -> Camera.forward(Camera.lookAt(az, alt)) },
-        ) * RAD
-        // Far off screen: pull back while turning, so you see where you're going.
+
+        val (az, alt) = withOffset(direction)
+        val distance = angleBetween(Camera.forward(view), Camera.forward(Camera.lookAt(az, alt))) * RAD
+        // Far off screen: pull back while turning, so you see where you're going, and take longer over it.
         val offScreen = distance > fov * 0.45
-        val cruise = if (offScreen) max(fov, min(100.0, distance * 1.2 + 25.0)) else fov
-        val turn = if (offScreen) 0.4 + 0.5 * (distance / 180.0) + (if (cruise > fov * 1.5) 0.15 else 0.0) else 0.2
-        val depth = ln(cruise / toFov)
-        val dive = if (depth > 0) (0.35 + 0.14 * depth).coerceIn(0.35, 1.5) else 0.45
-        flight = Flight(azimuth, altitude, fov, cruise, clampFov(toFov), turn, dive, onArrival)
+        val cruiseFov = if (offScreen) max(fov, min(100.0, distance * 1.2 + 25.0)) else fov
+        val pullsBack = cruiseFov > fov * 1.5
+        val turnTime = if (offScreen) 0.4 + 0.5 * (distance / 180.0) + (if (pullsBack) 0.15 else 0.0) else 0.2
+        // The further in it zooms, the longer the dive, up to a second and a half.
+        val depth = ln(cruiseFov / toFov)
+        val diveTime = if (depth > 0) (0.35 + 0.14 * depth).coerceIn(0.35, 1.5) else 0.45
+        flight = Flight(azimuth, altitude, fov, cruiseFov, clampFov(toFov), turnTime, diveTime, onArrival)
     }
 
     /**
@@ -278,53 +290,70 @@ class SkyCamera(
     fun advance(dt: Double, sensor: Mat3?) {
         warp = 0.0
         if (!pointing) advancePinch(dt)
-        zoom?.let {
-            it.t = min(it.t + dt / 0.5, 1.0)
-            fov = lerpLog(it.from, it.to, ease(it.t))
-            if (it.t >= 1.0) zoom = null
-        }
+        zoom?.let { advanceZoom(it, dt) }
         if (pointing) {
-            if (sensor != null) { view = sensor; azimuth = Camera.azimuth(sensor); altitude = Camera.altitude(sensor) }
+            if (sensor != null) {
+                view = sensor
+                azimuth = Camera.azimuth(sensor)
+                altitude = Camera.altitude(sensor)
+            }
         } else {
             offsetNow += (centreOffsetPx - offsetNow) * (1 - exp(-dt * 8))
             glide?.let { advanceGlide(it, dt) }
             flight?.let { advanceFlight(it, dt) }
-            if (following && flight == null) {
-                val direction = target?.invoke()
-                if (direction == null) following = false
-                else withOffset(direction).let { (az, alt) -> azimuth = az; altitude = alt }
-            }
+            if (following && flight == null) follow()
             advanceFling(dt)
             view = Camera.lookAt(azimuth, altitude)
         }
         blend?.let {
-            it.t = min(it.t + dt / 0.45, 1.0)
+            it.t = min(it.t + dt / Blend.SECONDS, 1.0)
             view = it.towards(view)
             if (it.t >= 1.0) blend = null
         }
-        zoomedAway = abs(ln(fov / defaultFov)) > 0.12
+        zoomedAway = abs(ln(fov / defaultFov)) > 0.12   // by about an eighth
     }
 
+    private fun follow() {
+        val direction = target?.invoke()
+        if (direction == null) {
+            following = false
+            return
+        }
+        val (az, alt) = withOffset(direction)
+        azimuth = az
+        altitude = alt
+    }
+
+    private fun advanceZoom(z: Zoom, dt: Double) {
+        z.t = min(z.t + dt / Zoom.SECONDS, 1.0)
+        fov = lerpLog(z.from, z.to, ease(z.t))
+        if (z.t >= 1.0) zoom = null
+    }
+
+    /** The zoom coasting on after a pinch. */
     private fun advancePinch(dt: Double) {
         if (pinch.speed == 0.0) return
         zoomAbout(exp(pinch.speed * dt), pinch.x, pinch.y)
-        pinch.speed *= exp(-dt * 5.5)
+        pinch.speed *= exp(-dt * PINCH_FRICTION)
         if (fov <= MIN_FOV || fov >= MAX_FOV || abs(pinch.speed) < 0.05) pinch.speed = 0.0
     }
 
     private fun advanceFling(dt: Double) {
         if (flingAz == 0.0 && flingAlt == 0.0) return
         turn(flingAz * dt, flingAlt * dt)
-        val decay = exp(-dt * 3.2)
-        flingAz *= decay; flingAlt *= decay
-        if (abs(flingAz) < 0.05 && abs(flingAlt) < 0.05) { flingAz = 0.0; flingAlt = 0.0 }
+        flingAz *= exp(-dt * FLING_FRICTION)
+        flingAlt *= exp(-dt * FLING_FRICTION)
+        if (abs(flingAz) < 0.05 && abs(flingAlt) < 0.05) {
+            flingAz = 0.0
+            flingAlt = 0.0
+        }
     }
 
     private fun advanceGlide(g: Glide, dt: Double) {
-        g.t = min(g.t + dt / 0.5, 1.0)
+        g.t = min(g.t + dt / Glide.SECONDS, 1.0)
         val e = ease(g.t)
         fov = lerpLog(g.fromFov, g.toFov, e)
-        turnFrom(g.fromAz, g.fromAlt, g.toAz, g.toAlt, e)
+        turnBetween(g.fromAz, g.fromAlt, g.toAz, g.toAlt, e)
         if (g.t >= 1.0) glide = null
     }
 
@@ -336,60 +365,46 @@ class SkyCamera(
         fov = clampFov(when {
             sinceTurn < 0 -> lerpLog(f.fromFov, f.cruiseFov, ease(f.t / f.turnTime))
             sinceDive < 0 -> {
-                val u = sinceTurn / f.diveTime
-                val depth = ln(f.cruiseFov / f.diveFov)
+                val progress = sinceTurn / f.diveTime
                 // Stars stream past in proportion to how fast we're diving in.
-                if (depth > 0) warp = (diveSpeed(u) * depth / f.diveTime / 10.0).coerceIn(0.0, 1.0)
-                lerpLog(f.cruiseFov, f.diveFov, dive(u))
+                val depth = ln(f.cruiseFov / f.diveFov)
+                if (depth > 0) warp = (diveSpeed(progress) * depth / f.diveTime / 10.0).coerceIn(0.0, 1.0)
+                lerpLog(f.cruiseFov, f.diveFov, dive(progress))
             }
-            else -> lerpLog(f.diveFov, f.toFov, 1 - (1 - (sinceDive / max(f.settleTime, 1e-6)).coerceAtMost(1.0)).pow(3))
+            sinceDive < f.settleTime -> lerpLog(f.diveFov, f.toFov, easeOut(sinceDive / f.settleTime))
+            else -> f.toFov
         })
         val direction = target?.invoke()
-        if (direction == null) { flight = null; return }
+        if (direction == null) {
+            flight = null
+            return
+        }
         // Turned just after the dive starts, so the dive is straight at the target.
         val (az, alt) = withOffset(direction)
-        turnFrom(f.fromAz, f.fromAlt, az, alt, ease((f.t / (f.turnTime + f.diveTime * 0.2)).coerceAtMost(1.0)))
+        val turned = (f.t / (f.turnTime + f.diveTime * 0.2)).coerceAtMost(1.0)
+        turnBetween(f.fromAz, f.fromAlt, az, alt, ease(turned))
         if (sinceDive >= f.settleTime) {
             flight = null
-            fov = f.toFov
             following = true
             f.onArrival()
         }
     }
 
-    private fun turnFrom(fromAz: Double, fromAlt: Double, toAz: Double, toAlt: Double, e: Double) {
-        azimuth = (fromAz + norm180(toAz - fromAz) * e + 360) % 360
-        altitude = fromAlt + (toAlt - fromAlt) * e
-    }
-
-    /** A short blend away from the view [from], so switching to or from pointing doesn't jump. */
-    private class Blend(val from: Mat3) {
-        var t = 0.0
-        fun towards(to: Mat3): Mat3 {
-            val e = ease(t)
-            val f = (Camera.forward(from) * (1 - e) + Camera.forward(to) * e).normalized()
-            val r = (f cross (Camera.up(from) * (1 - e) + Camera.up(to) * e)).normalized()
-            return Mat3.rows(r, r cross f, -f)
-        }
+    /** Aims [t] (0..1) of the way from one direction to another, the short way round. */
+    private fun turnBetween(fromAz: Double, fromAlt: Double, toAz: Double, toAlt: Double, t: Double) {
+        azimuth = (fromAz + norm180(toAz - fromAz) * t + 360) % 360
+        altitude = fromAlt + (toAlt - fromAlt) * t
     }
 
     companion object {
         /** Deep enough for Jupiter, Saturn or Mars to fill several screens and show the large maps' detail. */
         const val MIN_FOV = 0.002
+        /** The whole sky and then some, like a fisheye lens. */
         const val MAX_FOV = 150.0
         private fun clampFov(x: Double) = x.coerceIn(MIN_FOV, MAX_FOV)
 
-        /** Zooming feels even when it's even in ratio, not in degrees. */
-        private fun lerpLog(from: Double, to: Double, e: Double) = exp(ln(from) + (ln(to) - ln(from)) * e)
-
-        /** Slow, fast, slow. */
-        private fun ease(t: Double) = if (t < 0.5) 4 * t * t * t else 1 - (-2 * t + 2).pow(3) / 2
-
-        // The dive: speeds up (cubic) for the first 40%, then brakes (cubic) into the target. The
-        // two halves meet at the same speed, so there's no jolt; top speed is 3x the average.
-        private const val PEAK = 0.4
-        private fun dive(u: Double) =
-            if (u < PEAK) PEAK * (u / PEAK).pow(3) else PEAK + (1 - PEAK) * (1 - (1 - (u - PEAK) / (1 - PEAK)).pow(3))
-        private fun diveSpeed(u: Double) = if (u < PEAK) 3 * (u / PEAK).pow(2) else 3 * (1 - (u - PEAK) / (1 - PEAK)).pow(2)
+        // How quickly momentum fades: at 3.2, a third of a second takes about two thirds of it.
+        private const val FLING_FRICTION = 3.2
+        private const val PINCH_FRICTION = 5.5
     }
 }

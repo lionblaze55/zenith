@@ -12,7 +12,10 @@ import kotlin.math.abs
 class SkyClock {
     /** The real time. Screenshot tests replace it with a fixed moment. */
     var source: () -> Long = { System.currentTimeMillis() }
-        set(value) { field = value; goLive() }
+        set(value) {
+            field = value
+            goLive()
+        }
 
     /** At [real] the sky showed [sky], and it has run at [rate] since. */
     private class Anchor(val real: Long, val sky: Long, val rate: Double)
@@ -29,8 +32,21 @@ class SkyClock {
     /** True when the sky shows the present moment. */
     val isLive get() = rate == 1.0 && abs(anchor.sky - anchor.real) < 60_000
 
-    fun jumpTo(epochMs: Long) { anchor = Anchor(realNow(), epochMs, rate) }
+    /** Moves the sky to a moment. It keeps running at the same rate from there. */
+    fun jumpTo(epochMs: Long) {
+        anchor = Anchor(realNow(), epochMs, rate)
+    }
+
+    /** Moves the sky forwards, or back if negative. */
     fun shift(deltaMs: Long) = jumpTo(now() + deltaMs)
-    fun runAt(rate: Double) { anchor = Anchor(realNow(), now(), rate) }
-    fun goLive() { anchor = realNow().let { Anchor(it, it, 1.0) } }
+
+    /** Changes how fast time runs, from the moment shown. */
+    fun runAt(rate: Double) {
+        anchor = Anchor(realNow(), now(), rate)
+    }
+
+    /** Back to the present, at normal speed. */
+    fun goLive() {
+        anchor = realNow().let { Anchor(it, it, 1.0) }
+    }
 }

@@ -34,19 +34,30 @@ class Orientation(context: Context) : SensorEventListener {
     @Volatile var accuracy = 3
         private set
 
-    @Volatile private var target: DoubleArray? = null     // quaternion w, x, y, z (device -> world)
+    // Orientations are quaternions: four numbers w, x, y, z that stand for a turn, here from the
+    // phone's own axes to east, north and up. They can be blended smoothly, which angles can't.
+    /** The latest reading. Written by the sensor callback. */
+    @Volatile private var target: DoubleArray? = null
+    /** What the view shows, a little behind [target]. */
     private var smooth: DoubleArray? = null
+
+    /** Degrees from true north to magnetic north at this place. */
     private var declination = 0.0
 
     /** Degrees added to the heading by hand, to line the sky up when the compass is off. */
     var headingOffset = 0.0
 
+    /** Starts reading the sensors. Call [stop] when the view doesn't need them, or they keep using battery. */
     fun start() {
         rotation?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         // Only for its accuracy: the rotation sensor doesn't reliably say when the compass is off.
         compass?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
-    fun stop() { sm.unregisterListener(this); smooth = null }
+
+    fun stop() {
+        sm.unregisterListener(this)
+        smooth = null
+    }
 
     /** Sets the place, so azimuths are measured from true north. */
     fun setLocation(lat: Double, lon: Double) {
@@ -69,20 +80,23 @@ class Orientation(context: Context) : SensorEventListener {
      * Call once per frame; it moves the smoothed orientation towards the latest reading.
      */
     fun view(): Mat3? {
-        val t = target ?: return null
-        val s = smooth
-        smooth = if (s == null) t.copyOf() else {
+        val latest = target ?: return null
+        val before = smooth
+        val now = if (before == null) latest.copyOf() else {
             // Turn faster the further we are behind: steady when still, responsive when moving.
-            val angle = angleBetween(s, t)
-            val k = (0.06 + angle / (8 * DEG)).coerceIn(0.06, 0.6)
-            slerp(s, t, k)
+            val behind = angleBetween(before, latest)
+            slerp(before, latest, (0.06 + behind / (8 * DEG)).coerceIn(0.06, 0.6))
         }
-        val r = matrix(smooth!!)     // device -> magnetic east/north/up
+        smooth = now
+        val deviceToWorld = matrix(now)     // world here is magnetic east, north and up
         // Camera axes are the device axes (x right, y up, z out of the screen), so horizon ->
         // camera is the transpose, after turning magnetic north to true north.
-        return r.transposed() * Mat3.rotZ((declination + headingOffset) * DEG)
+        return deviceToWorld.transposed() * Mat3.rotZ((declination + headingOffset) * DEG)
     }
 
+    // ---- Quaternions ----
+
+    /** The rotation matrix of a quaternion. */
     private fun matrix(q: DoubleArray): Mat3 {
         val (w, x, y, z) = q.toList()
         return Mat3(doubleArrayOf(
@@ -92,22 +106,25 @@ class Orientation(context: Context) : SensorEventListener {
         ))
     }
 
+    /** The cosine of half the angle between two orientations. */
     private fun dot(a: DoubleArray, b: DoubleArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
 
+    /** Radians. */
     private fun angleBetween(a: DoubleArray, b: DoubleArray) = 2 * acos(abs(dot(a, b)).coerceAtMost(1.0))
 
-    private fun slerp(a: DoubleArray, b0: DoubleArray, t: Double): DoubleArray {
-        var b = b0
-        var d = dot(a, b)
-        if (d < 0) { b = DoubleArray(4) { -b0[it] }; d = -d }
-        if (d > 0.9995) {
-            val r = DoubleArray(4) { a[it] + (b[it] - a[it]) * t }
-            val n = sqrt(dot(r, r))
-            return DoubleArray(4) { r[it] / n }
+    /** The orientation [t] (0..1) of the way from [from] to [to], turning about a single axis ("slerp"). */
+    private fun slerp(from: DoubleArray, to: DoubleArray, t: Double): DoubleArray {
+        // q and -q are the same orientation; use the one that gives the short way round.
+        val flip = if (dot(from, to) < 0) -1 else 1
+        val halfAngle = acos((dot(from, to) * flip).coerceAtMost(1.0))
+        if (halfAngle < 0.03) {
+            // Nearly there: a straight line is as good, and doesn't divide by almost nothing.
+            val between = DoubleArray(4) { from[it] + (to[it] * flip - from[it]) * t }
+            val length = sqrt(dot(between, between))
+            return DoubleArray(4) { between[it] / length }
         }
-        val th = acos(d)
-        val s0 = sin((1 - t) * th) / sin(th)
-        val s1 = sin(t * th) / sin(th)
-        return DoubleArray(4) { a[it] * s0 + b[it] * s1 }
+        val fromShare = sin((1 - t) * halfAngle) / sin(halfAngle)
+        val toShare = sin(t * halfAngle) / sin(halfAngle) * flip
+        return DoubleArray(4) { from[it] * fromShare + to[it] * toShare }
     }
 }
