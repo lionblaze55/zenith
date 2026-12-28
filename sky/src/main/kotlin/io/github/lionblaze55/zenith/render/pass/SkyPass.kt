@@ -1,5 +1,9 @@
 /*
- * The sky itself: its colour (night, moonlight, twilight, day) and the Milky Way.
+ * The sky itself: its colour (night, moonlight, twilight, day) and the Milky Way. Covers the whole
+ * screen, so it's drawn first and everything else goes on top.
+ *
+ * All of it is worked out per pixel in the shader below. atmosphere() has the colours of the sky at
+ * night, in twilight and by day; milkyWay() has the photograph.
  */
 package io.github.lionblaze55.zenith.render.pass
 
@@ -18,14 +22,17 @@ internal class SkyPass(private val paint: Painter, textures: Textures) {
         program.begin(f)
         program.projectScreen(f)
         program.set("uWorld", f.world)
-        program.set("uSun", f.sunHorizon); program.set("uSunAlt", f.skySunAlt.toFloat())
-        program.set("uMoon", f.moonHorizon); program.set("uMoonGlow", f.moonGlow.toFloat())
+        program.set("uSun", f.sunHorizon)
+        program.set("uSunAlt", f.skySunAlt.toFloat())
+        program.set("uMoon", f.moonHorizon)
+        program.set("uMoonGlow", f.moonGlow.toFloat())
         program.set("uPollution", f.pollution)
         program.set("uMilkyWay", if (f.layers.milkyWay) f.look.milkyWay * f.keep.toFloat() else 0f)
         program.set("uExposure", ((0.85 + 0.35 * smoothstep(40.0, 120.0, f.fov)) * (0.04 + 0.96 * f.keep)).toFloat())
         program.set("uGround", if (f.layers.ground) f.look.groundOpacity else 0f)
         program.set("uDegPerPx", (f.fov / f.short).toFloat())
-        paint.bind(0, milkyWay); program.setInt("uMwTex", 0)
+        paint.bind(0, milkyWay)
+        program.setInt("uMwTex", 0)
         paint.fullscreen.draw(Gl.TRIANGLES)
     }
 }
@@ -45,7 +52,8 @@ uniform sampler2D uMwTex;
 uniform float uGround;      // how solid the ground that will be drawn over this is, 0..1
 uniform float uDegPerPx;    // degrees per screen pixel at the centre
 
-// Small value noise for the Milky Way's fine detail.
+// Small value noise for the Milky Way's fine detail: mwHash gives a random number 0..1 for a point,
+// always the same one, and mwNoise blends the ones at the corners of a grid into smooth lumps.
 float mwHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float mwNoise(vec3 p) {
     vec3 i = floor(p), f = fract(p);
@@ -93,7 +101,10 @@ vec3 milkyWay(vec2 uv, vec3 j) {
     return mw;
 }
 
+// Colour of the air in direction h (horizon frame). Night, then moonlight and town light on top,
+// then twilight and day as the Sun comes up.
 vec3 atmosphere(vec3 h) {
+    // Height above the horizon: 0 at it, 1 overhead. 1 - a to some power is then "low down".
     // Clamped, because rounding can take these just past 0 or 1 and pow() of a negative is undefined.
     float a = clamp(h.z, 0.0, 1.0);
     float day = smoothstep(-6.0, 6.0, uSunAlt);
@@ -108,14 +119,14 @@ vec3 atmosphere(vec3 h) {
     if (uMoonGlow > 0.0) {
         float aroundMoon = max(dot(h, uMoon), 0.0);
         col += uMoonGlow * (vec3(0.012, 0.024, 0.055) * (0.7 + 0.3 * pow(1.0 - a, 2.0))
-        + vec3(0.06, 0.07, 0.09) * pow(aroundMoon, 40.0) + vec3(0.02, 0.025, 0.04) * pow(aroundMoon, 6.0));
+            + vec3(0.06, 0.07, 0.09) * pow(aroundMoon, 40.0) + vec3(0.02, 0.025, 0.04) * pow(aroundMoon, 6.0));
     }
     if (uSunAlt < -18.0) return col;   // real night: no twilight or daylight to work out
 
     // Twilight: orange and pink low on the Sun's side, blue overhead, fading as the Sun sinks.
-    vec2 hs = normalize(uSun.xy + vec2(1e-5, 0.0));
-    vec2 hh = h.xy / max(length(h.xy), 1e-5);
-    float toward = clamp(0.5 + 0.5 * dot(hh, hs), 0.0, 1.0);
+    vec2 sunWay = normalize(uSun.xy + vec2(1e-5, 0.0));   // compass directions
+    vec2 thisWay = h.xy / max(length(h.xy), 1e-5);
+    float toward = clamp(0.5 + 0.5 * dot(thisWay, sunWay), 0.0, 1.0);   // 1 on the Sun's side, 0 opposite
     float low = pow(1.0 - a, 4.0);
     float deep = smoothstep(-18.0, -6.0, uSunAlt);        // how far into twilight we still are
     vec3 glowCol = mix(vec3(0.95, 0.38, 0.14), vec3(1.0, 0.62, 0.30), smoothstep(-6.0, 0.0, uSunAlt));

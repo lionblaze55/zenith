@@ -23,9 +23,15 @@ internal class Textures(private val gl: Gl, private val platform: SkyPlatform) {
         done(runCatching(job).onFailure { platform.note(what, it) }.getOrNull())
     }
 
-    /** Decodes and uploads a picture from the assets. [repeatS]: it wraps around sideways, like a globe's map. */
+    /**
+     * Decodes and uploads a picture from the assets, and returns its texture number.
+     *
+     * @param repeatS it wraps around sideways, like a globe's map
+     * @param mipmaps also keep half size, quarter size and so on, so it stays smooth when drawn small
+     */
     fun load(path: String, repeatS: Boolean, mipmaps: Boolean): Int = upload(platform.decodeImage(path), repeatS, mipmaps)
 
+    /** Uploads a decoded picture. */
     fun upload(img: DecodedImage, repeatS: Boolean, mipmaps: Boolean): Int =
         upload(Gl.RGBA8, Gl.RGBA, img.width, img.height, img.rgba, repeatS, mipmaps)
 
@@ -34,16 +40,16 @@ internal class Textures(private val gl: Gl, private val platform: SkyPlatform) {
         upload(Gl.R8, Gl.RED, width, height, byteBuffer(bytes), repeatS = false, mipmaps)
 
     private fun upload(internalFormat: Int, format: Int, width: Int, height: Int, data: Buffer, repeatS: Boolean, mipmaps: Boolean): Int {
-        val t = gl.genTexture()
-        gl.bindTexture(Gl.TEXTURE_2D, t)
-        gl.pixelStorei(Gl.UNPACK_ALIGNMENT, 1)
+        val texture = gl.genTexture()
+        gl.bindTexture(Gl.TEXTURE_2D, texture)
+        gl.pixelStorei(Gl.UNPACK_ALIGNMENT, 1)   // rows of any length; the default wants multiples of 4
         gl.texImage2D(Gl.TEXTURE_2D, 0, internalFormat, width, height, format, Gl.UNSIGNED_BYTE, data)
         gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, if (mipmaps) Gl.LINEAR_MIPMAP_LINEAR else Gl.LINEAR)
         gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR)
         gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, if (repeatS) Gl.REPEAT else Gl.CLAMP_TO_EDGE)
         gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE)
         if (mipmaps) gl.generateMipmap(Gl.TEXTURE_2D)
-        return t
+        return texture
     }
 }
 
@@ -71,7 +77,7 @@ internal class DetailMaps(private val gl: Gl, private val platform: SkyPlatform,
 
     /** The large map of [body], if it's loaded. [wanted]: it's shown big enough to need it. */
     fun get(body: Body, wanted: Boolean): Map? {
-        if (body !in BODIES || textures.maxSize < 4096) return null
+        if (body !in BODIES || textures.maxSize < 4096) return null   // the maps are 4096 wide
         if (wanted) {
             loaded[body]?.lastWanted = System.nanoTime()
             if (body !in loaded && body !in failed && loading.add(body)) {
@@ -92,11 +98,15 @@ internal class DetailMaps(private val gl: Gl, private val platform: SkyPlatform,
             else loaded[body] = Map(textures.upload(img, repeatS = true, mipmaps = true))
         }
         loaded.entries.removeAll { (_, map) ->
-            val stale = System.nanoTime() - map.lastWanted > 20_000_000_000L
+            val stale = System.nanoTime() - map.lastWanted > KEEP_NANOS
             if (stale) gl.deleteTexture(map.texture)
             stale
         }
     }
 
-    private companion object { val BODIES = setOf(Body.MOON, Body.JUPITER, Body.SATURN, Body.NEPTUNE) }
+    private companion object {
+        /** The ones with a file in textures/hd/. */
+        val BODIES = setOf(Body.MOON, Body.JUPITER, Body.SATURN, Body.NEPTUNE)
+        const val KEEP_NANOS = 20_000_000_000L
+    }
 }

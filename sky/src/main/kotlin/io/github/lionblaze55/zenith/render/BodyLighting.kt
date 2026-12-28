@@ -4,10 +4,11 @@
  */
 package io.github.lionblaze55.zenith.render
 
-object BodyLighting {
+internal object BodyLighting {
     /** Earthshine strength for the Moon, from how full the Earth looks from there (0..1). */
     fun earthshine(earthLit: Double): Float = (0.34 * earthLit).toFloat()
 
+    /** The shader's half. l: cosine of the angle between the surface and the Sun; 1 is straight overhead. */
     const val GLSL = """
 // Sunlight on a surface whose normal makes cos = l with the Sun. The Moon's dusty ground stays
 // bright almost to the terminator; planets fall off more gently.

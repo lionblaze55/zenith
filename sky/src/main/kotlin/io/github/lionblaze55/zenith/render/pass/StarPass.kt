@@ -2,6 +2,8 @@
  * Stars and point-like planets: a sharp core and a soft halo, sized and dimmed by magnitude, added
  * on top of each other like light. All 99,000 stars sit in one buffer, brightest first, so drawing
  * "everything brighter than X" is a single call for the first N.
+ *
+ * How big and bright a star of a given magnitude looks is decided in STAR_VS, its shape in STAR_FS.
  */
 package io.github.lionblaze55.zenith.render.pass
 
@@ -13,18 +15,21 @@ import io.github.lionblaze55.zenith.render.Frame
 import io.github.lionblaze55.zenith.render.Gl
 import io.github.lionblaze55.zenith.render.Mesh
 import io.github.lionblaze55.zenith.render.Program
+import io.github.lionblaze55.zenith.render.Rgba
 import io.github.lionblaze55.zenith.render.StarColour
 import kotlin.math.max
 
 internal class StarPass(private val paint: Painter, private val catalog: SkyCatalog) {
     private val program = Program(paint.gl, STAR_VS, STAR_FS)
     private val stars = Mesh(paint.gl, LAYOUT, starVertices())
-    private val planets = Mesh(paint.gl, LAYOUT, null, 7 * Body.entries.size, dynamic = true)
-    private val vertices = FloatList(7 * Body.entries.size)
+    private val planets = Mesh(paint.gl, LAYOUT, null, FLOATS * Body.entries.size, dynamic = true)
+    private val vertices = FloatList(FLOATS * Body.entries.size)
+    /** The largest point the GPU can draw, pixels. (Some don't say; 64 is common.) */
     private val maxPoint = paint.gl.maxPointSize().takeIf { it >= 1f } ?: 64f
 
     fun draw(f: Frame) {
         begin(f, f.starLimit)
+        // Zoomed in on a star, the others dim to an eighth.
         program.set("uBright", f.look.starBrightness * (0.12f + 0.88f * f.keep.toFloat()))
         stars.draw(Gl.POINTS, 0, catalog.stars.countBrighterThan((f.starLimit + 0.2).toFloat()))
     }
@@ -34,16 +39,18 @@ internal class StarPass(private val paint: Painter, private val catalog: SkyCata
         if (points.isEmpty()) return
         vertices.clear()
         for (b in points) {
-            val c = PLANET_COLOURS.getValue(b.body)
-            vertices.add(b.dir.x.toFloat(), b.dir.y.toFloat(), b.dir.z.toFloat(), b.magnitude.toFloat(), c[0], c[1], c[2])
+            val colour = PLANET_COLOURS.getValue(b.body)
+            vertices.add(b.dir.x.toFloat(), b.dir.y.toFloat(), b.dir.z.toFloat(), b.magnitude.toFloat())
+            vertices.add(colour.r, colour.g, colour.b)
         }
         planets.update(vertices)
-        begin(f, max(f.starLimit, 1.5))
+        begin(f, max(f.starLimit, 1.5))   // planets still show when hardly any stars do
         program.set("uBright", f.look.starBrightness)
         program.set("uExtinction", 0f)
         planets.draw(Gl.POINTS)
     }
 
+    /** [limit]: the faintest magnitude drawn. */
     private fun begin(f: Frame, limit: Double) {
         val air = f.layers.atmosphere
         paint.blend(Blend.ADD)
@@ -59,12 +66,13 @@ internal class StarPass(private val paint: Painter, private val catalog: SkyCata
     }
 
     private fun starVertices(): FloatArray {
-        val s = catalog.stars
-        val v = FloatArray(s.count * 7)
-        for (i in 0 until s.count) {
-            System.arraycopy(s.xyz, i * 3, v, i * 7, 3)
-            v[i * 7 + 3] = s.mag[i]
-            StarColour.ofBv(s.bv[i]).copyInto(v, i * 7 + 4)
+        val stars = catalog.stars
+        val v = FloatArray(stars.count * FLOATS)
+        for (i in 0 until stars.count) {
+            val at = i * FLOATS
+            stars.xyz.copyInto(v, at, i * 3, i * 3 + 3)
+            v[at + 3] = stars.mag[i]
+            StarColour.ofBv(stars.bv[i]).copyInto(v, at + 4)
         }
         return v
     }
@@ -72,16 +80,17 @@ internal class StarPass(private val paint: Painter, private val catalog: SkyCata
     private companion object {
         /** Direction, magnitude, colour. */
         val LAYOUT = intArrayOf(3, 1, 3)
+        val FLOATS = LAYOUT.sum()
 
-        val PLANET_COLOURS: Map<Body, FloatArray> = mapOf(
-            Body.MERCURY to floatArrayOf(0.95f, 0.9f, 0.85f),
-            Body.VENUS to floatArrayOf(1f, 0.97f, 0.88f),
-            Body.MARS to floatArrayOf(1f, 0.62f, 0.42f),
-            Body.JUPITER to floatArrayOf(1f, 0.93f, 0.80f),
-            Body.SATURN to floatArrayOf(1f, 0.88f, 0.66f),
-            Body.URANUS to floatArrayOf(0.75f, 0.95f, 1f),
-            Body.NEPTUNE to floatArrayOf(0.6f, 0.72f, 1f),
-            Body.PLUTO to floatArrayOf(0.9f, 0.85f, 0.8f),
+        val PLANET_COLOURS: Map<Body, Rgba> = mapOf(
+            Body.MERCURY to Rgba(0.95f, 0.9f, 0.85f),
+            Body.VENUS to Rgba(1f, 0.97f, 0.88f),
+            Body.MARS to Rgba(1f, 0.62f, 0.42f),
+            Body.JUPITER to Rgba(1f, 0.93f, 0.80f),
+            Body.SATURN to Rgba(1f, 0.88f, 0.66f),
+            Body.URANUS to Rgba(0.75f, 0.95f, 1f),
+            Body.NEPTUNE to Rgba(0.6f, 0.72f, 1f),
+            Body.PLUTO to Rgba(0.9f, 0.85f, 0.8f),
         )
     }
 }
@@ -94,23 +103,24 @@ uniform float uLimit;       // faintest magnitude shown
 uniform float uDensity;     // screen density (1 = 160 dpi)
 uniform float uBright;      // user brightness, around 1
 uniform float uExtinction;  // dim towards the horizon (0/1)
-uniform float uTwinkle;
-uniform float uTime;
+uniform float uTwinkle;     // 0/1
+uniform float uTime;        // seconds
 uniform float uMaxPoint;    // the GPU's largest point sprite, pixels
-uniform float uSpikes;
+uniform float uSpikes;      // 0/1
 out vec3 vColor;
-out float vCore;
-out float vHaloR;
-out float vHalo;
-out float vRadius;
-out float vSpike;
+out float vCore;            // radius of the sharp middle, pixels
+out float vHaloR;           // radius of the halo, pixels
+out float vHalo;            // strength of the halo
+out float vRadius;          // half the point's size, pixels
+out float vSpike;           // strength of the spikes
 void main() {
     vec3 h = refractEnu(uWorld * aPos);
     gl_Position = projectCam(uView * h);
-    float m = aMag;
-    float s = max(h.z, 0.0);
-    float airmass = 1.0 / (s + 0.025 * exp(-11.0 * s));
-    m += uExtinction * 0.2 * (min(airmass, 38.0) - 1.0);
+    // Near the horizon we look through more air (38 times more than overhead), which dims stars.
+    float up = max(h.z, 0.0);
+    float airmass = 1.0 / (up + 0.025 * exp(-11.0 * up));
+    float m = aMag + uExtinction * 0.2 * (min(airmass, 38.0) - 1.0);
+    // How many magnitudes above the faintest: everything below goes by this.
     float d = uLimit - m;
     if (d <= 0.0 || gl_Position.z > 1.0) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -118,10 +128,12 @@ void main() {
         return;
     }
     if (uTwinkle > 0.0) {
+        // Each star to its own rhythm, and more so near the horizon.
         float seed = float(gl_VertexID) * 12.9898;
-        float tw = sin(uTime * (5.0 + fract(seed) * 6.0) + seed) * sin(uTime * 2.3 + seed * 1.7);
-        d += uTwinkle * tw * 0.35 * (1.0 - s) ;
+        float wobble = sin(uTime * (5.0 + fract(seed) * 6.0) + seed) * sin(uTime * 2.3 + seed * 1.7);
+        d += uTwinkle * wobble * 0.35 * (1.0 - up);
     }
+    // Light, compared with the faintest star shown. Magnitudes are logarithmic: 5 more is 100 times less.
     float lum = pow(10.0, 0.4 * min(d, 10.0)) * uBright;
     // Core radius grows slowly with brightness; faint stars stay pin-sharp.
     float core = clamp(0.5 * pow(lum, 0.205), 0.45, 3.6) * uDensity;
@@ -138,7 +150,10 @@ void main() {
     vRadius = max(halo > 0.001 ? haloR * 2.2 : core * 2.2, spikeLen) + 1.0;
     // Some GPUs cap sprite size; shrink the halo to fit rather than have it cut off square.
     float cap = uMaxPoint * 0.5;
-    if (vRadius > cap) { float k = cap / vRadius; vHaloR *= k; vRadius = cap; }
+    if (vRadius > cap) {
+        vHaloR *= cap / vRadius;
+        vRadius = cap;
+    }
     gl_PointSize = vRadius * 2.0;
 }
 """
@@ -152,7 +167,7 @@ in float vRadius;
 in float vSpike;
 out vec4 fragColor;
 void main() {
-    vec2 p = (gl_PointCoord - 0.5) * 2.0 * vRadius;
+    vec2 p = (gl_PointCoord - 0.5) * 2.0 * vRadius;   // pixels from the star
     float r = length(p);
     // Point spread: a sharp core, a soft inner glow and a faint wide halo.
     float core = exp(-(r * r) / (vCore * vCore) * 1.4);
@@ -163,9 +178,11 @@ void main() {
         // Diffraction spikes: thin, tapering, at 45 degrees like a reflector's vanes.
         vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;
         float w = max(vCore * 0.22, 0.6);
-        spikes = (exp(-abs(q.x) / w) * exp(-abs(q.y) / (vHaloR * 1.1)) + exp(-abs(q.y) / w) * exp(-abs(q.x) / (vHaloR * 1.1))) * vSpike;
+        float reach = vHaloR * 1.1;
+        spikes = (exp(-abs(q.x) / w) * exp(-abs(q.y) / reach) + exp(-abs(q.y) / w) * exp(-abs(q.x) / reach)) * vSpike;
     }
-    vec3 c = vColor * (core + glow + halo + spikes) + vec3(core * core * 0.35) * length(vColor);   // white-hot centre
+    vec3 whiteHot = vec3(core * core * 0.35) * length(vColor);
+    vec3 c = vColor * (core + glow + halo + spikes) + whiteHot;
     fragColor = vec4(applyMode(c), 1.0);
 }
 """

@@ -9,10 +9,16 @@
  *
  * The stereographic projection is what planetarium software uses for wide views: shapes stay
  * true (constellations don't stretch at the edges) and it handles fields of view up to ~180°.
- * Projector.kt does the same sums on the CPU; change one and you must change the other.
+ * Projector.kt does the same sums on the CPU, and explains them; change one and you must change the
+ * other.
+ *
+ * Names in the shaders: u... is a uniform (set from Kotlin, the same for the whole draw call), a...
+ * an attribute (one per vertex, from the Mesh) and v... a value the vertex shader hands on to the
+ * fragment shader. Only plain ASCII in shader comments; some phones' compilers choke on the rest.
  */
 package io.github.lionblaze55.zenith.render.pass
 
+/** Every shader starts with this. (The version has to be the very first line.) */
 internal const val GLSL_HEADER = """#version 300 es
 precision highp float;
 """
@@ -27,6 +33,7 @@ uniform vec2 uViewport;   // pixels
 uniform float uRefraction;
 
 // Lifts a horizon-frame direction by atmospheric refraction (Saemundsson), about 0.5 deg at the horizon.
+// The same as Frames.refract.
 vec3 refractEnu(vec3 h) {
     if (uRefraction < 0.5) return h;
     float alt = degrees(asin(clamp(h.z, -1.0, 1.0)));
@@ -38,16 +45,19 @@ vec3 refractEnu(vec3 h) {
     return vec3(d * cos(na), sin(na));
 }
 
+// J2000 direction to camera space: x right, y up, -z ahead.
 vec3 toCamera(vec3 j2000) { return uView * refractEnu(uWorld * j2000); }
 
-// Clip position for a camera-space unit vector. Directions far behind are pushed out of view.
+// Clip position (what gl_Position wants: -1..1 across the screen) for a camera-space unit vector.
+// Directions far behind get z = 2, which is out of view; check for z > 1 to skip them.
 vec4 projectCam(vec3 c) {
-    float f = -c.z;
-    if (f < -0.55) return vec4(0.0, 0.0, 2.0, 1.0);
-    vec2 p = c.xy * (2.0 / (1.0 + f));
+    float ahead = -c.z;
+    if (ahead < -0.55) return vec4(0.0, 0.0, 2.0, 1.0);
+    vec2 p = c.xy * (2.0 / (1.0 + ahead));
     return vec4(p * uScale * uAspect, 0.0, 1.0);
 }
 
+// Between clip positions and pixels (y up), for things with a size in pixels.
 vec2 clipToPixels(vec4 clip) { return (clip.xy * 0.5 + 0.5) * uViewport; }
 vec4 pixelsToClip(vec2 px) { return vec4(px / uViewport * 2.0 - 1.0, 0.0, 1.0); }
 """
@@ -67,6 +77,7 @@ internal const val GLSL_SCREEN_TO_SKY = """
 uniform mat3 uView;
 uniform float uScale;
 uniform vec2 uAspect;
+// ndc: position on the screen, -1..1 both ways. The inverse of projectCam.
 vec3 cameraDir(vec2 ndc) {
     vec2 p = ndc / (uScale * uAspect);
     float r = length(p);

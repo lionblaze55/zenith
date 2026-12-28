@@ -4,7 +4,8 @@
  *
  * Each part of the sky is a "pass": a class in pass/ that owns its shader, its buffers and its
  * colours. [SkyRenderer.draw] is the list of them, back to front. To change how something looks,
- * open its pass; to add something, write a pass and put it in the list.
+ * open its pass; to add something, write a pass and put it in the list (docs/How-to-change-things.md
+ * has a worked example).
  *
  * Everything static is uploaded once in [SkyRenderer.init]; per frame only a few settings, the
  * planets and the labels change, which keeps it smooth on modest phones.
@@ -69,9 +70,15 @@ class SkyRenderer(
     }
 
     /** Builds everything. Call on the GL thread once a context exists (and again after it's lost). */
-    fun init() { passes = Passes() }
+    fun init() {
+        passes = Passes()
+    }
 
-    fun resize(w: Int, h: Int) { width = max(w, 1); height = max(h, 1) }
+    /** The size of the screen in pixels. Call whenever it changes. */
+    fun resize(w: Int, h: Int) {
+        width = max(w, 1)
+        height = max(h, 1)
+    }
 
     /** True while something is still loading or settling, so the next frame will look different. */
     val loadingDetail: Boolean get() = passes?.run { art.loading || detail.busy || labels.waiting } ?: false
@@ -80,6 +87,7 @@ class SkyRenderer(
     internal val namesShown: Set<String> get() = passes?.labels?.shown.orEmpty()
     internal val namesWaiting: Boolean get() = passes?.labels?.waiting == true
 
+    /** Draws one frame. Call on the GL thread. */
     fun draw(input: FrameInput) {
         val p = passes ?: return
         p.art.update()
@@ -102,27 +110,29 @@ class SkyRenderer(
         p.markers.drawSelection(f)
         p.labels.draw(f)
 
-        lastFrame = FrameOutput(f.proj, bodies, f.starLimit, f.sunAlt, input.epochMs)
+        lastFrame = FrameOutput(f.proj, bodies, f.starLimit)
     }
 
     // ---- Where things are ----
 
+    /** J2000 -> horizon, for this frame. */
     private var world = Mat3.IDENTITY
     private var bodies: List<BodyState> = emptyList()
+    /** The time and place [bodies] was worked out for. */
     private var bodiesAt = 0L
-    private var observer: Observer? = null
+    private var bodiesFrom: Observer? = null
 
     private fun updatePositions(input: FrameInput) {
-        val moved = input.observer != observer
         world = Frames.worldMatrix(Time.jdUt(input.epochMs), input.observer.lat, input.observer.lon)
         // The sky turns every frame, but the Sun, Moon and planets barely move against the stars
         // (the Moon, the fastest, half an arcsecond a second). Working them out is the slow part,
         // so only do it when the Moon could have moved a fifth of a pixel, or once a second.
-        val moonPixelMs = input.fovDeg * 3600 / width.coerceAtMost(height) / 0.5 * 0.2 * 1000
-        if (moved || bodies.isEmpty() || abs(input.epochMs - bodiesAt) > min(1000.0, moonPixelMs)) {
+        val arcsecPerPixel = input.fovDeg * 3600 / min(width, height)
+        val goodForMs = min(0.2 * arcsecPerPixel / 0.5 * 1000, 1000.0)
+        if (bodies.isEmpty() || input.observer != bodiesFrom || abs(input.epochMs - bodiesAt) > goodForMs) {
             bodies = Ephemeris.all(Time.jdUt(input.epochMs), input.observer)
             bodiesAt = input.epochMs
-            observer = input.observer
+            bodiesFrom = input.observer
         }
     }
 }

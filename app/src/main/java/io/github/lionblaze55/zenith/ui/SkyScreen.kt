@@ -56,7 +56,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.lionblaze55.zenith.ZenithApp
-import io.github.lionblaze55.zenith.astro.Body
 import io.github.lionblaze55.zenith.astro.Ephemeris
 import io.github.lionblaze55.zenith.astro.Frames
 import io.github.lionblaze55.zenith.astro.Time
@@ -248,10 +247,8 @@ private fun PauseWithApp(onPause: () -> Unit, onResume: () -> Unit) {
 private fun stillFrame(input: FrameInput, size: IntSize, refraction: Boolean): FrameOutput {
     val jd = Time.jdUt(input.epochMs)
     val world = Frames.worldMatrix(jd, input.observer.lat, input.observer.lon)
-    val bodies = Ephemeris.all(jd, input.observer)
-    val sun = world * bodies.first { it.body == Body.SUN }.dir
-    return FrameOutput(Projector(world, input.view, input.fovDeg, size.width, size.height, refraction), bodies, 7.0,
-        sun.lat() * 57.29578, input.epochMs)
+    val projector = Projector(world, input.view, input.fovDeg, size.width, size.height, refraction)
+    return FrameOutput(projector, Ephemeris.all(jd, input.observer), limitMag = 7.0)
 }
 
 /** A full-screen page that fades and rises in over the sky. */

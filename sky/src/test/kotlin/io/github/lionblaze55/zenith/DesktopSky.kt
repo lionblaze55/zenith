@@ -139,8 +139,6 @@ class DesktopGl : Gl {
     override fun uniform1i(location: Int, x: Int) = glUniform1i(location, x)
     override fun uniformMatrix3fv(location: Int, value: FloatArray) = glUniformMatrix3fv(location, false, value)
     override fun viewport(x: Int, y: Int, width: Int, height: Int) = glViewport(x, y, width, height)
-    override fun clearColor(r: Float, g: Float, b: Float, a: Float) = glClearColor(r, g, b, a)
-    override fun clear(mask: Int) = glClear(mask)
     override fun enable(cap: Int) = glEnable(cap)
     override fun disable(cap: Int) = glDisable(cap)
     override fun blendFunc(src: Int, dst: Int) = glBlendFunc(src, dst)

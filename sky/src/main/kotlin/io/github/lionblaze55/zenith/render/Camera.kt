@@ -20,11 +20,12 @@ import kotlin.math.sin
 object Camera {
     /** Looking towards azimuth [azDeg] (from north through east) and altitude [altDeg], horizon level. */
     fun lookAt(azDeg: Double, altDeg: Double): Mat3 {
-        val a = azDeg * DEG; val h = altDeg.coerceIn(-89.99, 89.99) * DEG
-        val f = Vec3(sin(a) * cos(h), cos(a) * cos(h), sin(h))
-        val r = Vec3(cos(a), -sin(a), 0.0)
-        val u = r cross f
-        return Mat3.rows(r, u, -f)
+        val az = azDeg * DEG
+        val alt = altDeg.coerceIn(-89.99, 89.99) * DEG   // straight up, "right" would have no meaning
+        val forward = Vec3(sin(az) * cos(alt), cos(az) * cos(alt), sin(alt))
+        val right = Vec3(cos(az), -sin(az), 0.0)
+        val up = right cross forward
+        return Mat3.rows(right, up, -forward)
     }
 
     /** The horizon-frame direction at the centre of the screen. */
@@ -34,10 +35,10 @@ object Camera {
     fun up(view: Mat3): Vec3 = view.row(1)
 
     /** Azimuth (degrees) the camera faces. */
-    fun azimuth(view: Mat3): Double { val f = forward(view); return norm360(atan2(f.x, f.y) * RAD) }
+    fun azimuth(view: Mat3): Double = azAlt(forward(view)).first
 
     /** Altitude (degrees) the camera faces. */
-    fun altitude(view: Mat3): Double = asin(forward(view).z.coerceIn(-1.0, 1.0)) * RAD
+    fun altitude(view: Mat3): Double = azAlt(forward(view)).second
 
     /** Azimuth and altitude (degrees) of a horizon-frame direction. */
     fun azAlt(h: Vec3): Pair<Double, Double> = norm360(atan2(h.x, h.y) * RAD) to asin(h.z.coerceIn(-1.0, 1.0)) * RAD

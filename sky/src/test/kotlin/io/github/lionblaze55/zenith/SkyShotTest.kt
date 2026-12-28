@@ -1,7 +1,9 @@
 package io.github.lionblaze55.zenith
 
 import io.github.lionblaze55.zenith.astro.Body
+import io.github.lionblaze55.zenith.astro.DEG
 import io.github.lionblaze55.zenith.astro.Ephemeris
+import io.github.lionblaze55.zenith.astro.Events
 import io.github.lionblaze55.zenith.astro.Frames
 import io.github.lionblaze55.zenith.astro.Observer
 import io.github.lionblaze55.zenith.astro.Time
@@ -13,9 +15,11 @@ import io.github.lionblaze55.zenith.render.Framing
 import io.github.lionblaze55.zenith.render.Layers
 import io.github.lionblaze55.zenith.render.Look
 import io.github.lionblaze55.zenith.render.SkyRenderer
+import java.awt.Color
 import java.io.File
 import java.time.Instant
 import javax.imageio.ImageIO
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -84,6 +88,41 @@ class SkyShotTest {
         val day = Instant.parse("2026-06-10T17:00:00Z").toEpochMilli()
         shot("day", FrameInput(Camera.lookAt(200.0, 20.0), 90.0, day, newYork, Layers(), Look()))
         shot("night-mode", FrameInput(Camera.lookAt(165.0, 38.0), 85.0, orion, newYork, Layers(), Look(nightMode = true)))
+    }
+
+    /**
+     * Saturn's north pole was tipped towards us in 2017 and its south pole in 2003. Either way the
+     * pole nearer us is clear of the rings, because their near side passes on the other side of the
+     * middle. (This was once the wrong way round, and easy to miss.)
+     */
+    @Test fun theNearSideOfSaturnsRingsIsInFront() {
+        val size = 400
+        val ctx = DesktopContext(size, size)
+        val platform = DesktopPlatform()
+        val r = SkyRenderer(DesktopGl(), platform, SkyCatalog.load { platform.open(it) }, 1f)
+        r.init()
+        r.resize(size, size)
+        for ((date, clearPole) in listOf("2017-06-15T00:00:00Z" to 1.0, "2003-12-31T00:00:00Z" to -1.0)) {
+            // At its highest, so north is up.
+            val jd = Events.riseSet(Body.SATURN, Time.jdUt(Instant.parse(date).toEpochMilli()), newYork).transit!!
+            val saturn = Ephemeris.of(Body.SATURN, jd, newYork)
+            val (az, alt) = Camera.azAlt(Frames.worldMatrix(jd, newYork.lat, newYork.lon) * saturn.dir)
+            val plain = Layers(ground = false, atmosphere = false, refraction = false)
+            val input = FrameInput(Camera.lookAt(az, alt), 0.014, Time.epochMs(jd), newYork, plain, Look())
+            repeat(3) { r.draw(input) }
+            val picture = ctx.read()
+            val projector = r.lastFrame!!.projector
+
+            /** Brightness 0..255 in the picture, a share of the way from Saturn's centre to one of its poles as we see it. */
+            fun brightness(towardsNorth: Double): Int {
+                val radius = saturn.radiusDeg * DEG
+                val at = projector.screen((saturn.dir + saturn.body.pole * (radius * towardsNorth)).normalized())!!
+                return Color(picture.getRGB(at.x.toInt(), at.y.toInt())).green
+            }
+            val near = brightness(0.8 * clearPole)
+            val far = brightness(-0.8 * clearPole)
+            assertTrue("$date: the clear pole ($near) is brighter than where the rings cross ($far)", near > far * 1.3)
+        }
     }
 
     /**

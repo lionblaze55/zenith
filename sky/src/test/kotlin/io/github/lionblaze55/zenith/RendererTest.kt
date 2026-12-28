@@ -59,8 +59,8 @@ class RendererTest {
         }
     }
 
-    /** A pass that forgets to set its blending inherits it from whatever happened to be drawn before. */
-    @Test fun `each shader always blends the same way`() {
+    /** Frames that between them use every pass and every kind of object. */
+    private fun variedDraws(): List<RecordingGl.Draw> {
         val everything = Layers(boundaries = true, equatorialGrid = true, horizonGrid = true, ecliptic = true)
         val all = ArrayList<RecordingGl.Draw>()
         for (altitude in listOf(-60.0, 0.0, 30.0, 85.0)) for (azimuth in 0..315 step 45) {
@@ -75,11 +75,23 @@ class RendererTest {
         val star = SkyObject.Star(catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" })
         val (az, alt) = placeOf(catalog.stars.dir(star.index))
         for (fov in listOf(20.0, 1.0, 0.03)) all += draws(az, alt, fov, selection = star, warp = 0.5f)
+        return all
+    }
 
-        for ((shader, uses) in all.groupBy { it.fragmentShader }) {
+    /** A pass that forgets to set its blending inherits it from whatever happened to be drawn before. */
+    @Test fun `each shader always blends the same way`() {
+        for ((shader, uses) in variedDraws().groupBy { it.fragmentShader }) {
             val ways = uses.map { if (it.blend) it.blendSrc to it.blendDst else null }.toSet()
             assertEquals("ways of blending used with this shader:\n$shader\n", 1, ways.size)
         }
+    }
+
+    /** OpenGL says nothing about a value for a uniform that isn't there, or a uniform that never gets one. */
+    @Test fun `every uniform is spelled the same in the shader and in Kotlin`() {
+        variedDraws()
+        // Program.begin sends every shader the size of the screen, whether it needs it or not.
+        assertEquals("sent to a uniform the shader doesn't have", emptySet<String>(), gl.unknownUniforms - "uViewport")
+        assertEquals("never set from Kotlin", emptyList<String>(), gl.unsetUniforms)
     }
 
     @Test fun `a picture that can't be read doesn't stop the sky or keep it redrawing`() {

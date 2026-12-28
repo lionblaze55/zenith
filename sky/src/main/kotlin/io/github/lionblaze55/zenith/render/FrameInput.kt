@@ -13,21 +13,31 @@ import kotlinx.serialization.Serializable
 /** Which parts of the sky are drawn. Saved with the settings (see Settings.kt). */
 @Serializable
 data class Layers(
+    /** The stick figures. */
     val constellationLines: Boolean = true,
+    /** The drawings. */
     val constellationArt: Boolean = true,
     val constellationNames: Boolean = true,
+    /** The official borders between constellations. */
     val boundaries: Boolean = false,
     val starNames: Boolean = true,
+    /** Planets (the Sun and Moon are always drawn). */
     val planets: Boolean = true,
+    /** Markers and names of galaxies, clusters and nebulae. */
     val deepSky: Boolean = true,
     val milkyWay: Boolean = true,
+    /** Right ascension and declination. */
     val equatorialGrid: Boolean = false,
+    /** Altitude and azimuth. */
     val horizonGrid: Boolean = false,
+    /** The Sun's yearly path. */
     val ecliptic: Boolean = false,
     val ground: Boolean = true,
     /** Compass points (N, NE, E, ...) along the horizon. */
     val compass: Boolean = true,
+    /** Daylight, twilight, moonlight and dimming near the horizon. Off: always a dark night. */
     val atmosphere: Boolean = true,
+    /** Lifts things near the horizon by up to half a degree, as real air does. */
     val refraction: Boolean = true,
 )
 
@@ -47,20 +57,24 @@ data class Look(
     val twinkle: Boolean = false,
     /** Faint four-pointed spikes on the brightest stars, like in telescope photos. */
     val spikes: Boolean = true,
+    /** Night vision: everything red. */
     val nightMode: Boolean = false,
     /** Label size multiplier. */
     val labelScale: Float = 1f,
 )
 
+/** One frame to draw. */
 data class FrameInput(
     /** Horizon (east, north, up) -> camera. */
     val view: Mat3,
+    /** Field of view across the shorter side of the screen, degrees. */
     val fovDeg: Double,
     /** The sky's time (may be in the past or future when time travelling). */
     val epochMs: Long,
     val observer: Observer,
     val layers: Layers,
     val look: Look,
+    /** Gets a ring and a highlighted name. */
     val selection: SkyObject? = null,
     /** Seconds since start, for animations (selection ring, twinkling). */
     val animSeconds: Double = 0.0,

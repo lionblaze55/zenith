@@ -2,6 +2,9 @@
  * Names on the sky. Each frame, labels are placed in order of importance (the selection, the Sun,
  * Moon and planets, compass points, constellations, stars, deep sky) and one that would overlap an
  * earlier one is left out. The text itself comes from LabelAtlas.
+ *
+ * [LabelPass.draw] has the order. Colours are at the bottom of the class, sizes in [LabelPass.Styles],
+ * and which names show at which zoom is decided in each kind's own function.
  */
 package io.github.lionblaze55.zenith.render.pass
 
@@ -35,18 +38,22 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+/** [scale]: the Label size setting to start with. */
 internal class LabelPass(
     private val paint: Painter, textures: Textures, private val catalog: SkyCatalog,
     platform: SkyPlatform, private var scale: Float,
 ) {
     private val program = Program(paint.gl, LABEL_VS, LABEL_FS)
-    private val mesh = Mesh(paint.gl, intArrayOf(2, 2, 4), null, 48 * 256, dynamic = true)
-    private val vertices = FloatList(48 * 256)
+    /** Position (pixels, y up), place in the atlas, colour. */
+    private val mesh = Mesh(paint.gl, intArrayOf(2, 2, 4), null, FLOATS_PER_LABEL * 256, dynamic = true)
+    private val vertices = FloatList(FLOATS_PER_LABEL * 256)
     private var styles = Styles(paint.density * scale)
+    /** Sharper screens need bigger letters, and so a bigger texture. */
     private val atlas = LabelAtlas(paint.gl, textures, platform, 2048, if (paint.density > 2.5f) min(4096, textures.maxSize) else 2048)
 
     /** Deep-sky objects that have a label at all. */
     private val namedDeepSky = catalog.deepSky.filter { it.isMessier || it.name.isNotEmpty() }
+    /** The well-known ones first. */
     private val byRank = catalog.constellations.sortedBy { it.rank }
 
     /** The kinds of label, for a screen of [px] pixels per dp (times the Label size setting). */
@@ -69,14 +76,6 @@ internal class LabelPass(
         atlas.clear()
     }
 
-    // ---- Placing ----
-
-    private enum class Align { LEFT, CENTRE, ABOVE }
-    private class Box(val x0: Double, val y0: Double, val x1: Double, val y1: Double) {
-        fun overlaps(o: Box) = x0 < o.x1 && o.x0 < x1 && y0 < o.y1 && o.y0 < y1
-    }
-    private val placed = ArrayList<Box>()
-
     /** The names in the last frame, for tests. */
     val shown = HashSet<String>()
 
@@ -96,66 +95,101 @@ internal class LabelPass(
         mesh.update(vertices)
         paint.blend(Blend.OVER)
         program.begin(f)
-        program.setInt("uTex", 0); paint.bind(0, atlas.texture)
+        paint.bind(0, atlas.texture)
+        program.setInt("uTex", 0)
         mesh.draw(Gl.TRIANGLES)
     }
 
+    // ---- Placing ----
+
+    /** What a label's anchor point is: the middle of its left edge, its middle, or the middle of its bottom edge. */
+    private enum class Align { LEFT, CENTRE, ABOVE }
+
+    /** The space a label takes up, pixels. */
+    private class Box(val x0: Double, val y0: Double, val x1: Double, val y1: Double) {
+        fun overlaps(o: Box) = x0 < o.x1 && o.x0 < x1 && y0 < o.y1 && o.y0 < y1
+    }
+
+    /** Labels placed so far in this frame. */
+    private val placed = ArrayList<Box>()
+
     /**
-     * Places a label if it doesn't collide with one already placed. (x, y) is the anchor in
-     * pixels, y down. [force] puts it there regardless. False if something was in the way.
+     * Places a label if it doesn't collide with one already placed. (x, y) is its anchor point in
+     * pixels, y down. [force] puts it there regardless. False if something was in the way (but true
+     * if there was nothing to draw: no point in trying another spot then).
      */
     private fun place(f: Frame, label: Label, x: Double, y: Double, align: Align, colour: Rgba, force: Boolean = false): Boolean {
         val alpha = if (force) colour.a else colour.a * f.keep.toFloat()
         if (alpha < 0.02f) return true
-        val r = atlas[label] ?: return true
-        val left = if (align == Align.LEFT) x else x - r.w / 2.0
-        val top = if (align == Align.ABOVE) y - r.h else y - r.h / 2.0
-        if (left > f.width || top > f.height || left + r.w < 0 || top + r.h < 0) return true
-        val box = Box(left - 3, top - 1, left + r.w + 3, top + r.h + 1)
+        val text = atlas[label] ?: return true
+        val left = if (align == Align.LEFT) x else x - text.w / 2.0
+        val top = if (align == Align.ABOVE) y - text.h else y - text.h / 2.0
+        if (left > f.width || top > f.height || left + text.w < 0 || top + text.h < 0) return true
+        val box = Box(left - 3, top - 1, left + text.w + 3, top + text.h + 1)
         if (!force && placed.any { it.overlaps(box) }) return false
         placed += box
         shown += label.text
         // Whole pixels, or the text blurs.
-        val x0 = left.roundToInt().toFloat(); val y0 = (f.height - top).roundToInt().toFloat()
-        val x1 = x0 + r.w; val y1 = y0 - r.h
-        fun corner(px: Float, py: Float, u: Float, v: Float) = vertices.add(px, py, u, v, colour.r, colour.g, colour.b, alpha)
-        corner(x0, y0, r.u0, r.v0); corner(x1, y0, r.u1, r.v0); corner(x1, y1, r.u1, r.v1)
-        corner(x0, y0, r.u0, r.v0); corner(x1, y1, r.u1, r.v1); corner(x0, y1, r.u0, r.v1)
+        addText(text, left.roundToInt().toFloat(), (f.height - top).roundToInt().toFloat(), colour.withAlpha(alpha))
         return true
+    }
+
+    /** Two triangles showing one label's part of the atlas, with its top left at (left, top) pixels, y up. */
+    private fun addText(text: AtlasRect, left: Float, top: Float, colour: Rgba) {
+        val right = left + text.w
+        val bottom = top - text.h
+        fun corner(x: Float, y: Float, u: Float, v: Float) = vertices.add(x, y, u, v, colour.r, colour.g, colour.b, colour.a)
+        corner(left, top, text.u0, text.v0)
+        corner(right, top, text.u1, text.v0)
+        corner(right, bottom, text.u1, text.v1)
+
+        corner(left, top, text.u0, text.v0)
+        corner(right, bottom, text.u1, text.v1)
+        corner(left, bottom, text.u0, text.v1)
     }
 
     /** With a solid-ish ground, nothing below the horizon gets a label. */
     private fun hidden(f: Frame, j2000: Vec3) = solidGround(f) && f.proj.horizon(j2000).z < -0.004
     private fun solidGround(f: Frame) = f.layers.ground && f.look.groundOpacity > 0.5f
 
+    // ---- Each kind of label ----
+
     /** The selected star or deep-sky object goes first, so it always gets its name. */
     private fun selection(f: Frame) {
-        val s = f.input.selection
-        val (label, dir) = when (s) {
+        val selected = f.input.selection
+        val (label, dir) = when (selected) {
             is SkyObject.Star -> {
-                val name = catalog.starInfo[s.index].name
+                val name = catalog.starInfo[selected.index].name
                 if (name.isEmpty()) return
-                Label(name, styles.star) to catalog.stars.dir(s.index)
+                Label(name, styles.star) to catalog.stars.dir(selected.index)
             }
-            is SkyObject.DeepSkyObj -> Label(catalog.deepSky[s.index].title, styles.deepSky) to catalog.deepSky[s.index].dir
+            is SkyObject.DeepSkyObj -> {
+                val d = catalog.deepSky[selected.index]
+                Label(d.title, styles.deepSky) to d.dir
+            }
             else -> return   // planets and constellations are handled with the others
         }
         val p = f.proj.screen(dir) ?: return
-        val c = f.closeUp
-        // Zoomed in on a star, its name goes under it instead of beside it.
-        if (c != null && c.amount > 0.3) place(f, label, p.x, p.y + c.radius * 1.18 + 26 * f.density, Align.CENTRE, SELECTED, force = true)
-        else place(f, label, p.x + 18 * f.density, p.y, Align.LEFT, SELECTED, force = true)
+        val closeUp = f.closeUp
+        if (closeUp != null && closeUp.amount > 0.3) {
+            // Zoomed in on a star, its name goes under it instead of beside it.
+            place(f, label, p.x, p.y + closeUp.radius * 1.18 + 26 * f.density, Align.CENTRE, SELECTED, force = true)
+        } else {
+            place(f, label, p.x + 18 * f.density, p.y, Align.LEFT, SELECTED, force = true)
+        }
     }
 
+    /** The Sun, Moon and planets: under the disc. */
     private fun bodies(f: Frame, fade: Float) {
         for (b in f.bodies) {
             val planet = b.body.isPlanet
             if (planet && !f.layers.planets) continue
             val selected = f.input.selection == SkyObject.Planet(b.body)
-            if (!selected && (planet && b.magnitude > f.starLimit + 1.5 || hidden(f, b.dir))) continue
-            val c = f.proj.camera(b.dir)
-            val p = f.proj.screenOfCamera(c) ?: continue
-            val radius = max(b.radiusDeg * DEG * f.proj.pxPerRadianAt(c), (if (planet) 3.0 else 6.5) * f.density)
+            val tooFaint = planet && b.magnitude > f.starLimit + 1.5
+            if (!selected && (tooFaint || hidden(f, b.dir))) continue
+            val inCamera = f.proj.camera(b.dir)
+            val p = f.proj.screenOfCamera(inCamera) ?: continue
+            val radius = max(b.radiusDeg * DEG * f.proj.pxPerRadianAt(inCamera), (if (planet) 3.0 else 6.5) * f.density)
             place(
                 f, Label(b.body.label, styles.body), p.x, p.y + radius + 14 * f.density, Align.CENTRE,
                 if (selected) SELECTED else PLANET.withAlpha(PLANET.a * fade),
@@ -165,7 +199,7 @@ internal class LabelPass(
 
     /** N, NE, E and so on along the horizon. */
     private fun compass(f: Frame) = COMPASS.forEachIndexed { i, name ->
-        val main = i % 2 == 0
+        val main = i % 2 == 0   // N, E, S and W
         if (!main && f.fov > 120) return@forEachIndexed
         val az = i * 45 * DEG
         val p = f.proj.screenOfHorizon(Vec3(sin(az), cos(az), 0.012)) ?: return@forEachIndexed
@@ -175,9 +209,18 @@ internal class LabelPass(
         )
     }
 
-    /** Constellation names: only the major ones when zoomed out. */
+    /**
+     * Constellation names: only the major ones when zoomed out. A name belongs in the middle of its
+     * figure; if that's off the edge of the screen while the figure is still in view, the name moves
+     * to the nearest place that's on it.
+     */
     private fun constellations(f: Frame, fade: Float) {
-        val maxRank = when { f.fov > 110 -> 1; f.fov > 75 -> 2; else -> 3 }
+        val maxRank = when {
+            f.fov > 110 -> 1
+            f.fov > 75 -> 2
+            else -> 3
+        }
+        /** Placed last, so they give way to the ones in their usual spot. */
         val moved = ArrayList<() -> Unit>()
         // Degrees from the middle of the screen to its corners.
         val corner = 2 * atan(hypot(f.width.toDouble(), f.height.toDouble()) / 4 / f.proj.pxPerRadian) * RAD
@@ -192,25 +235,29 @@ internal class LabelPass(
             val spot = inView(f, usual, size)
             val away = hypot(spot.x - usual.x, spot.y - usual.y)
             val colour = if (selected) SELECTED else CONSTELLATION.withAlpha(CONSTELLATION.a * fade)
-            /** Puts it at [spot], or just below or above if a planet or another name is there. */
-            fun put(colour: Rgba) = listOf(0, 1, -1).any { line ->
-                val y = spot.y + line * 1.9 * size.h
-                val onGround = line != 0 && solidGround(f) && f.proj.horizonAt(spot.x, y).z < 0.02
-                !onGround && place(f, label, spot.x, y, Align.CENTRE, colour, force = selected)
-            }
-            if (away == 0.0) put(colour) else {
-                // Its usual spot is off the edge. It stays on screen while enough of the figure does.
-                val strength = max(1 - away / (40 * f.density), (figureInView(f, c) - 0.15) / 0.25).coerceIn(0.0, 1.0).toFloat()
-                moved += { put(colour.withAlpha(colour.a * strength)) }
+            if (away == 0.0) {
+                placeNear(f, label, spot, size, colour, force = selected)
+            } else {
+                // Moved in from the edge. It fades as less of the figure is left in view.
+                val strength = max(1 - away / (40 * f.density), (figureInView(f, c) - 0.15) / 0.25).coerceIn(0.0, 1.0)
+                moved += { placeNear(f, label, spot, size, colour.withAlpha(colour.a * strength.toFloat()), force = selected) }
             }
         }
-        // These give way to the ones in their usual spot.
         moved.forEach { it() }
     }
 
-    /** The nearest place to [p] where a label of size [r] is all on screen and clear of the buttons. */
-    private fun inView(f: Frame, p: Pt, r: AtlasRect): Pt {
-        val side = r.w / 2.0 + 10 * f.density
+    /** Places a label at [spot], or just below or above if a planet or another name is there. */
+    private fun placeNear(f: Frame, label: Label, spot: Pt, size: AtlasRect, colour: Rgba, force: Boolean) {
+        for (line in listOf(0, 1, -1)) {
+            val y = spot.y + line * 1.9 * size.h
+            val onGround = line != 0 && solidGround(f) && f.proj.horizonAt(spot.x, y).z < 0.02
+            if (!onGround && place(f, label, spot.x, y, Align.CENTRE, colour, force)) return
+        }
+    }
+
+    /** The nearest place to [p] where a label of [size] is all on screen and clear of the buttons. */
+    private fun inView(f: Frame, p: Pt, size: AtlasRect): Pt {
+        val side = size.w / 2.0 + 10 * f.density
         val top = TOP * f.density
         val bottom = f.height - BOTTOM * f.density
         // (A tiny or sideways screen may have no such place.)
@@ -233,13 +280,14 @@ internal class LabelPass(
 
     /** Star names, brightest first, more as you zoom in. */
     private fun stars(f: Frame, fade: Float) {
+        // The faintest star that gets a name.
         val limit = min(
             f.starLimit - 1.0,
             1.6 + 2.4 * log10((120.0 / f.fov).coerceAtLeast(1.0)) + 1.2 * ln((60.0 / f.fov).coerceAtLeast(1.0)),
         )
         for ((i, name) in catalog.namedStars) {
             val brighter = limit - catalog.stars.mag[i]
-            if (brighter < 0 || vertices.size > 48 * 200) break
+            if (brighter < 0 || vertices.size > FLOATS_PER_LABEL * 200) break
             if (i == f.selectedStar) continue   // already labelled
             val dir = catalog.stars.dir(i)
             val p = f.proj.screen(dir) ?: continue
@@ -264,6 +312,9 @@ internal class LabelPass(
     }
 
     private companion object {
+        /** 6 vertices of 8 floats. */
+        const val FLOATS_PER_LABEL = 6 * 8
+
         /** Room for the bars at the top and bottom of the screen, in dp. */
         const val TOP = 96
         const val BOTTOM = 128
@@ -281,8 +332,8 @@ internal class LabelPass(
 }
 
 private const val LABEL_VS = GLSL_HEADER + """
-layout(location = 0) in vec2 aPos;
-layout(location = 1) in vec2 aUv;
+layout(location = 0) in vec2 aPos;     // pixels, y up
+layout(location = 1) in vec2 aUv;      // place in the atlas
 layout(location = 2) in vec4 aColor;
 uniform vec2 uViewport;
 out vec2 vUv;
