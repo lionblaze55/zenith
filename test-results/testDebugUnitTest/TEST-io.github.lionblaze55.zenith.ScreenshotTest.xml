@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.zenith.ScreenshotTest" tests="30" skipped="0" failures="0" errors="0" timestamp="2027-01-01T15:04:38.601Z" hostname="runnervmtxfie" time="85.875">
+  <properties/>
+  <testcase name="constellation" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="9.289"/>
+  <testcase name="nightVision" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.846"/>
+  <testcase name="jupiterLater" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.591"/>
+  <testcase name="milkyWay" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.742"/>
+  <testcase name="lessonShowMe" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.625"/>
+  <testcase name="jupiter" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.497"/>
+  <testcase name="tonight" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.573"/>
+  <testcase name="layers" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.736"/>
+  <testcase name="lineUp" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.725"/>
+  <testcase name="lessonQuiz" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.638"/>
+  <testcase name="report" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.376"/>
+  <testcase name="search" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.751"/>
+  <testcase name="pickDate" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.992"/>
+  <testcase name="pickTime" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.413"/>
+  <testcase name="constellationStory" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.744"/>
+  <testcase name="problem" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="0.269"/>
+  <testcase name="help" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.497"/>
+  <testcase name="home" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.738"/>
+  <testcase name="moon" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.439"/>
+  <testcase name="star" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.464"/>
+  <testcase name="time" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.685"/>
+  <testcase name="learn" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.378"/>
+  <testcase name="lessonQuestion" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.672"/>
+  <testcase name="pointing" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.715"/>
+  <testcase name="searchForVega" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.914"/>
+  <testcase name="lessonOffer" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.68"/>
+  <testcase name="lessonAboutTheApp" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.669"/>
+  <testcase name="settings" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.379"/>
+  <testcase name="pointingFind" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.755"/>
+  <testcase name="location" classname="io.github.lionblaze55.zenith.ScreenshotTest" time="2.326"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
