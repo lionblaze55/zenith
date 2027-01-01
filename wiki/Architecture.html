@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the code is laid out · Zenith wiki</title>
+<meta name="description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<meta name="theme-color" content="#060911">
+<meta property="og:title" content="How the code is laid out · Zenith wiki">
+<meta property="og:description" content="A free, open-source night sky app for Android: point your phone at the sky to see the stars, planets, Moon and constellations.">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28"><span>Zenith</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/zenith" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <details class="wiki-menu"><summary>Wiki pages</summary><nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+    <p class="eyebrow">Using Zenith</p>
+    <a href="Getting-started.html">Getting started</a>
+    <a href="Learning-the-sky.html">Learning the sky</a>
+    <a href="Exploring-the-sky.html">Exploring the sky</a>
+    <a href="Time-travel.html">Time travel</a>
+    <a href="Tonight.html">Tonight</a>
+    <a href="Layers-and-settings.html">Layers and settings</a>
+    <a href="Troubleshooting.html">Troubleshooting</a>
+    <a href="Accuracy.html">Accuracy</a>
+    <a href="Credits.html">Credits</a>
+    <p class="eyebrow">Developer guide</p>
+    <a href="Setting-up.html">Setting up</a>
+    <a href="Architecture.html" aria-current="page">How the code is laid out</a>
+    <a href="How-to-change-things.html">How to change things</a>
+    <a href="Adding-an-object.html">Adding a kind of object</a>
+    <a href="App-guide.html">The app</a>
+    <a href="Graphics-guide.html">Graphics</a>
+    <a href="Astronomy-guide.html">Astronomy</a>
+    <a href="Sky-data.html">Sky data</a>
+    <a href="Building-and-testing.html">Building and testing</a>
+    <a href="Fixing-problems.html">Fixing problems</a>
+    <a href="Releasing.html">Releasing</a>
+    <a href="Keeping-up-to-date.html">Keeping up to date</a>
+    <a href="Making-your-own-version.html">Making your own version</a>
+    <a href="Glossary.html">Glossary</a>
+  </nav></details>
+  <nav class="wiki-nav wide" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+    <p class="eyebrow">Using Zenith</p>
+    <a href="Getting-started.html">Getting started</a>
+    <a href="Learning-the-sky.html">Learning the sky</a>
+    <a href="Exploring-the-sky.html">Exploring the sky</a>
+    <a href="Time-travel.html">Time travel</a>
+    <a href="Tonight.html">Tonight</a>
+    <a href="Layers-and-settings.html">Layers and settings</a>
+    <a href="Troubleshooting.html">Troubleshooting</a>
+    <a href="Accuracy.html">Accuracy</a>
+    <a href="Credits.html">Credits</a>
+    <p class="eyebrow">Developer guide</p>
+    <a href="Setting-up.html">Setting up</a>
+    <a href="Architecture.html" aria-current="page">How the code is laid out</a>
+    <a href="How-to-change-things.html">How to change things</a>
+    <a href="Adding-an-object.html">Adding a kind of object</a>
+    <a href="App-guide.html">The app</a>
+    <a href="Graphics-guide.html">Graphics</a>
+    <a href="Astronomy-guide.html">Astronomy</a>
+    <a href="Sky-data.html">Sky data</a>
+    <a href="Building-and-testing.html">Building and testing</a>
+    <a href="Fixing-problems.html">Fixing problems</a>
+    <a href="Releasing.html">Releasing</a>
+    <a href="Keeping-up-to-date.html">Keeping up to date</a>
+    <a href="Making-your-own-version.html">Making your own version</a>
+    <a href="Glossary.html">Glossary</a>
+  </nav>
+  <article class="prose">
+    <h1 id="how-the-code-is-laid-out">How the code is laid out<a class="headerlink" href="#how-the-code-is-laid-out" title="Permanent link">#</a></h1>
+<p>Zenith is two Gradle modules.</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>What's in it</th>
+<th>Needs Android?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sky/</code></td>
+<td>Astronomy, the catalogs, drawing the sky, search, object cards and the Tonight report</td>
+<td>No, it's plain Kotlin</td>
+</tr>
+<tr>
+<td><code>app/</code></td>
+<td>The Android app: screens, gestures, sensors, location, settings and the updater</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+<p><code>app</code> uses <code>sky</code>, never the other way round. Because <code>sky</code> doesn't know about Android, it can be tested
+on a computer, without a phone. It can even draw real pictures of the sky there, which is how the ones
+on the website are made.</p>
+<h2 id="how-they-work-together">How they work together<a class="headerlink" href="#how-they-work-together" title="Permanent link">#</a></h2>
+<pre><code> app/   fingers, buttons, sensors
+              |
+              v
+        SkyController     what's selected, where you look, what time it is
+              |
+              |  FrameInput: view, time, place, settings, selection
+              v
+ sky/   SkyRenderer       works out where everything is, and draws it
+              |
+              |  FrameOutput: what was drawn where
+              v
+ app/   SkyController     finds the star under a tap
+</code></pre>
+<p>This goes round for every frame. <code>FrameInput</code> and <code>FrameOutput</code> are the only things that pass
+between the two halves, and they never change once made. So to understand or change one half you can
+leave the other alone.</p>
+<h2 id="sky">sky/<a class="headerlink" href="#sky" title="Permanent link">#</a></h2>
+<p>In <code>sky/src/main/kotlin/io/github/lionblaze55/zenith/</code>.</p>
+<p><strong><code>astro/</code>: where things are.</strong> <a href="Astronomy-guide.html">Astronomy</a> explains the ideas.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Vec.kt</code></td>
+<td>Vectors and 3×3 matrices, which stand for directions and turns</td>
+</tr>
+<tr>
+<td><code>Time.kt</code></td>
+<td>Julian days, ΔT and sidereal time</td>
+</tr>
+<tr>
+<td><code>Frames.kt</code></td>
+<td>Turning directions from one frame to another; refraction</td>
+</tr>
+<tr>
+<td><code>Body.kt</code></td>
+<td>The Sun, Moon and planets: their fixed facts, and what's known about one at a moment</td>
+</tr>
+<tr>
+<td><code>Ephemeris.kt</code></td>
+<td>Where they are and how they look, from where you stand</td>
+</tr>
+<tr>
+<td><code>Moon.kt</code>, <code>Planets.kt</code></td>
+<td>The formulas for the Moon and for the planets</td>
+</tr>
+<tr>
+<td><code>Events.kt</code></td>
+<td>Rising, setting, twilight and the Moon's phases</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>data/</code>: the catalog.</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SkyCatalog.kt</code></td>
+<td>Reads the stars, constellations, drawings and deep-sky objects from the app's files</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>objects/</code>: the things you can tap.</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SkyObject.kt</code></td>
+<td>The kinds of object there are</td>
+</tr>
+<tr>
+<td><code>SkyObjects.kt</code></td>
+<td>What's under a tap, where an object is, what it's called</td>
+</tr>
+<tr>
+<td><code>Search.kt</code></td>
+<td>Finding objects by name</td>
+</tr>
+<tr>
+<td><code>Describe.kt</code></td>
+<td>What an object's card says</td>
+</tr>
+<tr>
+<td><code>AboutText.kt</code></td>
+<td>The sentences about planets and types of deep-sky object</td>
+</tr>
+<tr>
+<td><code>FactText.kt</code></td>
+<td>Numbers as words: "638×", "24.8 light minutes", "SSW"</td>
+</tr>
+<tr>
+<td><code>StarPhysics.kt</code></td>
+<td>A star's temperature, size and kind, worked out from the catalog</td>
+</tr>
+<tr>
+<td><code>Tonight.kt</code></td>
+<td>The Tonight report</td>
+</tr>
+<tr>
+<td><code>MeteorShowers.kt</code></td>
+<td>The meteor showers and their dates</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>learn/</code>: the lessons.</strong> <a href="App-guide.html#lessons">The app</a> explains how they run.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Lessons.kt</code></td>
+<td>The lessons and quizzes, with all their words</td>
+</tr>
+<tr>
+<td><code>Lesson.kt</code></td>
+<td>What a lesson, a step and a goal are; what the sky shows during a step</td>
+</tr>
+<tr>
+<td><code>Script.kt</code></td>
+<td>What you can use to write a lesson: stars by name, views, steps</td>
+</tr>
+<tr>
+<td><code>Evenings.kt</code></td>
+<td>The next evening when something is well up</td>
+</tr>
+<tr>
+<td><code>LessonRun.kt</code></td>
+<td>A lesson under way: whether a step has been done, and what to say</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>render/</code>: drawing.</strong> <a href="Graphics-guide.html">Graphics</a> explains the ideas.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SkyRenderer.kt</code></td>
+<td>Draws a frame: the list of passes, back to front</td>
+</tr>
+<tr>
+<td><code>FrameInput.kt</code></td>
+<td>What a frame needs, including <code>Layers</code> and <code>Look</code>, the settings for drawing</td>
+</tr>
+<tr>
+<td><code>Frame.kt</code></td>
+<td>What the passes share: how dark it is, how faint the stars go, how far in you are</td>
+</tr>
+<tr>
+<td><code>Projector.kt</code></td>
+<td>From a direction to a place on the screen, and back</td>
+</tr>
+<tr>
+<td><code>Camera.kt</code></td>
+<td>The view matrix, from azimuth and altitude</td>
+</tr>
+<tr>
+<td><code>Framing.kt</code></td>
+<td>How large stars and planets appear, and the zoom that fits them</td>
+</tr>
+<tr>
+<td><code>StarColour.kt</code></td>
+<td>One scale from temperature to colour, for every star drawn anywhere</td>
+</tr>
+<tr>
+<td><code>BodyLighting.kt</code></td>
+<td>How planets and the Moon are lit</td>
+</tr>
+<tr>
+<td><code>Textures.kt</code></td>
+<td>Pictures on the graphics chip, and the large maps that load when you zoom in</td>
+</tr>
+<tr>
+<td><code>LabelAtlas.kt</code></td>
+<td>The text of names, drawn once each and kept in one texture</td>
+</tr>
+<tr>
+<td><code>Gl.kt</code>, <code>GlKit.kt</code></td>
+<td>The OpenGL calls, and helpers that make them pleasant to use</td>
+</tr>
+<tr>
+<td><code>SkyPlatform.kt</code></td>
+<td>What the renderer needs from the phone: files, pictures, text</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>render/pass/</code>: one file for each part of the picture</strong>, in the order they're drawn.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it draws</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SkyPass.kt</code></td>
+<td>The colour of the sky, and the Milky Way</td>
+</tr>
+<tr>
+<td><code>ArtPass.kt</code></td>
+<td>Constellation drawings</td>
+</tr>
+<tr>
+<td><code>LinePass.kt</code></td>
+<td>Constellation figures and borders, grids, the ecliptic</td>
+</tr>
+<tr>
+<td><code>MarkerPass.kt</code></td>
+<td>Deep-sky symbols; at the end, the selection ring, the arrow, and what a lesson points out</td>
+</tr>
+<tr>
+<td><code>StarPass.kt</code></td>
+<td>Stars, and planets too small to show a disc</td>
+</tr>
+<tr>
+<td><code>StreakPass.kt</code></td>
+<td>Stars streaming past while flying to something</td>
+</tr>
+<tr>
+<td><code>StarSpherePass.kt</code></td>
+<td>A star up close, and the Sun</td>
+</tr>
+<tr>
+<td><code>BodyPass.kt</code></td>
+<td>The Moon and planets, Saturn's rings</td>
+</tr>
+<tr>
+<td><code>GroundPass.kt</code></td>
+<td>The ground</td>
+</tr>
+<tr>
+<td><code>LabelPass.kt</code></td>
+<td>Names</td>
+</tr>
+<tr>
+<td><code>Painter.kt</code>, <code>ShaderParts.kt</code></td>
+<td>What the passes share</td>
+</tr>
+</tbody>
+</table>
+<h2 id="app">app/<a class="headerlink" href="#app" title="Permanent link">#</a></h2>
+<p>In <code>app/src/main/java/io/github/lionblaze55/zenith/</code>. <a href="App-guide.html">The app</a> explains how the parts
+work together.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ZenithApp.kt</code></td>
+<td>Lives as long as the app: settings and catalog</td>
+</tr>
+<tr>
+<td><code>MainActivity.kt</code></td>
+<td>Waits for the catalog, then shows the sky, or says what's wrong</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>sky/</code>: the state of the sky, and the phone's side of drawing it.</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SkyController.kt</code></td>
+<td>What's selected, whether the phone aims the view, what gestures and buttons do</td>
+</tr>
+<tr>
+<td><code>SkyCamera.kt</code></td>
+<td>Where you're looking and how that moves: drags, flings, pinches, flights, following</td>
+</tr>
+<tr>
+<td><code>Motion.kt</code></td>
+<td>The curves and times of those movements</td>
+</tr>
+<tr>
+<td><code>SkyClock.kt</code></td>
+<td>What time the sky shows</td>
+</tr>
+<tr>
+<td><code>LessonPlayer.kt</code></td>
+<td>Moves the sky for a lesson, and tells it what you do</td>
+</tr>
+<tr>
+<td><code>Orientation.kt</code></td>
+<td>Which way the phone points, from its sensors</td>
+</tr>
+<tr>
+<td><code>CameraFov.kt</code></td>
+<td>The field of view of the phone's camera, for the opening zoom</td>
+</tr>
+<tr>
+<td><code>SkySurfaceView.kt</code></td>
+<td>The view the sky is drawn in</td>
+</tr>
+<tr>
+<td><code>AndroidGl.kt</code>, <code>AndroidSkyPlatform.kt</code></td>
+<td>OpenGL, files, pictures and text on Android</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>ui/</code>: the screens.</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SkyScreen.kt</code></td>
+<td>The main screen: puts everything together, and keeps the sky drawn</td>
+</tr>
+<tr>
+<td><code>SkyOverlay.kt</code></td>
+<td>The controls floating over the sky</td>
+</tr>
+<tr>
+<td><code>SkyGestures.kt</code></td>
+<td>Telling drags, pinches and taps apart</td>
+</tr>
+<tr>
+<td><code>ObjectCard.kt</code></td>
+<td>The card for the selected object</td>
+</tr>
+<tr>
+<td><code>ObjectPictures.kt</code></td>
+<td>Small pictures of planets and stars</td>
+</tr>
+<tr>
+<td><code>LessonCard.kt</code></td>
+<td>What a lesson looks like: its card, the fingertips that show a gesture, glowing buttons</td>
+</tr>
+<tr>
+<td><code>TimePanel.kt</code>, <code>LayersSheet.kt</code></td>
+<td>The panels that slide up</td>
+</tr>
+<tr>
+<td><code>SearchPage.kt</code>, <code>TonightPage.kt</code>, <code>LearnPage.kt</code>, <code>SettingsPage.kt</code>, <code>LocationPage.kt</code>, <code>HelpPage.kt</code>, <code>AboutPage.kt</code>, <code>ProblemPage.kt</code></td>
+<td>The full pages</td>
+</tr>
+<tr>
+<td><code>Welcome.kt</code>, <code>UpdateDialog.kt</code></td>
+<td>The first screen and the offer of a lesson, and the update popup</td>
+</tr>
+<tr>
+<td><code>PhoneLocation.kt</code></td>
+<td>Asking for your location and keeping it fresh</td>
+</tr>
+<tr>
+<td><code>Components.kt</code>, <code>Theme.kt</code>, <code>Format.kt</code></td>
+<td>Buttons, rows and panels; colours and text styles; dates and times</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The rest.</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data/Settings.kt</code></td>
+<td>Every setting, and saving them</td>
+</tr>
+<tr>
+<td><code>data/Locator.kt</code></td>
+<td>Finding your location and naming places</td>
+</tr>
+<tr>
+<td><code>update/AppUpdater.kt</code></td>
+<td>Checking for, downloading and installing updates</td>
+</tr>
+<tr>
+<td><code>report/BugReport.kt</code></td>
+<td>What goes in a bug report, and writing down crashes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="where-new-things-go">Where new things go<a class="headerlink" href="#where-new-things-go" title="Permanent link">#</a></h2>
+<ul>
+<li>Does it need Android? Then <code>app/</code>. If it doesn't, put it in <code>sky/</code>, where it's easier to test.</li>
+<li>A number two passes need goes in <code>Frame.kt</code>. One only a single pass needs stays in that pass.</li>
+<li>A setting that changes the picture goes in <code>Layers</code> or <code>Look</code>. Any other goes in <code>AppSettings</code>.</li>
+<li>Words about an object go in <code>Describe.kt</code>, whatever shows them.</li>
+</ul>
+<h2 id="how-the-code-is-written">How the code is written<a class="headerlink" href="#how-the-code-is-written" title="Permanent link">#</a></h2>
+<ul>
+<li>Each file starts with a comment that says what it's for. Read that first.</li>
+<li>Comments say why, or what a number means. If the code already says it, there's no comment.</li>
+<li>Angles are in degrees when a name ends in <code>Deg</code> or the comment says so, and radians otherwise.
+  <code>x * DEG</code> turns degrees into radians.</li>
+<li>Names say what something is in full, apart from a few that are used everywhere: <code>f</code> is the
+  <code>Frame</code>, <code>p</code> in a screen is the palette, <code>obs</code> the observer, <code>fov</code> the field of view.</li>
+<li>Lines are at most 140 characters. The Build workflow checks.</li>
+<li>When you change how something works, change the comment above it too. <code>python tools/docs.py</code> finds
+  pages in this wiki that mention something you've renamed or removed.</li>
+</ul>
+    <p class="edit"><a href="https://github.com/lionblaze55/zenith/edit/main/docs/Architecture.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Zenith is free software under the <a href="https://github.com/lionblaze55/zenith/blob/main/LICENSE">GPL-3.0</a>. Star data, pictures and fonts are by the people in the <a href="../wiki/Credits.html">credits</a>.</p>
+    <p><a href="https://github.com/lionblaze55/zenith">Source</a> · <a href="https://github.com/lionblaze55/zenith/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>
