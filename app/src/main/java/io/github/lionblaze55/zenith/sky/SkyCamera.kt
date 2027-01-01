@@ -103,6 +103,9 @@ class SkyCamera(
     val moving get() = pointing || following || flight != null || glide != null || zoom != null || blend != null ||
         flingAz != 0.0 || flingAlt != 0.0 || pinch.speed != 0.0
 
+    /** True on the way to a target, until it's there or a finger stops it. */
+    val flying get() = flight != null
+
     /** A finger came down: stop drifting. */
     fun hold() {
         flingAz = 0.0

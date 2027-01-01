@@ -8,10 +8,16 @@ import io.github.lionblaze55.zenith.astro.Frames
 import io.github.lionblaze55.zenith.astro.Observer
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.learn.Classroom
+import io.github.lionblaze55.zenith.learn.Goal
+import io.github.lionblaze55.zenith.learn.LESSONS
+import io.github.lionblaze55.zenith.learn.writeFor
 import io.github.lionblaze55.zenith.objects.SkyObject
+import io.github.lionblaze55.zenith.objects.SkyObjects
 import io.github.lionblaze55.zenith.render.Camera
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.Framing
+import io.github.lionblaze55.zenith.render.Guide
 import io.github.lionblaze55.zenith.render.Layers
 import io.github.lionblaze55.zenith.render.Look
 import io.github.lionblaze55.zenith.render.SkyRenderer
@@ -19,6 +25,7 @@ import java.awt.Color
 import java.io.File
 import java.time.Instant
 import javax.imageio.ImageIO
+import kotlin.random.Random
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -157,6 +164,32 @@ class SkyShotTest {
             println("backdrop $name")
         }
         val orion = Instant.parse("2026-01-16T02:30:00Z").toEpochMilli()
+        for ((lesson, step, done) in LESSON_PICTURES) {
+            val objects = SkyObjects(catalog)
+            val room = Classroom(objects, newYork, orion, canPoint = true, normalFov = 55.0, Random(3))
+            val written = LESSONS.first { it.id == lesson }.writeFor(room)!!
+            val at = written.steps.take(step + 1).last { it.scene != null }.scene!!
+            val now = written.steps[step]
+            val show = if (done) now.showAfter else now.show
+            val t = at.epochMs ?: orion
+            val fov = at.fovDeg ?: 55.0
+            val (az, alt) = Camera.azAlt(Frames.worldMatrix(Time.jdUt(t), newYork.lat, newYork.lon) * at.lookAt!!)
+            // The card pushes the middle of the view up by about 90 of the 400 dp the screen is wide.
+            val aim = (alt - fov * 90 / 400).coerceIn(-89.0, 89.0)
+            val guide = if (done) now.guideAfter else Guide(now.guide.marks + now.hint.marks, now.hint.paths)
+            val found = (now.goal as? Goal.Tap)?.targets?.last()?.takeIf { done }
+            val input = FrameInput(
+                Camera.lookAt(az, aim), fov, t, newYork, show.layers(Layers()), show.look(Look()), found, 0.6, guide = guide,
+                names = show.names,
+            )
+            repeat(6) { r.draw(input) }
+            val name = "lesson-$lesson-$step${if (done) "-done" else ""}"
+            ImageIO.write(ctx.read(), "png", File(out, "scene-$name.png"))
+            File(out, "scene-$name.json").writeText(
+                """{"epochMs":$orion,"lat":${newYork.lat},"lon":${newYork.lon},"az":$az,"alt":$aim,"fov":$fov,"selection":"",""" +
+                    """"night":false,"lesson":"$lesson","step":$step,"done":$done}""")
+            println("backdrop $name")
+        }
         scene("home", orion, 168.0, 40.0, 82.0)
         scene("night", orion, 168.0, 40.0, 82.0, night = true)
         scene("orion", orion, 165.0, 36.0, 58.0, "con:Ori")
@@ -172,7 +205,7 @@ class SkyShotTest {
         // Zoomed into Betelgeuse, framed the way the Zoom button frames it, sitting above the card.
         run {
             val i = catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" }
-            val objs = io.github.lionblaze55.zenith.objects.SkyObjects(catalog)
+            val objs = SkyObjects(catalog)
             val fov = Framing.starFrameFov(objs.starPhysics(i).radius, 0.2)
             val world = Frames.worldMatrix(Time.jdUt(orion), newYork.lat, newYork.lon)
             val (az, alt) = Camera.azAlt(Frames.refract(world * catalog.stars.dir(i)))
@@ -182,6 +215,11 @@ class SkyShotTest {
         }
 
     }
+
+    /** Lesson, step (from 0), and whether it's been done. The screenshot tests have a picture of each. */
+    private val LESSON_PICTURES = listOf(
+        Triple("around", 4, false), Triple("north", 2, false), Triple("orion", 3, true), Triple("quiz-constellations", 1, false),
+    )
 
     /** The wide pictures on the website: the Milky Way rising, and the winter constellations. */
     @Test fun renderSitePictures() {
@@ -224,7 +262,7 @@ class SkyShotTest {
         val ctx = DesktopContext(w, h)
         val platform = DesktopPlatform()
         val catalog = SkyCatalog.load { platform.open(it) }
-        val objects = io.github.lionblaze55.zenith.objects.SkyObjects(catalog)
+        val objects = SkyObjects(catalog)
         val r = SkyRenderer(DesktopGl(), platform, catalog, density)
         r.init(); r.resize(w, h)
         val out = File(System.getProperty("zenith.screens") ?: "build/screens").apply { mkdirs() }

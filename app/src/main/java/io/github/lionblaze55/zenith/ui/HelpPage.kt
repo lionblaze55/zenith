@@ -20,13 +20,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** The gestures, on one page that works offline. */
+/** The gestures, on one page that works offline. [onLearn] opens the lessons. */
 @Composable
-fun HelpPage(canPoint: Boolean, onClose: () -> Unit) {
+fun HelpPage(canPoint: Boolean, onLearn: () -> Unit, onClose: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         PageHeader("Gestures and tips", null, onClose)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Spacer(Modifier.height(8.dp))
+            WideButton("Learn by doing instead", main = true, onClick = onLearn)
             HELP.forEach { (section, tips) ->
                 if (section == "Pointing" && !canPoint) return@forEach
                 SectionLabel(section)

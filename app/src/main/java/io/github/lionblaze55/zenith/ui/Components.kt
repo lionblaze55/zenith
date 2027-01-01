@@ -82,10 +82,12 @@ fun Modifier.quietClick(onClick: () -> Unit): Modifier =
 
 /** A round glass button with an icon. [active] fills it with the accent colour. */
 @Composable
-fun RoundButton(icon: ImageVector, description: String, active: Boolean = false, size: Dp = 48.dp, onClick: () -> Unit) {
+fun RoundButton(
+    icon: ImageVector, description: String, active: Boolean = false, size: Dp = 48.dp, modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
     val p = LocalPalette.current
     Box(
-        Modifier.size(size).clip(CircleShape)
+        modifier.size(size).clip(CircleShape)
             .background(if (active) p.accent else p.glass)
             .border(1.dp, if (active) p.accent else p.stroke, CircleShape)
             .clickable(onClick = onClick),

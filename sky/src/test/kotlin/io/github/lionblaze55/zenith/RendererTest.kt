@@ -15,6 +15,7 @@ import io.github.lionblaze55.zenith.render.Camera
 import io.github.lionblaze55.zenith.render.DecodedImage
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.Gl
+import io.github.lionblaze55.zenith.render.Guide
 import io.github.lionblaze55.zenith.render.Layers
 import io.github.lionblaze55.zenith.render.Look
 import io.github.lionblaze55.zenith.render.SkyRenderer
@@ -39,10 +40,14 @@ class RendererTest {
     /** The draw calls of one frame. */
     private fun draws(
         azimuth: Double = 170.0, altitude: Double = 20.0, fov: Double = 55.0,
-        layers: Layers = Layers(), selection: SkyObject? = null, warp: Float = 0f,
+        layers: Layers = Layers(), selection: SkyObject? = null, warp: Float = 0f, guide: Guide? = null, names: Boolean = true,
     ): List<RecordingGl.Draw> {
         gl.draws.clear()
-        renderer.draw(FrameInput(Camera.lookAt(azimuth, altitude), fov, night, newYork, layers, Look(), selection, 0.6, warp))
+        renderer.draw(
+            FrameInput(
+                Camera.lookAt(azimuth, altitude), fov, night, newYork, layers, Look(), selection, 0.6, warp, guide = guide, names = names,
+            ),
+        )
         return gl.draws.toList()
     }
 
@@ -75,6 +80,10 @@ class RendererTest {
         val star = SkyObject.Star(catalog.starInfo.indexOfFirst { it.name == "Betelgeuse" })
         val (az, alt) = placeOf(catalog.stars.dir(star.index))
         for (fov in listOf(20.0, 1.0, 0.03)) all += draws(az, alt, fov, selection = star, warp = 0.5f)
+        val constellation = SkyObject.ConstellationObj("Ori")
+        val path = listOf(catalog.stars.dir(star.index), catalog.constellation("Ori")!!.label, catalog.constellation("Tau")!!.label)
+        all += draws(az, alt, guide = Guide(listOf(star, constellation), listOf(path)))
+        all += draws(az + 180, -alt, guide = Guide(listOf(star)))   // behind you: an arrow
         return all
     }
 
@@ -158,6 +167,21 @@ class RendererTest {
             }
             // A few are too close to others, or have their middle below the horizon.
             assertTrue("$named of $visible constellations named at $fov degrees", named > visible * 0.97)
+        }
+    }
+
+    /** A quiz isn't much of one if the sky has the answers next to the stars. */
+    @Test fun `a lesson can hide every name but what you found`() {
+        val compass = setOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+        val sirius = SkyObject.Star(0)
+        for (azimuth in 0..315 step 45) for (selection in listOf(null, sirius, SkyObject.Planet(Body.JUPITER))) {
+            draws(azimuth.toDouble(), 30.0, fov = 70.0, selection = selection, names = false)
+            val found = when (selection) {
+                null -> emptySet()
+                sirius -> setOf("Sirius")
+                else -> setOf("Jupiter")
+            }
+            assertEquals("names towards $azimuth", emptySet<String>(), renderer.namesShown - compass - found)
         }
     }
 

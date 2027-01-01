@@ -87,7 +87,7 @@ and then the test has to change too.
 **Settings › Report a problem** gives people this to send you:
 
 ```
-Zenith 1.6.2
+Zenith 1.7.0
 Google Pixel 8, Android 16 (API 36)
 Graphics: Mali-G715, OpenGL ES 3.2 v1.r44p1
 
@@ -112,11 +112,11 @@ rearranges the code. To get the real ones, download `Zenith-<version>-mapping.tx
 release, unpack it, save the report as a text file, and run:
 
 ```
-retrace Zenith-1.6.2-mapping.txt report.txt
+retrace Zenith-1.7.0-mapping.txt report.txt
 ```
 
 `retrace` is in the Android SDK, in `cmdline-tools/latest/bin/` (**Tools › SDK Manager › SDK Tools ›
-Android SDK Command-line Tools** installs it). Releases before 1.6.2 don't have the file, and their
+Android SDK Command-line Tools** installs it). Releases before 1.7.0 don't have the file, and their
 reports only show shortened names.
 
 ## Finding the change that broke it

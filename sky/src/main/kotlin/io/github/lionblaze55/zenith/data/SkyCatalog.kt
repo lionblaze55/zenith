@@ -87,6 +87,18 @@ data class Constellation(
         lines.flatMap { chain -> chain.toList().chunked(3) { (x, y, z) -> Vec3(x.toDouble(), y.toDouble(), z.toDouble()) } }
     }
 
+    /** Radians from [dir] to the nearest line of the figure. */
+    fun distanceTo(dir: Vec3): Double = lines.minOf { chain ->
+        (0 until chain.size / 3 - 1).minOf { i ->
+            fun point(k: Int) = Vec3(chain[k * 3].toDouble(), chain[k * 3 + 1].toDouble(), chain[k * 3 + 2].toDouble())
+            val a = point(i)
+            val along = point(i + 1) - a
+            // The closest point of the straight line between two stars, which is near enough to the curve on the sky.
+            val t = ((dir - a) dot along) / (along dot along)
+            angleBetween((a + along * t.coerceIn(0.0, 1.0)).normalized(), dir)
+        }
+    }
+
     /** Degrees from [label] to the furthest end of the figure, at least 5. */
     val reach: Double by lazy { max(5.0, points.maxOfOrNull { angleBetween(it, label) * RAD } ?: 0.0) }
 }

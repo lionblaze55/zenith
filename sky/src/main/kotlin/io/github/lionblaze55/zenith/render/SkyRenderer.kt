@@ -109,6 +109,7 @@ class SkyRenderer(
         p.spheres.drawCloseUp(f)
         p.bodies.draw(f)
         p.ground.draw(f)
+        p.markers.drawGuide(f)
         p.markers.drawSelection(f)
         p.labels.draw(f)
 

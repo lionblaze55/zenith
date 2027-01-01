@@ -10,6 +10,7 @@ WIKI = [
     ]),
     ("Using Zenith", [
         ("Getting-started", "Getting started"),
+        ("Learning-the-sky", "Learning the sky"),
         ("Exploring-the-sky", "Exploring the sky"),
         ("Time-travel", "Time travel"),
         ("Tonight", "Tonight"),

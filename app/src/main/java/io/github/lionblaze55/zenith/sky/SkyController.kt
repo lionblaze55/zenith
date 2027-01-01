@@ -3,8 +3,8 @@
  * what gestures and buttons do. The screen asks it for a FrameInput once per display frame and
  * hands that to the GL view.
  *
- * Two parts of it are classes of their own: [SkyClock] (what time the sky shows) and [SkyCamera]
- * (where you're looking, and all the motion).
+ * Three parts of it are classes of their own: [SkyClock] (what time the sky shows), [SkyCamera]
+ * (where you're looking, and all the motion) and [LessonPlayer] (a lesson that's running).
  *
  * Everything here runs on the UI thread, apart from [SkyController.lastFrame], which the GL thread
  * fills in. Properties made with mutableStateOf redraw whatever part of the screen reads them.
@@ -28,6 +28,8 @@ import io.github.lionblaze55.zenith.astro.norm180
 import io.github.lionblaze55.zenith.data.Place
 import io.github.lionblaze55.zenith.data.SettingsStore
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.learn.Classroom
+import io.github.lionblaze55.zenith.learn.WrittenLesson
 import io.github.lionblaze55.zenith.objects.Describer
 import io.github.lionblaze55.zenith.objects.ObjectInfo
 import io.github.lionblaze55.zenith.objects.SkyObject
@@ -99,11 +101,14 @@ class SkyController(
     private fun jd() = Time.jdUt(clock.now())
     private fun bodies(): List<BodyState> = lastFrame?.bodies ?: Ephemeris.all(jd(), observer())
 
+    /** J2000 direction of an object right now. */
+    fun directionOf(obj: SkyObject): Vec3? = objects.directionOf(obj, bodies())
+
+    /** Where a J2000 direction is right now in the horizon frame (without refraction). */
+    fun horizonOf(direction: Vec3): Vec3 = Frames.worldMatrix(jd(), place.lat, place.lon) * direction
+
     /** Where an object is right now in the horizon frame (without refraction). */
-    fun horizonOf(obj: SkyObject): Vec3? {
-        val dir = objects.directionOf(obj, bodies()) ?: return null
-        return Frames.worldMatrix(jd(), place.lat, place.lon) * dir
-    }
+    fun horizonOf(obj: SkyObject): Vec3? = directionOf(obj)?.let { horizonOf(it) }
 
     /** Azimuth and altitude of an object right now, degrees. */
     fun azAltOf(obj: SkyObject): Pair<Double, Double>? = horizonOf(obj)?.let { Camera.azAlt(it) }
@@ -181,6 +186,7 @@ class SkyController(
         // Right up close to a star, there's nothing else to tap: keep it.
         if (inStar && camera.following) return
         val hit = objectAt(x, y, density)
+        if (lesson?.tapped(hit, x, y, density, lastFrame ?: return) == true) return
         // Tapping the selected thing again keeps it (it may be the first half of a double tap).
         if (hit != selection) select(hit)
     }
@@ -188,13 +194,14 @@ class SkyController(
     /** On an object, flies to it and zooms in. On empty sky, zooms in there. */
     fun doubleTap(x: Float, y: Float, density: Float) {
         val p = lastFrame?.projector ?: return
-        val hit = if (inStar && camera.following) selection else objectAt(x, y, density)
+        val under = if (inStar && camera.following) selection else objectAt(x, y, density)
+        val hit = lesson?.aimedAt(under, x, y, density, lastFrame ?: return) ?: under
         if (hit != null && hit !is SkyObject.ConstellationObj) goTo(hit, Arrive.ZOOMED)
         else if (!pointing) camera.zoomInOn(p.horizonAt(x.toDouble(), y.toDouble()), 2.5)
     }
 
     private fun objectAt(x: Float, y: Float, density: Float): SkyObject? {
-        val l = settings.value.layers
+        val l = layers
         return objects.pick(lastFrame ?: return null, x.toDouble(), y.toDouble(), density, l.deepSky, l.planets)
     }
 
@@ -264,6 +271,12 @@ class SkyController(
         goTo(obj, Arrive.SAME_ZOOM)
     }
 
+    /** Turns to an object and follows it, without selecting it. */
+    fun turnTo(obj: SkyObject, fovDeg: Double) = camera.flyTo({ appears(obj) }, fovDeg)
+
+    /** Turns to a J2000 direction, and stays there. */
+    fun turnTo(direction: Vec3, fovDeg: Double) = camera.flyTo({ horizonOf(direction) }, fovDeg, onArrival = { camera.letGo() })
+
     /** Moves the sky to [epochMs] and turns to the selection, to see it rise, set or at its highest. */
     fun showSelectionAt(epochMs: Long) {
         if (clock.rate != 1.0) clock.runAt(1.0)
@@ -298,6 +311,56 @@ class SkyController(
         return listOfNotNull(turn, tilt).joinToString(" and ").replaceFirstChar { it.uppercase() }.ifEmpty { null }
     }
 
+    // ---- Lessons ----
+
+    /** The lesson that's running, if any. */
+    var lesson by mutableStateOf<LessonPlayer?>(null)
+        private set
+
+    /** Where lessons are written for: here and now. */
+    fun classroom() = Classroom(objects, observer(), clock.realNow(), canPoint, camera.defaultFov)
+
+    /** Starts a lesson. [onFinished] gets the points scored, if it's played to the end. */
+    fun startLesson(written: WrittenLesson, onFinished: (points: Int) -> Unit) {
+        leaveLesson()
+        lesson = LessonPlayer(written, this, onFinished).also { it.start() }
+    }
+
+    fun leaveLesson() {
+        lesson?.putBack()
+        lesson = null
+    }
+
+    /** Ends the lesson and helps you find what it was about in the real sky. */
+    fun findOutside() {
+        val target = lesson?.written?.outside
+        leaveLesson()
+        if (target == null) return
+        switchPointing(true)
+        goTo(target, Arrive.FROM_AFAR)
+    }
+
+    /** True if [obj] is well up in a dark sky at this moment, whatever time the sky on screen shows. */
+    fun isUpNow(obj: SkyObject): Boolean {
+        val jd = Time.jdUt(clock.realNow())
+        val world = Frames.worldMatrix(jd, place.lat, place.lon)
+        val bodies = Ephemeris.all(jd, observer())
+        val direction = objects.directionOf(obj, bodies) ?: return false
+        return Frames.altitude(world * direction) > 10 && Frames.altitude(world * bodies.first { it.body == Body.SUN }.dir) < -8
+    }
+
+    /** True if a J2000 direction is on screen and clear of the buttons and the card. */
+    fun inClearView(direction: Vec3): Boolean {
+        val p = lastFrame?.projector ?: return false
+        val at = p.screen(direction) ?: return false
+        val edge = p.width * 0.08
+        // The card covers the bottom, by twice as much as it pushes the middle up.
+        return at.x in edge..p.width - edge && at.y in p.height * 0.1..p.height * 0.94 - 2 * camera.centreOffsetPx
+    }
+
+    /** Which parts of the sky are drawn: your settings, unless a lesson needs others. */
+    private val layers get() = settings.value.layers.let { lesson?.show?.layers?.invoke(it) ?: it }
+
     private var infoJob: Job? = null
     /** The sky time [info] was worked out for. */
     private var infoFor = 0L
@@ -324,7 +387,8 @@ class SkyController(
     private val startNanos = System.nanoTime()
 
     /** True while something is moving and the sky must be redrawn every frame. */
-    val animating get() = camera.moving || clock.rate != 1.0 || selection != null || settings.value.look.twinkle
+    val animating
+        get() = camera.moving || clock.rate != 1.0 || selection != null || lesson != null || settings.value.look.twinkle
 
     /** Moves everything on and says what to draw. Call once per display frame. */
     fun frame(nanos: Long): FrameInput {
@@ -332,6 +396,7 @@ class SkyController(
         lastNanos = nanos
         camera.projector = lastFrame?.projector
         camera.advance(dt, if (pointing) orientation.view() else null)
+        lesson?.watch(nanos)
         if (nanos - readoutAt > 200_000_000L) {   // 5 times a second is plenty to read
             readoutAt = nanos
             updateReadout()
@@ -342,12 +407,14 @@ class SkyController(
             fovDeg = camera.fov,
             epochMs = clock.now(),
             observer = observer(),
-            layers = s.layers,
-            look = s.look,
+            layers = layers,
+            look = lesson?.show?.look(s.look) ?: s.look,
             selection = selection,
             animSeconds = (nanos - startNanos) / 1e9,
             warp = camera.warp.toFloat(),
             lock = ((System.nanoTime() - ringSince) / 0.55e9).coerceIn(0.0, 1.0).toFloat(),
+            guide = lesson?.guide,
+            names = lesson?.show?.names ?: true,
         )
     }
 

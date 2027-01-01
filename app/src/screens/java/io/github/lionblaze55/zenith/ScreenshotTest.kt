@@ -26,9 +26,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import io.github.lionblaze55.zenith.astro.Body
+import io.github.lionblaze55.zenith.astro.Observer
 import io.github.lionblaze55.zenith.data.Place
+import io.github.lionblaze55.zenith.learn.Classroom
+import io.github.lionblaze55.zenith.learn.Goal
+import io.github.lionblaze55.zenith.learn.LESSONS
+import io.github.lionblaze55.zenith.learn.writeFor
 import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.report.BugReport
+import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.ui.Backdrop
 import io.github.lionblaze55.zenith.ui.Page
 import io.github.lionblaze55.zenith.ui.Panel
@@ -36,6 +42,7 @@ import io.github.lionblaze55.zenith.ui.ProblemScreen
 import io.github.lionblaze55.zenith.ui.SkyScreen
 import io.github.lionblaze55.zenith.ui.ZenithTheme
 import java.io.File
+import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Rule
@@ -56,8 +63,10 @@ class ScreenshotTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<ZenithApp>()
 
+    /** [act] runs once everything has settled, to do what someone would. [fresh]: as if it had just been installed. */
     private fun shoot(name: String, scene: String, page: Page = Page.NONE, panel: Panel = Panel.NONE, timeShiftMs: Long = 0,
-                      pointing: Boolean = false, aligning: Boolean = false, click: String? = null, type: String? = null) {
+                      pointing: Boolean = false, aligning: Boolean = false, click: String? = null, type: String? = null,
+                      fresh: Boolean = false, act: ((SkyController) -> Unit)? = null) {
         val json = JSONObject(javaClass.classLoader!!.getResource("scene-$scene.json")!!.readText())
         val image = BitmapFactory.decodeStream(javaClass.classLoader!!.getResourceAsStream("scene-$scene.png")).asImageBitmap()
         val night = json.getBoolean("night")
@@ -65,7 +74,7 @@ class ScreenshotTest {
         val placeName = if (newYork) "New York, NY" else "Flagstaff, AZ"
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(if (newYork) "America/New_York" else "America/Phoenix"))
         app.settings.update {
-            it.copy(seenWelcome = true, checkUpdates = false, autoLocation = false, startPointing = false,
+            it.copy(seenWelcome = true, offeredLessons = !fresh, checkUpdates = false, autoLocation = false, startPointing = false,
                 manualPlace = Place(json.getDouble("lat"), json.getDouble("lon"), placeName),
                 look = it.look.copy(nightMode = night))
         }
@@ -79,14 +88,24 @@ class ScreenshotTest {
             val sm = app.getSystemService(android.hardware.SensorManager::class.java)
             shadowOf(sm).addSensor(ShadowSensor.newInstance(Sensor.TYPE_ROTATION_VECTOR))
         }
+        var controller: SkyController? = null
         rule.setContent {
             ZenithTheme(night) {
                 SkyScreen(app, catalog, Backdrop(image), page, panel) { sky ->
+                    controller = sky
                     sky.clock.source = { epoch - timeShiftMs }
                     if (timeShiftMs != 0L) sky.clock.jumpTo(epoch)
                     sky.camera.lookAt(json.getDouble("az"), json.getDouble("alt"), json.getDouble("fov"))
                     if (pointing) sky.switchPointing(true)
                     if (aligning) sky.startAligning()
+                    if (json.has("lesson")) {
+                        // The same one as in the picture (see LESSON_PICTURES in SkyShotTest).
+                        val here = Observer(json.getDouble("lat"), json.getDouble("lon"))
+                        val room = Classroom(sky.objects, here, epoch, canPoint = true, normalFov = 55.0, Random(3))
+                        sky.setLocation(Place(json.getDouble("lat"), json.getDouble("lon"), placeName))
+                        sky.startLesson(LESSONS.first { it.id == json.getString("lesson") }.writeFor(room)!!) {}
+                        repeat(json.getInt("step")) { sky.lesson!!.run.next() }
+                    }
                     when {
                         sel.startsWith("con:") -> sky.select(SkyObject.ConstellationObj(sel.drop(4)))
                         sel.startsWith("planet:") -> sky.select(SkyObject.Planet(Body.valueOf(sel.drop(7))))
@@ -99,6 +118,10 @@ class ScreenshotTest {
         repeat(40) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle(); Thread.sleep(50) }
         rule.mainClock.advanceTimeBy(1000)
         rule.waitForIdle()
+        if (act != null) {
+            rule.runOnUiThread { act(controller!!) }
+            repeat(12) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle() }
+        }
         if (click != null) {
             rule.onNodeWithContentDescription(click).performClick()
             repeat(10) { rule.mainClock.advanceTimeBy(100); rule.waitForIdle() }
@@ -121,7 +144,25 @@ class ScreenshotTest {
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** Does what the step asks, with real taps where the things are. */
+    private fun doStep(sky: SkyController) {
+        val player = sky.lesson!!
+        when (val goal = player.step.goal) {
+            is Goal.Tap -> for (target in if (goal.all) goal.targets else goal.targets.takeLast(1)) {
+                val at = sky.lastFrame!!.projector.screen(sky.directionOf(target)!!)!!
+                sky.tap(at.x.toFloat(), at.y.toFloat(), 2f)
+            }
+            is Goal.Choose -> {
+                player.run.choose(goal.options.indexOfFirst { !it.right })
+                player.run.choose(goal.options.indexOfFirst { it.right })
+            }
+            else -> error("don't know how to do that")
+        }
+        check(player.state.done) { "the lesson doesn't think it's done: ${player.state}" }
+    }
+
     @Test fun home() = shoot("home", "home")
+    @Test fun constellationStory() = shoot("constellation-story", "orion", click = "More details")
     @Test fun constellation() = shoot("constellation", "orion")
     @Test fun jupiter() = shoot("jupiter", "jupiter")
     @Test fun moon() = shoot("moon", "moon")
@@ -135,6 +176,15 @@ class ScreenshotTest {
         rule.onNodeWithText("Vega").assertExists()
         rule.onNodeWithText("Jupiter").assertDoesNotExist()
     }
+    @Test fun learn() {
+        app.settings.update { it.copy(lessons = mapOf("around" to 0, "north" to 0, "quiz-stars" to 17)) }
+        shoot("learn", "home", page = Page.LEARN)
+    }
+    @Test fun lessonOffer() = shoot("lesson-offer", "home", fresh = true)
+    @Test fun lessonAboutTheApp() = shoot("lesson-app", "lesson-around-4") { doStep(it) }
+    @Test fun lessonShowMe() = shoot("lesson-north", "lesson-north-2") { it.lesson!!.showMe() }
+    @Test fun lessonQuestion() = shoot("lesson-question", "lesson-orion-3-done") { doStep(it) }
+    @Test fun lessonQuiz() = shoot("lesson-quiz", "lesson-quiz-constellations-1")
     @Test fun tonight() = shoot("tonight", "home", page = Page.TONIGHT)
     @Test fun settings() = shoot("settings", "home", page = Page.SETTINGS)
     @Test fun star() = shoot("star", "star")

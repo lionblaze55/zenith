@@ -42,6 +42,16 @@ python tools/test/make_fixtures.py
 `ObjectsTest.kt` checks the catalog loads, search finds things by name, designation and catalog
 number, and the Tonight report makes sense.
 
+## Lesson tests
+
+`LessonsTest.kt` plays every lesson to the end from ten places between Tromsø and Ushuaia, on four dates
+each: it taps, slides and answers as you would, and gets things wrong first. It checks that what you have
+to find is up and on screen, and that the words fit on the card. It also prints all of them, which is a
+quick way to read them through.
+
+`LessonFlowTest.kt` does the same on the app's real screen, with the real buttons. It's one of the
+[screen tests](#app-screenshots).
+
 ## Renderer and camera tests
 
 `RendererTest.kt` runs the renderer with a pretend GPU (`RecordingGl.kt`) that remembers each draw call,
@@ -50,6 +60,7 @@ so it needs no graphics support. It checks that:
 - the ground covers the sky in every direction;
 - no pass depends on blending left over from the one before;
 - every uniform has the same name in Kotlin and in the shader, and gets a value;
+- a lesson can hide every name;
 - a picture that can't be read is left out instead of stopping the sky;
 - every star and constellation name can be shown, at any screen sharpness and label size.
 
@@ -86,11 +97,11 @@ front of it on the right side, and writes:
 ## App screenshots
 
 ```
-./gradlew testDebugUnitTest -Pscreens --tests '*ScreenshotTest*'
+./gradlew testDebugUnitTest -Pscreens
 ```
 
-Robolectric draws each screen (sky, object cards, time, layers, search, Tonight, settings) over
-the matching still and saves it in `app/build/screens/`. It's a large download the first time, so
+Robolectric draws each screen (sky, object cards, time, layers, search, Tonight, lessons, settings)
+over the matching still and saves it in `app/build/screens/`. It also plays the lessons on the real screen. It's a large download the first time, so
 usually it's easier to let the **Screenshots** workflow on GitHub do it. Look at the pictures on the
 `screenshots` branch after changing a screen.
 

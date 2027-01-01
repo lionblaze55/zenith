@@ -31,13 +31,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,20 +69,30 @@ import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.data.AppSettings
 import io.github.lionblaze55.zenith.data.SettingsStore
 import io.github.lionblaze55.zenith.data.SkyCatalog
+import io.github.lionblaze55.zenith.learn.LESSONS
+import io.github.lionblaze55.zenith.learn.Lesson
+import io.github.lionblaze55.zenith.learn.writeFor
 import io.github.lionblaze55.zenith.objects.SkyObject
 import io.github.lionblaze55.zenith.render.FrameInput
 import io.github.lionblaze55.zenith.render.FrameOutput
 import io.github.lionblaze55.zenith.render.Projector
 import io.github.lionblaze55.zenith.report.BugReport
 import io.github.lionblaze55.zenith.sky.CameraFov
+import io.github.lionblaze55.zenith.sky.LessonPlayer
 import io.github.lionblaze55.zenith.sky.Orientation
 import io.github.lionblaze55.zenith.sky.SkyController
 import io.github.lionblaze55.zenith.sky.SkySurfaceView
+import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The full-screen page that's open. */
-enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, HELP, REPORT }
+enum class Page { NONE, SEARCH, TONIGHT, LEARN, SETTINGS, LOCATION, ABOUT, HELP, REPORT }
 /** The panel that's open. (The object card isn't one: it shows whenever something is selected.) */
 enum class Panel { NONE, TIME, LAYERS }
+/** What's at the bottom of the screen. */
+private enum class Bottom { BAR, OBJECT, LESSON }
 
 /**
  * Screenshot tests draw the screen over a still picture of the sky (rendered by the same
@@ -130,6 +143,23 @@ fun SkyScreen(
         },
     )
 
+    val lesson = sky.lesson
+    // Lessons about the sky have it to themselves; ones about the app need its buttons.
+    val lessonAlone = lesson != null && !lesson.lesson.aboutTheApp
+    fun start(which: Lesson) {
+        page = Page.NONE
+        panel = Panel.NONE
+        store.update { it.copy(offeredLessons = true) }
+        scope.launch {
+            val room = sky.classroom()
+            val written = withContext(Dispatchers.Default) { which.writeFor(room) } ?: return@launch
+            sky.startLesson(written, onFinished = { points ->
+                store.update { it.copy(lessons = it.lessons + (which.id to max(points, it.lessons[which.id] ?: 0))) }
+            })
+        }
+    }
+    SideEffect { lesson?.timeOpen = panel == Panel.TIME }
+
     // Bumped by anything that changes the sky while it's otherwise still, so it's redrawn.
     var changes by remember { mutableIntStateOf(0) }
     val changed: () -> Unit = { changes++ }
@@ -147,41 +177,69 @@ fun SkyScreen(
         Box(Modifier.fillMaxSize().skyGestures(sky, LocalViewConfiguration.current, density, changed))
 
         PointingRing(sky, Modifier.align(Alignment.Center))
-        TopBar(sky, location, onPlace = { openLocation(Page.NONE) }, onTime = { panel = Panel.TIME }, onChange = changed)
+        /** Of the card of a lesson about the app, which sits at the top. */
+        var lessonHeight by remember { mutableIntStateOf(0) }
+        val topHeight = if (lesson != null && !lessonAlone) lessonHeight else 0
+        if (!lessonAlone) TopBar(
+            sky, location, timeOpen = panel == Panel.TIME, onPlace = { openLocation(Page.NONE) }, onTime = { panel = Panel.TIME },
+            onChange = changed, modifier = Modifier.padding(top = (topHeight / density).dp),
+        )
 
         // Bottom: the floating buttons, then the object card or the bar.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             AnimatedVisibility(sky.aligning) { AlignBar(sky) }
-            FloatingButtons(
+            val offer = store.value.seenWelcome && !store.value.offeredLessons && lesson == null && sky.selection == null
+            AnimatedVisibility(offer && !sky.aligning) {
+                LessonOffer(onStart = { start(LESSONS.first()) }, onLater = { store.update { it.copy(offeredLessons = true) } })
+            }
+            if (lessonAlone) LessonButtons(lesson) else FloatingButtons(
                 sky, store, onSearch = { page = Page.SEARCH }, onTime = { panel = Panel.TIME },
                 onLayers = { panel = Panel.LAYERS }, onChange = changed,
             )
             Spacer(Modifier.height(12.dp))
-            val selected = sky.selection != null
-            AnimatedContent(selected, label = "bottom",
+            val bottom = when {
+                lessonAlone -> Bottom.LESSON
+                sky.selection != null -> Bottom.OBJECT
+                else -> Bottom.BAR
+            }
+            AnimatedContent(bottom, label = "bottom",
                 // Keep a followed object in the middle of the sky that's left between the top bar and the card.
                 modifier = Modifier.onGloballyPositioned { c ->
-                    val middle = (64 * density + c.positionInRoot().y) / 2f
-                    sky.camera.centreOffsetPx = if (selected) (size.height / 2f - middle).coerceAtLeast(0f) else 0f
+                    val middle = (max(64 * density, topHeight.toFloat()) + c.positionInRoot().y) / 2f
+                    sky.camera.centreOffsetPx = if (bottom != Bottom.BAR) (size.height / 2f - middle).coerceAtLeast(0f) else 0f
                 },
                 transitionSpec = {
                     slideInVertically(tween(300)) { it / 2 } + fadeIn(tween(220)) togetherWith
                         slideOutVertically(tween(220)) { it / 2 } + fadeOut(tween(160))
                 },
-            ) { card ->
-                if (card) ObjectCard(sky, onClose = {
-                    sky.close()
-                    changed()
-                }) else BottomBar(
-                    onSearch = { page = Page.SEARCH }, onTonight = { page = Page.TONIGHT }, onTime = { panel = Panel.TIME },
-                    onLayers = { panel = Panel.LAYERS }, onSettings = { page = Page.SETTINGS }, timeActive = !sky.clock.isLive,
-                )
+            ) { shown ->
+                when (shown) {
+                    Bottom.LESSON -> RunningLesson(sky, done = store.value.lessons.keys, onStart = ::start)
+                    Bottom.OBJECT -> ObjectCard(sky, onClose = {
+                        sky.close()
+                        changed()
+                    })
+                    Bottom.BAR -> BottomBar(
+                        sky, onSearch = { page = Page.SEARCH }, onTonight = { page = Page.TONIGHT }, onLearn = { page = Page.LEARN },
+                        onTime = { panel = Panel.TIME }, onLayers = { panel = Panel.LAYERS }, onSettings = { page = Page.SETTINGS },
+                    )
+                }
             }
         }
+        if (lesson != null) GestureDemo(lesson, Modifier.align(Alignment.Center))
 
         TimePanel(panel == Panel.TIME, sky, onDismiss = { panel = Panel.NONE }, onChange = changed)
         LayersSheet(panel == Panel.LAYERS, store, onDismiss = { panel = Panel.NONE })
+        // (After the panels, so it can be used while one is open.)
+        AnimatedVisibility(
+            lesson != null && !lessonAlone, Modifier.align(Alignment.TopCenter), enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut() + slideOutVertically { -it / 2 },
+        ) {
+            Box(Modifier.onSizeChanged { lessonHeight = it.height }.statusBarsPadding().padding(top = 8.dp)) {
+                RunningLesson(sky, done = store.value.lessons.keys, onStart = ::start)
+            }
+        }
 
         val close = { page = Page.NONE }
         val backToSettings = { page = Page.SETTINGS }
@@ -192,6 +250,7 @@ fun SkyScreen(
         }
         FullPage(page == Page.SEARCH) { SearchPage(sky, close, onPick = show) }
         FullPage(page == Page.TONIGHT) { TonightPage(sky, close, onShow = show) }
+        FullPage(page == Page.LEARN) { LearnPage(sky, store, close, onStart = ::start) }
         FullPage(page == Page.SETTINGS) {
             SettingsPage(
                 store, sky, close, onLocation = { openLocation(Page.SETTINGS) }, onAbout = { page = Page.ABOUT },
@@ -200,7 +259,7 @@ fun SkyScreen(
         }
         FullPage(page == Page.LOCATION) { LocationPage(store, location, onClose = { page = locationFrom }) }
         FullPage(page == Page.ABOUT) { AboutPage(backToSettings) }
-        FullPage(page == Page.HELP) { HelpPage(sky.canPoint, backToSettings) }
+        FullPage(page == Page.HELP) { HelpPage(sky.canPoint, onLearn = { page = Page.LEARN }, onClose = backToSettings) }
         FullPage(page == Page.REPORT) { ReportPage(backToSettings) }
 
         if (!store.value.seenWelcome) {
@@ -221,13 +280,15 @@ fun SkyScreen(
             UpdatePrompt(store.value) { store.update { it.copy(checkUpdates = false) } }
         }
 
-        BackHandler(failure == null && (page != Page.NONE || panel != Panel.NONE || sky.aligning || sky.selection != null)) {
+        val somethingOpen = page != Page.NONE || panel != Panel.NONE || sky.aligning || sky.selection != null || lesson != null
+        BackHandler(failure == null && somethingOpen) {
             when {
                 page == Page.ABOUT || page == Page.HELP || page == Page.REPORT -> backToSettings()
                 page == Page.LOCATION -> page = locationFrom
                 page != Page.NONE -> close()
                 panel != Panel.NONE -> panel = Panel.NONE
                 sky.aligning -> sky.stopAligning()
+                lessonAlone || sky.selection == null -> sky.leaveLesson()
                 else -> sky.close()
             }
         }
@@ -291,6 +352,24 @@ private fun stillFrame(input: FrameInput, size: IntSize, refraction: Boolean): F
     val world = Frames.worldMatrix(jd, input.observer.lat, input.observer.lon)
     val projector = Projector(world, input.view, input.fovDeg, size.width, size.height, refraction)
     return FrameOutput(projector, Ephemeris.all(jd, input.observer), limitMag = 7.0)
+}
+
+/** The card of the lesson that's running, with the next one to go on to. */
+@Composable
+private fun RunningLesson(sky: SkyController, done: Set<String>, onStart: (Lesson) -> Unit) {
+    // The last one there was, so there's still something to see while the card slides away.
+    val kept = remember { arrayOfNulls<LessonPlayer>(1) }
+    sky.lesson?.let { kept[0] = it }
+    val player = kept[0] ?: return
+    // At the end, look for the next one that hasn't been done and that can be done from here.
+    val next by produceState<Lesson?>(null, player, player.state.finished) {
+        value = null
+        if (!player.state.finished) return@produceState
+        val room = sky.classroom()
+        val after = LESSONS.drop(LESSONS.indexOf(player.lesson) + 1).filter { it.id !in done }
+        value = withContext(Dispatchers.Default) { after.firstOrNull { it.writeFor(room) != null } }
+    }
+    LessonCard(sky, player, next?.title, onNext = { next?.let(onStart) }, onAgain = { onStart(player.lesson) })
 }
 
 /** A full-screen page that fades and rises in over the sky. */

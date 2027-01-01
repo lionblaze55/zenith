@@ -42,6 +42,11 @@ For the best results:
 - If it's still off, tap **Line up**, point at the Moon or a star you know, and drag sideways
   until Zenith's one sits on top of it. It stays lined up until you close Zenith.
 
+## A first lesson
+
+Once it knows where you are, Zenith offers a short lesson that shows you the gestures and buttons. It's
+always there under **Learn**, with others about the sky itself (see [Learning the sky](Learning-the-sky.md)).
+
 ## The screen at a glance
 
 | Where | What it is |
@@ -49,8 +54,8 @@ For the best results:
 | Top left | Your location. Tap to change it. |
 | Top right | Where the middle of the screen points: compass direction, and degrees above the horizon. |
 | Top, under those | The sky's date and time, shown only when you've moved away from "now". Tap **Now** to come back. |
-| Bottom bar | Search, Tonight, Time, Layers, Settings. |
+| Bottom bar | Search, Tonight, Learn, Time, Layers, Settings. |
 | Bottom left | Night vision (the eye) and, while pointing, **Line up**. With a card open: Search, Time and Layers. |
 | Bottom right | Pointing on and off, and Reset zoom when you've zoomed in or out. |
 
-Next: [Exploring the sky](Exploring-the-sky.md).
+Next: [Learning the sky](Learning-the-sky.md), or [Exploring the sky](Exploring-the-sky.md) to read about it.

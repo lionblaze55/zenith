@@ -36,6 +36,9 @@ Needs Android 8.0 or newer. No Google Play Services.
   stories behind them.
 - **Deep sky:** every Messier object and 1,400 more galaxies, clusters and nebulae.
 - **Atmosphere:** daylight, twilight colours, moonlit sky, light pollution, refraction.
+- **Learn:** short lessons you do on the sky itself: find north by the stars, meet Orion and the
+  planets, see why the Moon changes, and two quizzes. They use your own sky, on an evening when
+  everything in them is up.
 - **Object cards:** rise, transit and set times, where it is now, brightness, distance, size,
   temperature, position and more. Follow an object to keep it in view as the sky turns.
 - **Search** by name, Bayer or Flamsteed designation or catalog number, with an arrow to guide

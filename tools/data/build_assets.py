@@ -25,6 +25,7 @@ Sources and licenses (see docs/Credits.md):
   CelestiaContent textures           Jupiter, Saturn (CC BY 3.0), Neptune (CC BY 4.0)
 """
 import csv
+import html
 import hashlib
 import io
 import json
@@ -192,14 +193,15 @@ def write_stars(stars, modern, genitive):
 
 def constellation_texts(md):
     """Description paragraphs from the sky culture's description.md, keyed by English name."""
-    part = md.split("## Constellations", 1)[1]
+    # (The line break matters: there's a "### Constellations" before it.)
+    part = md.split("\n## Constellations", 1)[1]
     part = re.split(r"\n## ", part, maxsplit=1)[0]
     out = {}
     for block in re.split(r"\n#####\s+", part)[1:]:
         title, _, body = block.partition("\n")
         body = re.sub(r"\s*\[#\d+\]", "", body)            # reference marks
         body = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", body)  # links
-        body = body.replace("*", "").replace("_", "")
+        body = html.unescape(body.replace("*", "").replace("_", ""))   # "&lambda;" is a Greek letter
         paras = [" ".join(p.split()) for p in body.strip().split("\n\n") if p.strip()]
         out[title.strip()] = "\n\n".join(paras)
     return out
@@ -222,6 +224,8 @@ def build_constellations(hip_pos):
             if len(pts) >= 2:
                 lines.append([[r4(ra), r4(dec)] for ra, dec in pts])
         english = c.get("common_name", {}).get("english", d["en"])
+        if english not in texts:
+            raise SystemExit(f"no story for {english}: has modern.md changed?")
         out.append({
             "abbr": abbr,
             "name": d["name"],
@@ -230,7 +234,7 @@ def build_constellations(hip_pos):
             "label": [r4(lon % 360), r4(lat)],
             "rank": int(d["rank"]),
             "lines": lines,
-            "about": texts.get(english, ""),
+            "about": texts[english],
         })
     out.sort(key=lambda c: c["name"])
 

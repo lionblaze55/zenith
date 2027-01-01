@@ -12,6 +12,7 @@ class SettingsTest {
         val s = AppSettings(
             layers = Layers(ground = false, ecliptic = true), look = Look(labelScale = 1.2f, nightMode = true),
             autoLocation = false, manualPlace = Place(40.71, -74.01, "New York, NY"), seenWelcome = true,
+            lessons = mapOf("north" to 0, "quiz-stars" to 17),
         )
         assertEquals(s, AppSettings.fromJson(s.toJson()))
     }

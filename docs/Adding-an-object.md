@@ -194,7 +194,7 @@ Its name, under the symbol:
 
 ```diff
 @@ LabelPass.kt @@
-         if (f.layers.deepSky) deepSky(f, fade)
+             if (f.layers.deepSky) deepSky(f, fade)
 +        radiants(f, fade)
 @@ LabelPass.kt @@
 +    /** The meteor showers that are active. */

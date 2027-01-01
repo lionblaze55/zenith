@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.zenith.astro.RiseSet
 import io.github.lionblaze55.zenith.astro.Time
+import io.github.lionblaze55.zenith.learn.AppButton
 import io.github.lionblaze55.zenith.objects.FactText
 import io.github.lionblaze55.zenith.objects.ObjectInfo
 import io.github.lionblaze55.zenith.objects.SkyObject
@@ -94,7 +95,7 @@ private fun Title(sky: SkyController, obj: SkyObject, info: ObjectInfo?, onClose
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        RoundButton(Icons.Rounded.Close, "Close", size = 44.dp, onClick = onClose)
+        RoundButton(Icons.Rounded.Close, "Close", size = 44.dp, modifier = Modifier.glows(sky, AppButton.CARD_CLOSE), onClick = onClose)
     }
 }
 
@@ -163,7 +164,9 @@ private fun Buttons(sky: SkyController, obj: SkyObject, info: ObjectInfo?, isUp:
             CardButton(Icons.Rounded.GpsFixed, if (following) "Following" else "Follow", active = following) {
                 if (following) sky.camera.letGo() else sky.goTo(obj, SkyController.Arrive.SAME_ZOOM)
             }
-            CardButton(Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom") {
+            CardButton(
+                Icons.Rounded.ZoomIn, if (obj is SkyObject.ConstellationObj) "Frame" else "Zoom", Modifier.glows(sky, AppButton.CARD_ZOOM),
+            ) {
                 sky.goTo(obj, SkyController.Arrive.ZOOMED)
             }
         }
@@ -190,10 +193,10 @@ private fun TimeFact(label: String, jd: Double?, value: String, sky: SkyControll
 
 /** A capsule with an icon and a word. [active] fills it with the accent colour. */
 @Composable
-private fun CardButton(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+private fun CardButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
-        Modifier.clip(CircleShape).background(if (active) p.accent else p.chip)
+        modifier.clip(CircleShape).background(if (active) p.accent else p.chip)
             .border(1.dp, if (active) p.accent else p.stroke, CircleShape)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,

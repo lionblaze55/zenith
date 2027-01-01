@@ -44,6 +44,10 @@ data class AppSettings(
     val checkUpdates: Boolean = true,
     /** The welcome only shows the first time. */
     val seenWelcome: Boolean = false,
+    /** The offer of a first lesson only shows once too. */
+    val offeredLessons: Boolean = false,
+    /** Lessons that have been finished: Lesson.id, and the most points scored (0 for those without). */
+    val lessons: Map<String, Int> = emptyMap(),
 ) {
     fun toJson(): String = format.encodeToString(serializer(), this)
 

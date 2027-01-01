@@ -28,6 +28,11 @@ class ObjectsTest {
         assertTrue(catalog.stars.mag[0] < catalog.stars.mag[100])
     }
 
+    /** They were missing from the first releases, because of a mistake in build_assets.py that nobody noticed. */
+    @Test fun everyConstellationHasItsStory() {
+        assertEquals(emptyList<String>(), catalog.constellations.filter { it.about.length < 50 }.map { it.name })
+    }
+
     @Test fun searchFindsByNameDesignationAndCatalogNumber() {
         assertEquals("Betelgeuse", objects.search("betel").first().title)
         assertEquals("Andromeda Galaxy", objects.search("M31").first().title)

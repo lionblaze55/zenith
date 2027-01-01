@@ -20,6 +20,7 @@ before changing a screen. For which file does what, see
 | What's selected, pointing, lining up | `SkyController` | no |
 | Where you're looking, the zoom, what's moving | `SkyCamera` | no |
 | The sky's time | `SkyClock` | no |
+| How a lesson is going | `LessonPlayer` | no, only which ones you've finished (`AppSettings.lessons`) |
 | Which page or panel is open | `page` and `panel` in `SkyScreen` | no |
 
 There's one of each. Screens read from them and call their functions; they don't keep copies.
@@ -82,7 +83,7 @@ they're made. Keep it that way.
 
 ## Pages and panels
 
-- A **page** covers the sky: Search, Tonight, Settings. Each is a value of `Page` and a `FullPage`
+- A **page** covers the sky: Search, Tonight, Learn, Settings. Each is a value of `Page` and a `FullPage`
   line in `SkyScreen`.
 - A **panel** slides up over it: Time, Layers. Each is a value of `Panel` and uses `BottomSheet`.
 - The **object card** shows whenever something is selected.
@@ -92,6 +93,29 @@ they're made. Keep it that way.
 Build pages from what's in `Components.kt` (`PageHeader`, `SectionLabel`, `SettingRow`, `SwitchRow`,
 `SliderRow`, `Glass`, `RoundButton`, `Pill`, `Fact`) and take colours from `LocalPalette.current`.
 Then they look like the rest and turn red with night vision without any extra work.
+
+## Lessons
+
+A lesson is a list of steps, and each step has something to say and a `Goal`. What happens when you
+start one:
+
+1. `writeFor` runs the lesson's function in `Lessons.kt`, which writes the steps for your place and
+   the present moment. `evening` finds a time when everything it needs is up. If there's never one, the
+   lesson can't be started.
+2. `LessonPlayer` turns the sky to the step's `Scene`. `SkyController` asks it what to draw (`Show`) and
+   what to point out (`Guide`), and passes your taps on to it.
+3. `LessonRun` decides whether you've done it. Its `LessonState` is what `LessonCard` shows.
+4. At the end, `LessonPlayer.putBack` returns the sky to now.
+
+The settings are never touched, so nothing can be left changed if the app closes half way.
+
+Lessons about the app (`aboutTheApp`) sit at the top and leave the buttons working. The button to press
+glows, because it has `Modifier.glows` on it. The others take the place of everything else on the screen.
+
+To write a lesson, see [A new lesson](How-to-change-things.md#a-new-lesson). For a new kind of thing to
+do, add it to `Goal` in `Lesson.kt`. The compiler then points at `LessonRun.watch`, which checks goals once
+per frame, and at the two tests that play the lessons. If it needs something on the card, like the
+slider does, that goes in `StepContent` in `LessonCard.kt`.
 
 ## Moving around
 

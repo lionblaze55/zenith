@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Edit
@@ -61,6 +62,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.lionblaze55.zenith.learn.AppButton
 import io.github.lionblaze55.zenith.sky.SkyController
 import java.time.Instant
 import java.time.ZoneId
@@ -212,7 +215,13 @@ private fun StepChoices(chosen: Step, onChoose: (Step) -> Unit) {
                     .border(1.dp, if (on) p.accent.copy(alpha = 0.5f) else p.stroke, CircleShape)
                     .clickable { onChoose(step) }.padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(step.label, style = MaterialTheme.typography.labelMedium, color = if (on) p.text else p.textDim) }
+            ) {
+                // (Smaller if it has to be, on a narrow phone with large text.)
+                Text(
+                    step.label, style = MaterialTheme.typography.labelMedium, color = if (on) p.text else p.textDim, maxLines = 1,
+                    softWrap = false, autoSize = TextAutoSize.StepBased(8.sp, MaterialTheme.typography.labelMedium.fontSize),
+                )
+            }
         }
     }
 }
@@ -227,25 +236,27 @@ private fun PlayButtons(sky: SkyController, step: Step, onChange: () -> Unit) {
         sky.clock.runAt(newRate)
         onChange()
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Pressing one that's on goes back to normal speed.
         RoundButton(Icons.Rounded.FastRewind, "Play backwards", active = rate < 0) { runAt(if (rate < 0) 1.0 else -step.rate) }
         RoundButton(
             if (stopped) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (stopped) "Run" else "Stop time", active = stopped,
             size = 54.dp,
         ) { runAt(if (stopped) 1.0 else 0.0) }
-        RoundButton(Icons.Rounded.FastForward, "Play forwards", active = rate > 1) { runAt(if (rate > 1) 1.0 else step.rate) }
+        RoundButton(Icons.Rounded.FastForward, "Play forwards", active = rate > 1, modifier = Modifier.glows(sky, AppButton.PLAY)) {
+            runAt(if (rate > 1) 1.0 else step.rate)
+        }
         Spacer(Modifier.weight(1f))
         Row(
-            Modifier.clip(CircleShape).background(p.accent).clickable {
+            Modifier.glows(sky, AppButton.NOW).clip(CircleShape).background(p.accent).clickable {
                 sky.clock.goLive()
                 onChange()
-            }.padding(horizontal = 18.dp, vertical = 12.dp),
+            }.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Restore, null, tint = p.onAccent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Now", style = MaterialTheme.typography.labelLarge, color = p.onAccent)
+            Text("Now", style = MaterialTheme.typography.labelLarge, color = p.onAccent, softWrap = false)
         }
     }
 }

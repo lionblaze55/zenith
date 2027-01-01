@@ -1,6 +1,15 @@
 # Changelog
 
-## 1.6.2
+## 1.7.0
+
+New
+
+- **Learn:** ten short lessons that you do on the sky itself. Get to know the gestures and buttons, find
+  north or south by the stars, meet Orion, the Summer Triangle and the planets, and see why the Moon
+  changes. Two of them are quizzes. Each one uses your own sky, and picks an evening when everything in
+  it is up.
+- Constellations tell their story on their card, under the arrow. They were always meant to, but the
+  stories had been left out of every version so far.
 
 Fixed
 
@@ -8,6 +17,8 @@ Fixed
   side behind it.
 - The line in **Tonight** that shows when the Moon is up could fill the whole night, or leave a speck at
   the edge, when the Moon was down.
+- With the time panel open, tapping **Now** at the top of the screen only closed the panel.
+- Words on the bottom bar and the time panel no longer break in two on small phones with large text.
 
 Better
 

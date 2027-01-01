@@ -83,6 +83,9 @@ class SkyObjects(val catalog: SkyCatalog) {
             ?.let { info[it].constellation }
     }
 
+    /** The constellation whose stick figure passes closest to a J2000 direction. */
+    fun nearestFigure(dir: Vec3): String = catalog.constellations.minBy { it.distanceTo(dir) }.abbr
+
     /** J2000 direction of an object, given the planets' current positions. */
     fun directionOf(obj: SkyObject, bodies: List<BodyState>): Vec3? = when (obj) {
         is SkyObject.Star -> catalog.stars.dir(obj.index)

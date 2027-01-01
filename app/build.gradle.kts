@@ -17,7 +17,7 @@ android {
         // Raising this changes how Android treats the app: see docs/Keeping-up-to-date.md first.
         targetSdk = 35
         versionCode = 13
-        versionName = "1.6.2"
+        versionName = "1.7.0"
     }
 
     // Release signing. CI passes the keystore through environment variables (repo secrets);

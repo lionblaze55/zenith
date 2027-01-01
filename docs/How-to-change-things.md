@@ -50,6 +50,7 @@ To undo it, `git restore .` puts every file back to the last commit.
 | the Tonight page | `TonightPage.kt` (what it looks like), `Tonight.kt` (what it knows) |
 | how moving around feels | `Motion.kt`, `SkyCamera.kt` |
 | what fingers do | `SkyGestures.kt` |
+| what a lesson says and asks | `Lessons.kt` |
 
 [How the code is laid out](Architecture.md) has the full list.
 
@@ -116,6 +117,7 @@ The words are in the code, next to where they're shown. The quickest way to find
 the whole project (Ctrl+Shift+F, or Cmd+Shift+F on a Mac) for a few of them.
 
 - The help page is a list at the bottom of `HelpPage.kt`, and the credits one in `AboutPage.kt`.
+- Everything the lessons say is in `Lessons.kt`.
 - The sentences about planets and types of deep-sky object are in `AboutText.kt`.
 - The constellations' stories are in `app/src/main/assets/constellations.json`, which is made by a
   script. [Sky data](Sky-data.md) says how to change them so that they stay changed.
@@ -168,19 +170,17 @@ more, and people who already have Zenith get the default.
 
 ```diff
 @@ SkyOverlay.kt @@
--fun TopBar(sky: SkyController, location: PhoneLocation, onPlace: () -> Unit, onTime: () -> Unit, onChange: () -> Unit) {
-+fun TopBar(
-+    sky: SkyController, location: PhoneLocation, showHeading: Boolean, onPlace: () -> Unit, onTime: () -> Unit, onChange: () -> Unit,
-+) {
+-    sky: SkyController, location: PhoneLocation, timeOpen: Boolean, onPlace: () -> Unit, onTime: () -> Unit, onChange: () -> Unit,
++    sky: SkyController, location: PhoneLocation, showHeading: Boolean, timeOpen: Boolean,
++    onPlace: () -> Unit, onTime: () -> Unit, onChange: () -> Unit,
+     modifier: Modifier = Modifier,
 @@ SkyOverlay.kt @@
 -            Heading(sky.readout)
 +            if (showHeading) Heading(sky.readout)
 @@ SkyScreen.kt @@
--        TopBar(sky, location, onPlace = { openLocation(Page.NONE) }, onTime = { panel = Panel.TIME }, onChange = changed)
-+        TopBar(
-+            sky, location, store.value.showHeading, onPlace = { openLocation(Page.NONE) }, onTime = { panel = Panel.TIME },
-+            onChange = changed,
-+        )
+-            sky, location, timeOpen = panel == Panel.TIME, onPlace = { openLocation(Page.NONE) }, onTime = { panel = Panel.TIME },
++            sky, location, store.value.showHeading, timeOpen = panel == Panel.TIME,
++            onPlace = { openLocation(Page.NONE) }, onTime = { panel = Panel.TIME },
 ```
 
 Settings that change how the sky is drawn go in `Look` (for sliders and switches) or `Layers` (for
@@ -456,8 +456,8 @@ Then give it a name, a place on screen, and a way to open it:
 
 ```diff
 @@ SkyScreen.kt @@
--enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, HELP, REPORT }
-+enum class Page { NONE, SEARCH, TONIGHT, SETTINGS, LOCATION, ABOUT, HELP, REPORT, MOON }
+-enum class Page { NONE, SEARCH, TONIGHT, LEARN, SETTINGS, LOCATION, ABOUT, HELP, REPORT }
++enum class Page { NONE, SEARCH, TONIGHT, LEARN, SETTINGS, LOCATION, ABOUT, HELP, REPORT, MOON }
 @@ SkyScreen.kt @@
 -        FullPage(page == Page.TONIGHT) { TonightPage(sky, close, onShow = show) }
 +        FullPage(page == Page.TONIGHT) { TonightPage(sky, close, onShow = show, onMoonCalendar = { page = Page.MOON }) }
@@ -479,7 +479,7 @@ the page and go straight to the sky.
 ### A new button
 
 Buttons over the sky are in `SkyOverlay.kt`: `FloatingButtons` has the round ones, `BottomBar` the
-five at the bottom. This adds one that looks straight up.
+ones at the bottom. This adds one that looks straight up.
 
 ```diff
 @@ SkyOverlay.kt @@
@@ -506,6 +506,56 @@ Before Zenith knows where you are it guesses a big city from the phone's time zo
 ```
 
 The [time zone's name](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) is on the left.
+
+## Lessons
+
+### A new lesson
+
+Lessons are in `Lessons.kt`: a list of them at the top, and a function with the steps of each. This adds
+one that goes from the Big Dipper to the Lion.
+
+```diff
+@@ Lessons.kt @@
+         "planets", "Stars that wander", "How to tell a planet from a star", Group.SKY, Picture.Globe(Body.JUPITER), write = Script::planets,
+     ),
++    Lesson("lion", "The Lion", "A hole in the Big Dipper", Group.SKY, Picture.Figure("Leo"), write = Script::lion),
+@@ Lessons.kt @@
++private fun Script.lion() {
++    val megrez = star("Megrez")
++    val phecda = star("Phecda")
++    val regulus = star("Regulus")
++    val at = evening(listOf(megrez, regulus))
++    val line = path(megrez, phecda, regulus)
++
++    step(
++        "If the pan of the Big Dipper had a hole in it, the water would fall on a Lion. Tap his brightest star, at the end of the dots.",
++        tap(regulus), scene = view(listOf(megrez, regulus), at, roomier = 1.3), path = line, showAfter = Show.PICTURES,
++        then = "Regulus, which means little king. It's the Lion's heart.",
++    )
++    step(
++        "How long has its light been on its way?", choose("About as long as a person lives", "A few hours", "Since the dinosaurs"),
++        then = "It's ${distance(regulus)} away, and a light year is how far light gets in a year.",
++    )
++    step("Double-tap Regulus to fly there.", flyTo(regulus), marks = listOf(regulus))
++    ending = "Next time you see the Dipper, look for the Lion underneath."
++    outside = regulus
++}
++
+ private fun Script.moon() {
+```
+
+- The first word, `"lion"`, is how Zenith remembers who has finished it. Don't change it later.
+- `evening` finds the next time all of those are up, and `view` a view they fit in.
+- Each `step` has what to do, a goal, and optionally what to say afterwards (`then`). The goals are `tap`,
+  `tapAll`, `choose`, `flyTo` and the ones in `Goal`, like a slider that moves time.
+- `Show` is what the sky shows. It starts with just the stars, so the names don't give the answer away.
+- Words in `${ }` are worked out when the lesson starts, like the distance here.
+
+Then run the tests, which play the lesson from all over the world and print what it says:
+
+```
+./gradlew :sky:test --tests "*LessonsTest*"
+```
 
 ## Bigger changes
 

@@ -1,5 +1,6 @@
 /*
- * What you see first: the splash while the stars load, and the welcome the first time.
+ * What you see first: the splash while the stars load, and, the first time, the welcome and the
+ * offer of a lesson.
  */
 package io.github.lionblaze55.zenith.ui
 
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +62,25 @@ fun Welcome(canPoint: Boolean, onLocation: () -> Unit, onSkip: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 WideButton("Choose a place instead", onClick = onSkip)
             }
+        }
+    }
+}
+
+/** Above the bottom bar, once: the way into the lessons. */
+@Composable
+fun LessonOffer(onStart: () -> Unit, onLater: () -> Unit) {
+    Glass(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp), strong = true) {
+        Column(Modifier.padding(18.dp)) {
+            Text("Learn your way around", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "A short lesson you do on the sky itself. There are more under Learn: finding north, Orion, the planets, the Moon.",
+                style = MaterialTheme.typography.bodyMedium, color = LocalPalette.current.textDim,
+            )
+            Spacer(Modifier.height(14.dp))
+            WideButton("Start", main = true, onClick = onStart)
+            Spacer(Modifier.height(8.dp))
+            WideButton("Not now", onClick = onLater)
         }
     }
 }

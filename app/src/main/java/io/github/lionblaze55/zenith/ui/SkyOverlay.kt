@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveRedEye
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Tune
@@ -53,20 +55,32 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import io.github.lionblaze55.zenith.astro.Time
 import io.github.lionblaze55.zenith.data.SettingsStore
+import io.github.lionblaze55.zenith.learn.AppButton
 import io.github.lionblaze55.zenith.objects.FactText
 import io.github.lionblaze55.zenith.sky.Readout
 import io.github.lionblaze55.zenith.sky.SkyController
 import kotlin.math.abs
 
-/** Your location, where you're looking, the sky's time when it isn't now, and any notices. */
+/**
+ * Your location, where you're looking, the sky's time when it isn't now, and any notices. During a
+ * lesson about the app, [modifier] leaves room for its card, and the card takes the place of the first two.
+ */
 @Composable
-fun TopBar(sky: SkyController, location: PhoneLocation, onPlace: () -> Unit, onTime: () -> Unit, onChange: () -> Unit) {
-    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+fun TopBar(
+    sky: SkyController, location: PhoneLocation, timeOpen: Boolean, onPlace: () -> Unit, onTime: () -> Unit, onChange: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        if (sky.lesson == null) Row(
+            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        ) {
             val place = when {
                 location.searching -> "Locating…"
                 location.guessed -> "${location.place.name}?"
@@ -76,7 +90,8 @@ fun TopBar(sky: SkyController, location: PhoneLocation, onPlace: () -> Unit, onT
             Spacer(Modifier.width(10.dp))
             Heading(sky.readout)
         }
-        Notice(!sky.clock.isLive, Modifier) { TimeControls(sky, onTime, onChange) }
+        // (The time panel has the same controls, and would be in the way of these.)
+        Notice(!sky.clock.isLive && !timeOpen, Modifier) { TimeControls(sky, onTime, onChange) }
         val centred = Modifier.align(Alignment.CenterHorizontally)
         Notice(sky.camera.following && sky.selection != null, centred) {
             Pill(
@@ -136,7 +151,7 @@ private fun TimeControls(sky: SkyController, onTime: () -> Unit, onChange: () ->
                 onChange()
             }
         }
-        Pill("Now", onClick = {
+        Pill("Now", modifier = Modifier.glows(sky, AppButton.NOW), onClick = {
             sky.clock.goLive()
             onChange()
         })
@@ -196,7 +211,7 @@ fun FloatingButtons(
         ) {
             RoundButton(
                 if (sky.camera.fov > sky.camera.defaultFov) Icons.Rounded.ZoomInMap else Icons.Rounded.ZoomOutMap, "Reset zoom",
-                size = 46.dp,
+                size = 46.dp, modifier = Modifier.glows(sky, AppButton.RESET_ZOOM),
             ) {
                 sky.camera.resetZoom()
                 onChange()
@@ -205,7 +220,7 @@ fun FloatingButtons(
         if (sky.canPoint) {
             RoundButton(
                 Icons.Rounded.Explore, if (sky.pointing) "Stop pointing" else "Point at the sky", active = sky.pointing,
-                size = 54.dp,
+                size = 54.dp, modifier = Modifier.glows(sky, AppButton.POINT),
             ) {
                 sky.switchPointing(!sky.pointing)
                 onChange()
@@ -237,32 +252,43 @@ fun AlignBar(sky: SkyController) {
     }
 }
 
-/** The five buttons at the bottom while nothing is selected. [timeActive]: the sky isn't at the present moment. */
+/** The buttons at the bottom while nothing is selected. Time lights up when the sky isn't at the present moment. */
 @Composable
 fun BottomBar(
-    onSearch: () -> Unit, onTonight: () -> Unit, onTime: () -> Unit, onLayers: () -> Unit, onSettings: () -> Unit,
-    timeActive: Boolean,
+    sky: SkyController, onSearch: () -> Unit, onTonight: () -> Unit, onLearn: () -> Unit, onTime: () -> Unit, onLayers: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     Glass(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 14.dp), RoundedCornerShape(30.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            BarItem(Icons.Rounded.Search, "Search", onClick = onSearch)
-            BarItem(Icons.Rounded.NightsStay, "Tonight", onClick = onTonight)
-            BarItem(Icons.Rounded.Schedule, "Time", active = timeActive, onClick = onTime)
-            BarItem(Icons.Rounded.Layers, "Layers", onClick = onLayers)
-            BarItem(Icons.Rounded.Tune, "Settings", onClick = onSettings)
+        BoxWithConstraints(Modifier.padding(6.dp)) {
+            // Small enough for the longest word, "Settings", to fit in a sixth of the width, even with large text.
+            val usual = MaterialTheme.typography.labelMedium
+            val style = with(LocalDensity.current) { usual.copy(fontSize = min(usual.fontSize.toDp(), (maxWidth / 6 - 4.dp) / 4).toSp()) }
+            Row(Modifier.fillMaxWidth()) {
+                val share = Modifier.weight(1f)
+                BarItem(Icons.Rounded.Search, "Search", style, share, onClick = onSearch)
+                BarItem(Icons.Rounded.NightsStay, "Tonight", style, share, onClick = onTonight)
+                BarItem(Icons.Rounded.School, "Learn", style, share, onClick = onLearn)
+                BarItem(
+                    Icons.Rounded.Schedule, "Time", style, share.glows(sky, AppButton.TIME), active = !sky.clock.isLive, onClick = onTime,
+                )
+                BarItem(Icons.Rounded.Layers, "Layers", style, share, onClick = onLayers)
+                BarItem(Icons.Rounded.Tune, "Settings", style, share, onClick = onSettings)
+            }
         }
     }
 }
 
 @Composable
-private fun BarItem(icon: ImageVector, label: String, active: Boolean = false, onClick: () -> Unit) {
+private fun BarItem(
+    icon: ImageVector, label: String, style: TextStyle, modifier: Modifier, active: Boolean = false, onClick: () -> Unit,
+) {
     val p = LocalPalette.current
     Column(
-        Modifier.clip(RoundedCornerShape(20.dp)).quietClick(onClick).padding(horizontal = 10.dp, vertical = 7.dp),
+        modifier.clip(RoundedCornerShape(20.dp)).quietClick(onClick).padding(horizontal = 2.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, label, tint = if (active) p.accent else p.text, modifier = Modifier.size(23.dp))
         Spacer(Modifier.height(3.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = if (active) p.accent else p.textDim)
+        Text(label, style = style, color = if (active) p.accent else p.textDim, maxLines = 1, softWrap = false)
     }
 }

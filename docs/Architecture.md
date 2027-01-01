@@ -68,6 +68,16 @@ In `sky/src/main/kotlin/io/github/lionblaze55/zenith/`.
 | `Tonight.kt` | The Tonight report |
 | `MeteorShowers.kt` | The meteor showers and their dates |
 
+**`learn/`: the lessons.** [The app](App-guide.md#lessons) explains how they run.
+
+| File | What it does |
+|---|---|
+| `Lessons.kt` | The lessons and quizzes, with all their words |
+| `Lesson.kt` | What a lesson, a step and a goal are; what the sky shows during a step |
+| `Script.kt` | What you can use to write a lesson: stars by name, views, steps |
+| `Evenings.kt` | The next evening when something is well up |
+| `LessonRun.kt` | A lesson under way: whether a step has been done, and what to say |
+
 **`render/`: drawing.** [Graphics](Graphics-guide.md) explains the ideas.
 
 | File | What it does |
@@ -92,7 +102,7 @@ In `sky/src/main/kotlin/io/github/lionblaze55/zenith/`.
 | `SkyPass.kt` | The colour of the sky, and the Milky Way |
 | `ArtPass.kt` | Constellation drawings |
 | `LinePass.kt` | Constellation figures and borders, grids, the ecliptic |
-| `MarkerPass.kt` | Deep-sky symbols; at the end, the selection ring and the arrow |
+| `MarkerPass.kt` | Deep-sky symbols; at the end, the selection ring, the arrow, and what a lesson points out |
 | `StarPass.kt` | Stars, and planets too small to show a disc |
 | `StreakPass.kt` | Stars streaming past while flying to something |
 | `StarSpherePass.kt` | A star up close, and the Sun |
@@ -119,6 +129,7 @@ work together.
 | `SkyCamera.kt` | Where you're looking and how that moves: drags, flings, pinches, flights, following |
 | `Motion.kt` | The curves and times of those movements |
 | `SkyClock.kt` | What time the sky shows |
+| `LessonPlayer.kt` | Moves the sky for a lesson, and tells it what you do |
 | `Orientation.kt` | Which way the phone points, from its sensors |
 | `CameraFov.kt` | The field of view of the phone's camera, for the opening zoom |
 | `SkySurfaceView.kt` | The view the sky is drawn in |
@@ -133,9 +144,10 @@ work together.
 | `SkyGestures.kt` | Telling drags, pinches and taps apart |
 | `ObjectCard.kt` | The card for the selected object |
 | `ObjectPictures.kt` | Small pictures of planets and stars |
+| `LessonCard.kt` | What a lesson looks like: its card, the fingertips that show a gesture, glowing buttons |
 | `TimePanel.kt`, `LayersSheet.kt` | The panels that slide up |
-| `SearchPage.kt`, `TonightPage.kt`, `SettingsPage.kt`, `LocationPage.kt`, `HelpPage.kt`, `AboutPage.kt`, `ProblemPage.kt` | The full pages |
-| `Welcome.kt`, `UpdateDialog.kt` | The first screen, and the update popup |
+| `SearchPage.kt`, `TonightPage.kt`, `LearnPage.kt`, `SettingsPage.kt`, `LocationPage.kt`, `HelpPage.kt`, `AboutPage.kt`, `ProblemPage.kt` | The full pages |
+| `Welcome.kt`, `UpdateDialog.kt` | The first screen and the offer of a lesson, and the update popup |
 | `PhoneLocation.kt` | Asking for your location and keeping it fresh |
 | `Components.kt`, `Theme.kt`, `Format.kt` | Buttons, rows and panels; colours and text styles; dates and times |
 

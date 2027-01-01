@@ -88,9 +88,11 @@ internal class LabelPass(
         selection(f)
         bodies(f, fade)
         if (f.layers.compass) compass(f)
-        if (f.layers.constellationNames) constellations(f, fade)
-        if (f.layers.starNames) stars(f, fade)
-        if (f.layers.deepSky) deepSky(f, fade)
+        if (f.input.names) {
+            if (f.layers.constellationNames) constellations(f, fade)
+            if (f.layers.starNames) stars(f, fade)
+            if (f.layers.deepSky) deepSky(f, fade)
+        }
         if (vertices.size == 0) return
         mesh.update(vertices)
         paint.blend(Blend.OVER)
@@ -185,6 +187,7 @@ internal class LabelPass(
             val planet = b.body.isPlanet
             if (planet && !f.layers.planets) continue
             val selected = f.input.selection == SkyObject.Planet(b.body)
+            if (!selected && !f.input.names) continue
             val tooFaint = planet && b.magnitude > f.starLimit + 1.5
             if (!selected && (tooFaint || hidden(f, b.dir))) continue
             val inCamera = f.proj.camera(b.dir)

@@ -10,6 +10,7 @@ This wiki has two parts: one for using the app, and one for changing it.
 ## Using Zenith
 
 - [Getting started](Getting-started.md): install, location, pointing at the sky.
+- [Learning the sky](Learning-the-sky.md): the lessons and quizzes.
 - [Exploring the sky](Exploring-the-sky.md): looking around, zooming, tapping things, the object card, search.
 - [Time travel](Time-travel.md): moving the sky backwards and forwards, time-lapse.
 - [Tonight](Tonight.md): darkness, the Moon, planets and meteor showers for the night ahead.
